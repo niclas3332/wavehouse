@@ -483,17 +483,20 @@ export function NowPlaying() {
         )}
       </div>
 
-      {/* desktop: the cover as large as the height allows, lyrics or queue beside it, controls across the bottom */}
-      <div className="relative hidden min-h-0 flex-1 gap-12 px-10 pt-6 pb-8 md:flex">
-        <div className={clsx("flex min-h-0 min-w-0 items-center", panel ? "w-[45%] justify-end" : "flex-1 justify-center")}>
-          <Cover
-            trackId={track.hasCover ? track.id : null}
-            className="aspect-square max-h-full w-full max-w-[min(100%,calc(100dvh-16rem))] rounded-2xl shadow-2xl shadow-black/50"
-          />
-        </div>
-        {panel && <div className="min-h-0 min-w-0 flex-1 lg:pr-[5%]">{panel}</div>}
+      {/* desktop: the cover as large as the height allows; lyrics or queue take its place over the full width */}
+      <div className="relative hidden min-h-0 flex-1 px-10 pt-4 pb-3 md:flex">
+        {panel ? (
+          <div className="mx-auto min-h-0 w-full max-w-5xl">{panel}</div>
+        ) : (
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <Cover
+              trackId={track.hasCover ? track.id : null}
+              className="aspect-square max-h-full w-full max-w-[min(100%,calc(100dvh-12rem))] rounded-2xl shadow-2xl shadow-black/50"
+            />
+          </div>
+        )}
       </div>
-      <div className="relative hidden grid-cols-[minmax(0,1fr)_minmax(0,40rem)_minmax(0,1fr)] items-center gap-8 px-10 pb-8 md:grid">
+      <div className="relative hidden grid-cols-[minmax(0,1fr)_minmax(0,40rem)_minmax(0,1fr)] items-center gap-8 px-10 pb-4 md:grid">
         <div className="flex min-w-0 items-center gap-3">
           <TrackInfo track={track} onNavigate={() => setOpen(false)} compact />
         </div>
