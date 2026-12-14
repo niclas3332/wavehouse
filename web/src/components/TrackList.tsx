@@ -121,10 +121,24 @@ export function TrackList({ rows, context, showAlbum = true, onRemove }: Props) 
             </button>
             {t ? (
               <>
-                <button className="min-w-0 flex-1 text-left" onClick={() => playRow(item.index)}>
-                  <span className={clsx("block truncate text-[15px] font-medium", active && "text-accent")}>{t.title}</span>
-                  <span className="block truncate text-sm text-muted">{t.artist || "—"}</span>
-                </button>
+                                <div className="min-w-0 flex-1 cursor-pointer" onClick={() => playRow(item.index)}>
+                                  <button className={clsx("block max-w-full truncate text-left text-[15px] font-medium", active && "text-accent")}>
+                                    {t.title}
+                                  </button>
+                                  <span className="block truncate text-sm text-muted">
+                                    {t.artist ? (
+                                      <Link
+                                        to={`/artist?name=${encodeURIComponent(t.artist)}`}
+                                        className="hover:text-ink hover:underline"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        {t.artist}
+                                      </Link>
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </span>
+                                </div>
                 {showAlbum && (
                   <span className="hidden w-1/4 truncate text-sm text-muted lg:block">
                     {t.album && (

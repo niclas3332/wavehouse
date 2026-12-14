@@ -85,7 +85,8 @@
     },
     "noResults": "Nichts gefunden für „{{q}}“",
     "emptyTitle": "Noch keine Songs",
-    "emptyText": "Importiere eine Playlist oder lade Dateien hoch, um deine Bibliothek zu füllen."
+    "emptyText": "Importiere eine Playlist oder lade Dateien hoch, um deine Bibliothek zu füllen.",
+    "findAt": "Suchen bei"
   },
   "liked": {
     "emptyTitle": "Noch keine Lieblingssongs",
@@ -296,6 +297,15 @@
       "some_other": "{{count}} von {{total}} Songs kann wavehouse nicht hinzufügen.",
       "drm": "Der Künstler schützt sie auf SoundCloud mit DRM: Du kannst sie hier anhören, aber niemand kann sie herunterladen.",
       "other": "SoundCloud bietet von ihnen nur eine Vorschau an oder sperrt sie in deinem Land."
+    },
+    "hidden": {
+      "songs_one": "1 Song",
+      "songs_other": "{{count}} Songs",
+      "albums_one": "1 Album",
+      "albums_other": "{{count}} Alben",
+      "and": " und ",
+      "text": "{{what}} ausgeblendet: Sie lassen sich nicht herunterladen (DRM, nur Vorschau oder gesperrt).",
+      "change": "Anzeigen"
     }
   },
   "downloads": {
@@ -393,7 +403,10 @@
     "passwordMismatch": "Die neuen Passwörter stimmen nicht überein.",
     "changePassword": "Passwort ändern",
     "passwordChanged": "Passwort geändert",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "catalog": "Musikdienste",
+    "hideUnavailable": "Songs ausblenden, die sich nicht herunterladen lassen",
+    "hideUnavailableText": "Songs, die SoundCloud mit DRM schützt, nur als 30-Sekunden-Vorschau anbietet oder in deinem Land sperrt, erscheinen nicht in der Suche und auf Künstler- und Albumseiten. Alben ohne andere Songs werden auch ausgeblendet."
   },
   "admin": {
     "sub": "Benutzer und Einstellungen für alle auf diesem Server.",
@@ -436,7 +449,7 @@
       "rateLimitPauseMinutes": "Pause nach einem Rate-Limit (min)",
       "rateLimitPauseMinutesHint": "YouTube sperrt meist bis zu einer Stunde.",
       "matchServices": "Songs suchen bei",
-      "matchServicesHint": "Songs aus YourSpotify- und Spotify-Playlists werden bei diesen Diensten gesucht. Von den Treffern, die etwa gleich gut passen, wird der mit der besten Tonqualität geladen (SoundCloud AAC 160 kbit/s, dann YouTube AAC 128, dann MP3 128)."
+      "matchServicesHint": "Songs aus YourSpotify- und Spotify-Playlists werden bei diesen Diensten gesucht, in dieser Reihenfolge. Der nächste Dienst wird nur gefragt, wenn der vorige keinen Song gefunden hat, der gut genug passt; das spart Anfragen. Von den Songs, die etwa gleich gut passen, wird der mit der besten Tonqualität geladen (SoundCloud AAC 160 kbit/s, dann YouTube AAC 128, dann MP3 128)."
     },
     "ytdlpText": "Lädt das Audio von YouTube. YouTube ändert sich oft, deshalb aktualisiert wavehouse yt-dlp bei jedem Start.",
     "ytdlpVersion": "Installierte Version",

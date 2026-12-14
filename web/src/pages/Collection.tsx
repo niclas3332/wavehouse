@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { SERVICES } from "../api/types";
+import { ServiceDot } from "../components/catalog";
 import { CollectionHeader, MosaicCover } from "../components/CollectionHeader";
 import { TrackList } from "../components/TrackList";
 import { Spinner } from "../components/ui";
@@ -35,12 +37,33 @@ export function Collection({ kind }: { kind: "album" | "artist" }) {
             </Link>
           ) : undefined
         }
-      />
-      {isPending ? (
+            />
+            {kind === "artist" && name && <SearchServices name={name} />}
+            {isPending ? (
         <Spinner className="text-accent" />
       ) : (
         <TrackList rows={tracks.map((tr) => ({ key: tr.id, track: tr }))} context={{ label: name, href }} showAlbum={kind === "artist"} />
       )}
     </div>
+  );
+}
+
+/** Links to the artist search at each music service. */
+function SearchServices({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return (
+    <nav className="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label={t("library.findAt")}>
+      <span className="mr-1 text-muted">{t("library.findAt")}</span>
+      {SERVICES.map((s) => (
+        <Link
+          key={s}
+          to={`/search?q=${encodeURIComponent(name)}&in=${s}&type=artists`}
+          className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-muted transition-colors hover:border-accent/60 hover:text-ink"
+        >
+          <ServiceDot service={s} />
+          {t(`service.${s}`)}
+        </Link>
+      ))}
+    </nav>
   );
 }

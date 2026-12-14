@@ -2,9 +2,11 @@ export interface User {
   id: string;
   username: string;
   isAdmin: boolean;
-  locale: "" | "en" | "de";
-  createdAt: string;
-}
+    locale: "" | "en" | "de";
+    createdAt: string;
+    /** hide songs at the services that cannot be downloaded, and albums without other songs */
+    hideUnavailable: boolean;
+  }
 
 export interface Me {
   user: User;
@@ -211,7 +213,9 @@ export interface CatalogSong {
     preview: string;
       /** direct audio for the own preview player (Bandcamp) */
       stream?: string;
-      /** why it cannot be added: protected by DRM, 30 s preview only, blocked in this country */
+        /** album page at the service */
+        albumId?: string;
+        /** why it cannot be added: protected by DRM, 30 s preview only, blocked in this country */
       unavailable?: "drm" | "preview" | "blocked";
     }
 
@@ -239,9 +243,11 @@ export interface CatalogAlbum {
   year: string;
   cover: string;
   url: string;
-  /** YouTube: playlist with the songs (imported as a synced playlist) */
-  playlistId?: string;
-}
+    /** YouTube: playlist with the songs (imported as a synced playlist) */
+    playlistId?: string;
+    /** no song of the album can be added (empty, DRM, preview only, blocked); SoundCloud only */
+    locked?: boolean;
+  }
 
 export interface CatalogArtist {
   service: Service;

@@ -34,7 +34,15 @@ export function SettingsPage() {
     },
     onError: (e) => toastError(errorText(e)),
   });
-  const logout = async () => {
+    const hide = useMutation({
+      mutationFn: (v: boolean) => api.setHideUnavailable(v),
+      onMutate: (v) => {
+        if (me) qc.setQueryData(["me"], { ...me, user: { ...me.user, hideUnavailable: v } });
+      },
+      onSettled: () => void qc.invalidateQueries({ queryKey: ["me"] }),
+      onError: (e) => toastError(errorText(e)),
+    });
+    const logout = async () => {
     await api.logout().catch(() => undefined);
     usePlayer.getState().setPlaying(false);
     navigator.serviceWorker?.controller?.postMessage({ type: "LOGOUT" });
@@ -58,7 +66,22 @@ export function SettingsPage() {
         </select>
       </Section>
 
-      <Section title={t("settings.sources")} text={t("settings.sourcesText")}>
+            <Section title={t("settings.catalog")}>
+              <label className="flex max-w-prose cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer accent-accent"
+                  checked={!!me?.user.hideUnavailable}
+                  onChange={(e) => hide.mutate(e.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-medium">{t("settings.hideUnavailable")}</span>
+                  <span className="mt-0.5 block text-sm text-muted">{t("settings.hideUnavailableText")}</span>
+                </span>
+              </label>
+            </Section>
+
+            <Section title={t("settings.sources")} text={t("settings.sourcesText")}>
         <Link to="/import" className="btn btn-outline">
           {t("settings.manageSources")}
         </Link>

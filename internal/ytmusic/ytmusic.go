@@ -47,6 +47,8 @@ type Song struct {
 	Album      string   `json:"album"`
 	DurationMs int      `json:"durationMs"`
 	Thumbnail  string   `json:"thumbnail"`
+	ArtistID   string   `json:"artistId,omitempty"` // browse id (UC…) of the first linked artist
+	AlbumID    string   `json:"albumId,omitempty"`  // browse id (MPREb_…) of the album
 }
 
 // Info converts the song for the matcher.
@@ -214,6 +216,12 @@ func str(v any) string {
 type run struct {
 	text     string
 	pageType string // MUSIC_PAGE_TYPE_ARTIST, MUSIC_PAGE_TYPE_ALBUM, …
+	browseID string
+}
+
+// isArtist reports a run that links an artist or channel.
+func (r run) isArtist() bool {
+	return r.pageType == "MUSIC_PAGE_TYPE_ARTIST" || r.pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL"
 }
 
 // columnRuns returns the text runs of flex column i.
@@ -225,6 +233,7 @@ func columnRuns(row map[string]any, i int) []run {
 			text: str(path(r, "text")),
 			pageType: str(path(r, "navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs",
 				"browseEndpointContextMusicConfig", "pageType")),
+			browseID: str(path(r, "navigationEndpoint", "browseEndpoint", "browseId")),
 		})
 	}
 	return out
@@ -289,7 +298,7 @@ func thumbnail(row map[string]any, size int) string {
 func artistsOf(g []run) []string {
 	var out []string
 	for _, r := range g {
-		if r.pageType == "MUSIC_PAGE_TYPE_ARTIST" || r.pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" {
+		if r.isArtist() {
 			out = append(out, strings.TrimSpace(r.text))
 		}
 	}
@@ -321,10 +330,15 @@ func parseSong(row map[string]any) (Song, bool) {
 		gs = gs[1:]
 	}
 	s.Artists = artistsOf(gs[0])
+	for _, r := range gs[0] {
+		if r.isArtist() && s.ArtistID == "" {
+			s.ArtistID = r.browseID
+		}
+	}
 	for _, g := range gs[1:] {
 		for _, r := range g {
 			if r.pageType == "MUSIC_PAGE_TYPE_ALBUM" {
-				s.Album = strings.TrimSpace(r.text)
+				s.Album, s.AlbumID = strings.TrimSpace(r.text), r.browseID
 			}
 		}
 	}
@@ -527,7 +541,7 @@ func (c *Client) AlbumTracks(ctx context.Context, browseID string) (*AlbumPage, 
 	collect(root, "musicResponsiveListItemRenderer", &rows)
 	for _, r := range rows {
 		if s, ok := parseListSong(r, strings.Split(p.Artist, " & ")); ok {
-			s.Album = p.Title
+			s.Album, s.AlbumID = p.Title, browseID
 			if s.Thumbnail == "" {
 				s.Thumbnail = p.Thumbnail
 			}
@@ -559,11 +573,14 @@ func parseListSong(row map[string]any, defArtists []string) (Song, bool) {
 	cols, _ := row["flexColumns"].([]any)
 	for i := 1; i < len(cols); i++ {
 		for _, r := range columnRuns(row, i) {
-			switch r.pageType {
-			case "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL":
+			switch {
+			case r.isArtist():
 				s.Artists = append(s.Artists, strings.TrimSpace(r.text))
-			case "MUSIC_PAGE_TYPE_ALBUM":
-				s.Album = strings.TrimSpace(r.text)
+				if s.ArtistID == "" {
+					s.ArtistID = r.browseID
+				}
+			case r.pageType == "MUSIC_PAGE_TYPE_ALBUM":
+				s.Album, s.AlbumID = strings.TrimSpace(r.text), r.browseID
 			}
 		}
 	}

@@ -354,8 +354,9 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 			target.Artists = append(target.Artists, a)
 		}
 	}
-	// candidates of all services the admin chose; one failing service does
-	// not stop the others
+	// services in a fixed order (YouTube Music, SoundCloud, Bandcamp; those the
+	// admin turned on); the next one is only searched while no candidate passes.
+	// One failing service does not stop the others.
 	var results []ytdlp.Info
 	var errs []error
 	collect := func(list []ytdlp.Info, err error) error {
@@ -369,6 +370,11 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 		return nil
 	}
 	query := matcher.Query(target)
+	// found reports a candidate that passes with at least min points
+	found := func(min int) bool {
+		b := matcher.Best(matcher.Rank(target, results, ms), ms)
+		return b != nil && b.Score >= min
+	}
 	if st.Matches(media.YouTube) {
 		// ISRC search finds the exact recording on YouTube Music most of the time
 		if it.ISRC != "" {
@@ -376,13 +382,15 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 				return err
 			}
 		}
-		if err := collect(s.Search(ctx, query, 8, cookies)); err != nil {
-			return err
+		if !found(85) { // an ISRC hit with fewer points may be another recording
+			if err := collect(s.Search(ctx, query, 8, cookies)); err != nil {
+				return err
+			}
 		}
 	}
 	if s.Catalog != nil {
 		for _, svc := range []string{media.SoundCloud, media.Bandcamp} {
-			if st.Matches(svc) {
+			if st.Matches(svc) && !found(ms.MinScore) {
 				_ = collect(s.Catalog.MatchCandidates(ctx, svc, query, 6))
 			}
 		}

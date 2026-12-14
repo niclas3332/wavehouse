@@ -5,7 +5,17 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type CatalogSong, type Service } from "../api/types";
-import { AlbumCard, ArtistAvatar, CatalogSongList, ServiceBadge, SlowHint, artistHref, useMediaStates } from "../components/catalog";
+import {
+  AlbumCard,
+  ArtistAvatar,
+  CatalogSongList,
+  HiddenNote,
+  ServiceBadge,
+  SlowHint,
+  artistHref,
+  useMediaStates,
+  useVisible,
+} from "../components/catalog";
 import { Cover, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { imgSrc } from "../lib/img";
@@ -54,8 +64,8 @@ function AddAll({ songs }: { songs: CatalogSong[] }) {
     },
     onError: (e) => toastError(errorText(e)),
   });
-    if (songs.length === 0 || songs.every((s) => s.unavailable)) return null;
-    if (states && missing.length === 0)
+  if (songs.length === 0 || songs.every((s) => s.unavailable)) return null;
+  if (states && missing.length === 0)
     return (
       <span className="btn text-mint">
         <Check className="size-4" /> {t("catalog.allAdded")}
@@ -76,11 +86,12 @@ export function CatalogArtistPage() {
   const [bannerFailed, setBannerFailed] = useState(false);
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["catalogArtist", p?.service, p?.id],
-    queryFn: () => api.catalogArtist(p!.service, p!.id),
-    enabled: !!p,
-    staleTime: 10 * 60_000,
-  });
-  if (!p) return <NotFound />;
+        queryFn: () => api.catalogArtist(p!.service, p!.id),
+        enabled: !!p,
+        staleTime: 10 * 60_000,
+      });
+      const visible = useVisible(data?.songs, data?.albums);
+      if (!p) return <NotFound />;
   if (isPending)
     return (
       <div className="flex items-center gap-3 text-sm text-muted">
@@ -88,7 +99,8 @@ export function CatalogArtistPage() {
       </div>
     );
   if (error) return <LoadError error={error} retry={() => void refetch()} />;
-  const { artist, songs, albums } = data;
+    const { artist } = data;
+    const { songs, albums, hiddenSongs, hiddenAlbums } = visible;
   const wide = artist.service === "youtube" && !!artist.cover && !bannerFailed; // YouTube gives a banner
   const shown = all ? songs : songs.slice(0, 10);
   return (
@@ -112,12 +124,13 @@ export function CatalogArtistPage() {
             </div>
           </div>
         </div>
-      </header>
+            </header>
+            <HiddenNote songs={hiddenSongs} albums={hiddenAlbums} />
             {songs.length > 0 && (
-              <section className="mb-10">
-                <h2 className="mb-3 text-2xl font-bold">{t("catalog.songs")}</h2>
-                <Protected songs={songs} />
-                <CatalogSongList songs={shown} />
+        <section className="mb-10">
+          <h2 className="mb-3 text-2xl font-bold">{t("catalog.songs")}</h2>
+          <Protected songs={songs} />
+          <CatalogSongList songs={shown} />
           {songs.length > 10 && (
             <button className="btn btn-ghost mt-2 text-sm text-muted" onClick={() => setAll(!all)}>
               {all ? t("catalog.showLess") : t("catalog.showAllSongs", { count: songs.length })}
@@ -135,7 +148,9 @@ export function CatalogArtistPage() {
           </div>
         </section>
       )}
-      {songs.length === 0 && albums.length === 0 && <p className="text-sm text-muted">{t("catalog.artistEmpty")}</p>}
+            {songs.length === 0 && albums.length === 0 && !hiddenSongs && !hiddenAlbums && (
+              <p className="text-sm text-muted">{t("catalog.artistEmpty")}</p>
+            )}
     </div>
   );
 }
@@ -155,10 +170,11 @@ export function CatalogAlbumPage() {
   const p = useServiceParams();
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["catalogAlbum", p?.service, p?.id],
-    queryFn: () => api.catalogAlbum(p!.service, p!.id),
-    enabled: !!p,
-    staleTime: 10 * 60_000,
-  });
+        queryFn: () => api.catalogAlbum(p!.service, p!.id),
+        enabled: !!p,
+        staleTime: 10 * 60_000,
+      });
+      const visible = useVisible(data?.songs);
   const { data: playlists } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
   const importPlaylist = useMutation({
     mutationFn: () =>
@@ -172,7 +188,8 @@ export function CatalogAlbumPage() {
   if (!p) return <NotFound />;
   if (isPending) return <Spinner className="text-accent" />;
   if (error) return <LoadError error={error} retry={() => void refetch()} />;
-  const { album, songs } = data;
+    const { album } = data;
+    const { songs, hiddenSongs } = visible;
   const imported = album.playlistId
     ? playlists?.find((pl) => pl.source === "youtube" && listId(pl.sourceRef) === album.playlistId)
     : undefined;
@@ -213,27 +230,28 @@ export function CatalogAlbumPage() {
             <OpenAt service={album.service} url={album.url} />
           </div>
         </div>
-      </header>
+            </header>
+            <HiddenNote songs={hiddenSongs} albums={0} />
             <Protected songs={songs} />
             <CatalogSongList songs={songs} showAlbum={false} />
-          </div>
-        );
-      }
+    </div>
+  );
+}
 
-      /** Explains songs that can be heard but not added (DRM, preview, blocked). */
-      function Protected({ songs }: { songs: CatalogSong[] }) {
-        const { t } = useTranslation();
-        const locked = songs.filter((s) => s.unavailable);
-        if (locked.length === 0) return null;
-        const all = locked.length === songs.length;
-        const drm = locked.some((s) => s.unavailable === "drm");
-        return (
-          <p className="mb-5 flex max-w-prose items-start gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
-            <Lock className="mt-0.5 size-4 shrink-0 text-faint" />
-            <span>
-              {all ? t("catalog.protected.all") : t("catalog.protected.some", { count: locked.length, total: songs.length })}{" "}
-              {drm ? t("catalog.protected.drm") : t("catalog.protected.other")}
-            </span>
-          </p>
-        );
-      }
+/** Explains songs that can be heard but not added (DRM, preview, blocked). */
+function Protected({ songs }: { songs: CatalogSong[] }) {
+  const { t } = useTranslation();
+  const locked = songs.filter((s) => s.unavailable);
+  if (locked.length === 0) return null;
+  const all = locked.length === songs.length;
+  const drm = locked.some((s) => s.unavailable === "drm");
+  return (
+    <p className="mb-5 flex max-w-prose items-start gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+      <Lock className="mt-0.5 size-4 shrink-0 text-faint" />
+      <span>
+        {all ? t("catalog.protected.all") : t("catalog.protected.some", { count: locked.length, total: songs.length })}{" "}
+        {drm ? t("catalog.protected.drm") : t("catalog.protected.other")}
+      </span>
+    </p>
+  );
+}

@@ -39,7 +39,10 @@ type User struct {
 	IsAdmin   bool      `json:"isAdmin"`
 	Locale    string    `json:"locale"`
 	CreatedAt time.Time `json:"createdAt"`
-}
+	// HideUnavailable hides songs at the services that cannot be downloaded,
+	// and albums without any other song.
+	HideUnavailable bool `json:"hideUnavailable"`
+	}
 
 // Service bundles user and session handling.
 type Service struct {
@@ -62,11 +65,11 @@ var argonParams = &argon2id.Params{Memory: 64 * 1024, Iterations: 2, Parallelism
 // HashPassword returns the argon2id hash of a password.
 func HashPassword(pw string) (string, error) { return argon2id.CreateHash(pw, argonParams) }
 
-const userCols = `id, username, is_admin, locale, created_at`
+const userCols = `id, username, is_admin, locale, created_at, hide_unavailable`
 
 func scanUser(row pgx.Row) (*User, error) {
 	var u User
-	if err := row.Scan(&u.ID, &u.Username, &u.IsAdmin, &u.Locale, &u.CreatedAt); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.IsAdmin, &u.Locale, &u.CreatedAt, &u.HideUnavailable); err != nil {
 		return nil, db.NotFound(err)
 	}
 	return &u, nil
@@ -141,6 +144,12 @@ func (s *Service) CheckPassword(ctx context.Context, id, pw string) (bool, error
 // SetLocale stores the UI language of the user ("", "en", "de").
 func (s *Service) SetLocale(ctx context.Context, id, locale string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE users SET locale = $2 WHERE id = $1`, id, locale)
+	return err
+}
+
+// SetHideUnavailable stores whether songs that cannot be downloaded are hidden.
+func (s *Service) SetHideUnavailable(ctx context.Context, id string, hide bool) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET hide_unavailable = $2 WHERE id = $1`, id, hide)
 	return err
 }
 

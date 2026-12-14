@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type CatalogKind, type Service } from "../api/types";
-import { AlbumCard, ArtistCard, CatalogSongList, ServiceDot, SlowHint } from "../components/catalog";
+import { AlbumCard, ArtistCard, CatalogSongList, HiddenNote, ServiceDot, SlowHint, useVisible } from "../components/catalog";
 import { TrackList } from "../components/TrackList";
 import { Empty, PageTitle, Spinner, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
@@ -150,9 +150,10 @@ function Results({ service, kind, term, max }: { service: Service; kind: Catalog
     queryKey: ["catalog", service, kind, term],
     queryFn: () => api.catalogSearch(service, kind, term),
     staleTime: 10 * 60_000,
-    retry: 1,
-  });
-  if (isPending)
+        retry: 1,
+      });
+      const visible = useVisible(data?.songs, data?.albums);
+      if (isPending)
     return (
       <div className="flex items-center gap-3 py-4 text-sm text-muted">
         <Spinner className="text-accent" />
@@ -168,15 +169,23 @@ function Results({ service, kind, term, max }: { service: Service; kind: Catalog
         </button>
       </p>
     );
-  const songs = data.songs?.slice(0, max);
-  const albums = data.albums?.slice(0, max);
-  const artists = data.artists?.slice(0, max);
-  const empty = !songs?.length && !albums?.length && !artists?.length;
-  if (empty) return <p className="text-sm text-muted">{t("catalog.noResults", { q: term })}</p>;
-  return (
-    <>
-      {songs && songs.length > 0 && <CatalogSongList songs={songs} />}
-      {albums && albums.length > 0 && (
+    const songs = visible.songs.slice(0, max);
+    const albums = visible.albums.slice(0, max);
+    const artists = data.artists?.slice(0, max);
+    const note = <HiddenNote songs={visible.hiddenSongs} albums={visible.hiddenAlbums} />;
+    const empty = !songs.length && !albums.length && !artists?.length;
+    if (empty)
+      return (
+        <>
+          {note}
+          <p className="text-sm text-muted">{t("catalog.noResults", { q: term })}</p>
+        </>
+      );
+    return (
+      <>
+        {note}
+            {songs.length > 0 && <CatalogSongList songs={songs} />}
+            {albums.length > 0 && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
           {albums.map((a) => (
             <AlbumCard key={a.id} album={a} />

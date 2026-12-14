@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, ExternalLink, Lock, Pause, Play, Plus, RotateCw, UserRound, X } from "lucide-react";
+import { Check, ExternalLink, EyeOff, Lock, Pause, Play, Plus, RotateCw, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -9,6 +9,7 @@ import type { CatalogAlbum, CatalogArtist, CatalogSong, MediaState, Service } fr
 import { errorText } from "../i18n";
 import { duration } from "../lib/format";
 import { usePreview } from "../lib/preview";
+import { useMe } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import { usePlayer } from "../player/store";
 import { Cover, Spinner } from "./ui";
@@ -37,6 +38,36 @@ export function ServiceBadge({ service, className }: { service: Service; classNa
 
 export const artistHref = (service: Service, id: string) => `/catalog/artist/${service}/${encodeURIComponent(id)}`;
 export const albumHref = (service: Service, id: string) => `/catalog/album/${service}/${encodeURIComponent(id)}`;
+
+/** The songs and albums to show (without those that cannot be added, when
+ * the user hides them) and how many are hidden. */
+export function useVisible(songs: CatalogSong[] = [], albums: CatalogAlbum[] = []) {
+  const { data: me } = useMe();
+  if (!me?.user.hideUnavailable) return { songs, albums, hiddenSongs: 0, hiddenAlbums: 0 };
+  const s = songs.filter((x) => !x.unavailable);
+  const a = albums.filter((x) => !x.locked);
+  return { songs: s, albums: a, hiddenSongs: songs.length - s.length, hiddenAlbums: albums.length - a.length };
+}
+
+/** Small note on how many songs and albums are hidden, with a link to the setting. */
+export function HiddenNote({ songs, albums }: { songs: number; albums: number }) {
+  const { t } = useTranslation();
+  if (!songs && !albums) return null;
+  const what = [songs && t("catalog.hidden.songs", { count: songs }), albums && t("catalog.hidden.albums", { count: albums })]
+    .filter(Boolean)
+    .join(t("catalog.hidden.and"));
+  return (
+    <p className="mb-4 flex w-fit max-w-full items-start gap-2 rounded-lg bg-surface px-3 py-1.5 text-xs text-muted">
+      <EyeOff className="mt-px size-3.5 shrink-0 text-faint" />
+      <span>
+        {t("catalog.hidden.text", { what })}{" "}
+        <Link to="/settings" className="underline hover:text-ink">
+          {t("catalog.hidden.change")}
+        </Link>
+      </span>
+    </p>
+  );
+}
 
 const busy = (s?: MediaState) => s?.status === "pending" || s?.status === "matching" || s?.status === "downloading";
 
@@ -78,10 +109,10 @@ function CatalogSongRow({
   const openPreview = usePreview((s) => s.open);
   return (
     <li className={clsx("group flex items-center gap-3 rounded-xl px-2 py-1.5", previewing ? "bg-raised" : "hover:bg-surface")}>
-            <button
-              className="relative size-12 shrink-0 overflow-hidden rounded-md disabled:cursor-not-allowed"
-              disabled={song.unavailable === "blocked"}
-              aria-label={previewing ? t("catalog.stopPreview") : t("catalog.preview", { title: song.title })}
+      <button
+        className="relative size-12 shrink-0 overflow-hidden rounded-md disabled:cursor-not-allowed"
+        disabled={song.unavailable === "blocked"}
+        aria-label={previewing ? t("catalog.stopPreview") : t("catalog.preview", { title: song.title })}
         aria-pressed={previewing}
         title={previewing ? t("catalog.stopPreview") : t("catalog.previewHint")}
         onClick={() => openPreview(song)}
@@ -97,9 +128,9 @@ function CatalogSongRow({
         </span>
       </button>
       <div className="min-w-0 flex-1">
-                <div className={clsx("truncate font-medium", previewing && "text-accent", song.unavailable && !previewing && "text-muted")}>
-                  {song.title}
-                </div>
+        <div className={clsx("truncate font-medium", previewing && "text-accent", song.unavailable && !previewing && "text-muted")}>
+          {song.title}
+        </div>
         <div className="flex min-w-0 items-center gap-2 text-sm text-muted">
           {song.artistId ? (
             <Link to={artistHref(song.service, song.artistId)} className="truncate hover:text-ink hover:underline">
@@ -111,7 +142,17 @@ function CatalogSongRow({
           {showService && <ServiceBadge service={song.service} className="shrink-0" />}
         </div>
       </div>
-      {showAlbum && <span className="hidden w-1/4 truncate text-sm text-muted lg:block">{song.album}</span>}
+            {showAlbum && (
+              <span className="hidden w-1/4 truncate text-sm text-muted lg:block">
+                {song.albumId ? (
+                  <Link to={albumHref(song.service, song.albumId)} className="hover:text-ink hover:underline">
+                    {song.album}
+                  </Link>
+                ) : (
+                  song.album
+                )}
+              </span>
+            )}
       <span className="hidden w-11 text-right text-sm text-faint tabular-nums sm:block">{song.durationMs ? duration(song.durationMs) : ""}</span>
       <AddSong song={song} state={state} />
     </li>
@@ -168,8 +209,8 @@ export function AddSong({ song, state, compact }: { song: CatalogSong; state?: M
       </span>
     );
   }
-    if (song.unavailable && !state?.trackId) return <Unavailable reason={song.unavailable} compact={compact} />;
-    if (busy(state) || add.isPending) {
+  if (song.unavailable) return <Unavailable reason={song.unavailable} compact={compact} />;
+  if (busy(state) || add.isPending) {
     return (
       <span className="flex size-9 items-center justify-center text-accent" title={t(`status.${state?.status ?? "downloading"}`)}>
         <Spinner />
@@ -270,96 +311,96 @@ export function PreviewDock() {
           <X className="size-4" />
         </button>
       </div>
-            <PreviewPlayer key={song.ref} song={song} />
-          </section>
-        );
-      }
+      <PreviewPlayer key={song.ref} song={song} />
+    </section>
+  );
+}
 
-      /** Own player for a direct stream (Bandcamp); the service's embedded player
-       * when there is none or the stream fails. */
-      function PreviewPlayer({ song }: { song: CatalogSong }) {
-        const { t } = useTranslation();
-        const [embed, setEmbed] = useState(!song.stream);
-        if (embed || !song.stream) {
-          return (
-            <iframe
-              title={t("catalog.previewOf", { title: song.title })}
-              src={song.preview}
-              className={clsx("block w-full border-0 bg-night", PLAYER_HEIGHT[song.service])}
-              allow="autoplay; encrypted-media; picture-in-picture"
-              referrerPolicy="strict-origin-when-cross-origin"
-              loading="eager"
-            />
-          );
-        }
-        return <StreamPlayer src={song.stream} title={song.title} onFail={() => setEmbed(true)} />;
-      }
+/** Own player for a direct stream (Bandcamp); the service's embedded player
+ * when there is none or the stream fails. */
+function PreviewPlayer({ song }: { song: CatalogSong }) {
+  const { t } = useTranslation();
+  const [embed, setEmbed] = useState(!song.stream);
+  if (embed || !song.stream) {
+    return (
+      <iframe
+        title={t("catalog.previewOf", { title: song.title })}
+        src={song.preview}
+        className={clsx("block w-full border-0 bg-night", PLAYER_HEIGHT[song.service])}
+        allow="autoplay; encrypted-media; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+        loading="eager"
+      />
+    );
+  }
+  return <StreamPlayer src={song.stream} title={song.title} onFail={() => setEmbed(true)} />;
+}
 
-      function StreamPlayer({ src, title, onFail }: { src: string; title: string; onFail: () => void }) {
-        const { t } = useTranslation();
-        const audio = useRef<HTMLAudioElement>(null);
-        const [playing, setPlaying] = useState(false);
-        const [loading, setLoading] = useState(true);
-        const [pos, setPos] = useState(0);
-        const [len, setLen] = useState(0);
-        const toggle = () => {
+function StreamPlayer({ src, title, onFail }: { src: string; title: string; onFail: () => void }) {
+  const { t } = useTranslation();
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [pos, setPos] = useState(0);
+  const [len, setLen] = useState(0);
+  const toggle = () => {
+    const a = audio.current;
+    if (!a) return;
+    if (a.paused) void a.play().catch(() => setPlaying(false));
+    else a.pause();
+  };
+  return (
+    <div className="flex items-center gap-3 px-3 pt-1 pb-3">
+      <audio
+        ref={audio}
+        src={src}
+        autoPlay
+        preload="auto"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onCanPlay={() => setLoading(false)}
+        onWaiting={() => setLoading(true)}
+        onPlaying={() => setLoading(false)}
+        onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)}
+        onDurationChange={(e) => setLen(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+        onError={onFail}
+      />
+      <button
+        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-night transition-transform hover:scale-105"
+        aria-label={playing ? t("player.pause") : t("player.play")}
+        onClick={toggle}
+      >
+        {loading && playing ? <Spinner /> : playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 translate-x-px fill-current" />}
+      </button>
+      <span className="w-9 text-right text-xs text-muted tabular-nums">{duration(pos * 1000)}</span>
+      <input
+        type="range"
+        className="seek min-w-0 flex-1"
+        min={0}
+        max={len || 1}
+        step={0.1}
+        value={pos}
+        aria-label={t("catalog.previewPosition", { title })}
+        onChange={(e) => {
           const a = audio.current;
-          if (!a) return;
-          if (a.paused) void a.play().catch(() => setPlaying(false));
-          else a.pause();
-        };
-        return (
-          <div className="flex items-center gap-3 px-3 pt-1 pb-3">
-            <audio
-              ref={audio}
-              src={src}
-              autoPlay
-              preload="auto"
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
-              onEnded={() => setPlaying(false)}
-              onCanPlay={() => setLoading(false)}
-              onWaiting={() => setLoading(true)}
-              onPlaying={() => setLoading(false)}
-              onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)}
-              onDurationChange={(e) => setLen(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
-              onError={onFail}
-            />
-            <button
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-night transition-transform hover:scale-105"
-              aria-label={playing ? t("player.pause") : t("player.play")}
-              onClick={toggle}
-            >
-              {loading && playing ? <Spinner /> : playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 translate-x-px fill-current" />}
-            </button>
-            <span className="w-9 text-right text-xs text-muted tabular-nums">{duration(pos * 1000)}</span>
-            <input
-              type="range"
-              className="seek min-w-0 flex-1"
-              min={0}
-              max={len || 1}
-              step={0.1}
-              value={pos}
-              aria-label={t("catalog.previewPosition", { title })}
-              onChange={(e) => {
-                const a = audio.current;
-                if (a) a.currentTime = Number(e.target.value);
-                setPos(Number(e.target.value));
-              }}
-                      style={{ ["--p" as string]: `${len ? (pos / len) * 100 : 0}%` }}
-            />
-            <span className="w-9 text-xs text-muted tabular-nums">{len ? duration(len * 1000) : ""}</span>
-          </div>
-        );
-      }
+          if (a) a.currentTime = Number(e.target.value);
+          setPos(Number(e.target.value));
+        }}
+                style={{ ["--p" as string]: `${len ? (pos / len) * 100 : 0}%` }}
+      />
+      <span className="w-9 text-xs text-muted tabular-nums">{len ? duration(len * 1000) : ""}</span>
+    </div>
+  );
+}
 
-      /** Shows its text only when loading takes longer than usual. */
-      export function SlowHint() {
-        const { t } = useTranslation();
-        const [show, setShow] = useState(false);
-        useEffect(() => {
-          const id = setTimeout(() => setShow(true), 2500);
-          return () => clearTimeout(id);
-        }, []);
-        return show ? <span>{t("catalog.slowService")}</span> : null;
-      }
+/** Shows its text only when loading takes longer than usual. */
+export function SlowHint() {
+  const { t } = useTranslation();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShow(true), 2500);
+    return () => clearTimeout(id);
+  }, []);
+  return show ? <span>{t("catalog.slowService")}</span> : null;
+}

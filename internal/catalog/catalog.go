@@ -35,6 +35,7 @@ type Song struct {
 	Artist     string `json:"artist"`
 	ArtistID   string `json:"artistId,omitempty"`
 	Album      string `json:"album,omitempty"`
+	AlbumID    string `json:"albumId,omitempty"` // for the album page of the service
 	DurationMs int    `json:"durationMs"`
 	Cover      string `json:"cover"`
 	URL        string `json:"url"`              // page at the service
@@ -57,6 +58,9 @@ type Album struct {
 	Cover      string `json:"cover"`
 	URL        string `json:"url"`
 	PlaylistID string `json:"playlistId,omitempty"` // YouTube: playlist with the songs (import)
+	// Locked: no song of the album can be added (empty, or all protected by
+	// DRM, preview only or blocked). Only known for SoundCloud.
+	Locked bool `json:"locked,omitempty"`
 }
 
 // Artist is an artist at a service.
@@ -193,8 +197,8 @@ func (s *Service) AlbumPage(ctx context.Context, service, id string) (*AlbumPage
 
 func youtubeSong(x ytmusic.Song) Song {
 	ref := media.NewRef(media.YouTube, x.VideoID)
-	return Song{Ref: ref.String(), Service: media.YouTube, Title: x.Title, Artist: strings.Join(x.Artists, ", "),
-		Album: x.Album, DurationMs: x.DurationMs, Cover: x.Thumbnail, URL: ref.PageURL(), Preview: youtubePreview(x.VideoID)}
+	return Song{Ref: ref.String(), Service: media.YouTube, Title: x.Title, Artist: strings.Join(x.Artists, ", "), ArtistID: x.ArtistID,
+		Album: x.Album, AlbumID: x.AlbumID, DurationMs: x.DurationMs, Cover: x.Thumbnail, URL: ref.PageURL(), Preview: youtubePreview(x.VideoID)}
 }
 
 func youtubeAlbum(a ytmusic.Album, artistID string) Album {
@@ -282,7 +286,9 @@ func (s *Service) youtubeArtist(ctx context.Context, id string) (*ArtistPage, er
 		URL: "https://music.youtube.com/channel/" + url.PathEscape(id)}, Songs: []Song{}, Albums: []Album{}}
 	for _, x := range p.Songs {
 		song := youtubeSong(x)
-		song.ArtistID = id
+		if song.ArtistID == "" {
+			song.ArtistID = id
+		}
 		out.Songs = append(out.Songs, song)
 	}
 	for _, a := range p.Albums {
@@ -301,7 +307,10 @@ func (s *Service) youtubeAlbum(ctx context.Context, id string) (*AlbumPage, erro
 	out := &AlbumPage{Album: youtubeAlbum(p.Album, p.ArtistID), Songs: []Song{}}
 	for _, x := range p.Songs {
 		song := youtubeSong(x)
-		song.ArtistID = p.ArtistID
+		if song.ArtistID == "" {
+			song.ArtistID = p.ArtistID
+		}
+		song.AlbumID = id
 		out.Songs = append(out.Songs, song)
 	}
 	return out, nil
@@ -373,6 +382,21 @@ func soundcloudAlbum(p soundcloud.Playlist) Album {
 		ArtistID: artistID, Kind: kind, Year: p.Year(), Cover: p.Cover(), URL: p.PermalinkURL}
 }
 
+// soundcloudAlbums converts sets and marks those without a song that can be
+// added. When that check fails, no set is marked.
+func (s *Service) soundcloudAlbums(ctx context.Context, sets []soundcloud.Playlist) []Album {
+	playable, err := direct.Call(s.Direct, ctx, media.SoundCloud, "album songs", "", func() (map[int64]bool, error) {
+		return s.SoundCloud.Playable(ctx, sets)
+	})
+	out := make([]Album, 0, len(sets))
+	for _, p := range sets {
+		a := soundcloudAlbum(p)
+		a.Locked = err == nil && !playable[p.ID]
+		out = append(out, a)
+	}
+	return out
+}
+
 // soundcloudSong converts a yt-dlp result (fallback).
 func soundcloudSong(i ytdlp.Info) (Song, bool) {
 	ref := i.Ref()
@@ -426,10 +450,7 @@ func (s *Service) searchSoundCloud(ctx context.Context, kind, q string) (*Result
 		if err != nil {
 			return nil, err
 		}
-		r.Albums = []Album{}
-		for _, p := range list {
-			r.Albums = append(r.Albums, soundcloudAlbum(p))
-		}
+		r.Albums = s.soundcloudAlbums(ctx, list)
 	default:
 		return nil, ErrUnsupported
 	}
@@ -513,9 +534,7 @@ func (s *Service) soundcloudArtist(ctx context.Context, id string) (*ArtistPage,
 			out.Songs = append(out.Songs, song)
 		}
 	}
-	for _, a := range p.albums {
-		out.Albums = append(out.Albums, soundcloudAlbum(a))
-	}
+	out.Albums = s.soundcloudAlbums(ctx, p.albums)
 	return out, nil
 }
 
@@ -559,8 +578,8 @@ func (s *Service) soundcloudAlbum(ctx context.Context, id string) (*AlbumPage, e
 	out := &AlbumPage{Album: soundcloudAlbum(*p), Songs: []Song{}}
 	for _, t := range p.Tracks {
 		if song, ok := soundcloudTrack(t); ok {
-			if song.Album == "" {
-				song.Album = p.Title
+			if song.Album == "" || song.Album == p.Title {
+				song.Album, song.AlbumID = p.Title, id
 			}
 			out.Songs = append(out.Songs, song)
 		}
@@ -716,6 +735,9 @@ func (s *Service) searchBandcamp(ctx context.Context, kind, q string) (*Results,
 			r.Songs[i] = Song{Ref: string(ref), Service: media.Bandcamp, Title: x.Name, Artist: x.BandName,
 				ArtistID: strconv.FormatInt(x.BandID, 10), Album: x.Album, Cover: bandcamp.ArtURL(x.ArtID), URL: x.URL, Preview: bandcampPreview(x.ID),
 				Stream: bandcampStream(x.BandID, x.ID)}
+			if x.AlbumID > 0 {
+				r.Songs[i].AlbumID = fmt.Sprintf("%d-%d", x.BandID, x.AlbumID)
+			}
 			if !ok {
 				continue
 			}
@@ -854,7 +876,7 @@ func (s *Service) bandcampAlbum(ctx context.Context, id string) (*AlbumPage, err
 			a = artist
 		}
 		out.Songs = append(out.Songs, Song{Ref: ref.String(), Service: media.Bandcamp, Title: x.Title, Artist: a, ArtistID: parts[0],
-			Album: t.Title, DurationMs: int(x.Duration * 1000), Cover: cover, URL: x.URL, Preview: bandcampPreview(x.ID),
+			Album: t.Title, AlbumID: id, DurationMs: int(x.Duration * 1000), Cover: cover, URL: x.URL, Preview: bandcampPreview(x.ID),
 			Stream: bandcampStream(bandID, x.ID)})
 	}
 	return out, nil

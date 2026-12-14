@@ -85,7 +85,8 @@
     },
     "noResults": "Nothing found for “{{q}}”",
     "emptyTitle": "No songs yet",
-    "emptyText": "Import a playlist or upload files to fill your library."
+    "emptyText": "Import a playlist or upload files to fill your library.",
+    "findAt": "Find at"
   },
   "liked": {
     "emptyTitle": "No liked songs yet",
@@ -296,6 +297,15 @@
       "some_other": "{{count}} of {{total}} songs cannot be added.",
       "drm": "The artist protects them with DRM on SoundCloud: you can listen to them here, but nobody can download them.",
       "other": "SoundCloud only offers a preview of them or blocks them in your country."
+    },
+    "hidden": {
+      "songs_one": "1 song",
+      "songs_other": "{{count}} songs",
+      "albums_one": "1 album",
+      "albums_other": "{{count}} albums",
+      "and": " and ",
+      "text": "{{what}} hidden: they cannot be downloaded (DRM, preview only or blocked).",
+      "change": "Show them"
     }
   },
   "downloads": {
@@ -393,7 +403,10 @@
     "passwordMismatch": "The new passwords do not match.",
     "changePassword": "Change password",
     "passwordChanged": "Password changed",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "catalog": "Music services",
+    "hideUnavailable": "Hide songs that cannot be downloaded",
+    "hideUnavailableText": "Songs that SoundCloud protects with DRM, only offers as a 30 second preview or blocks in your country are not shown in the search and on artist and album pages. Albums without any other song are hidden too."
   },
   "admin": {
     "sub": "Users and settings for everyone on this server.",
@@ -436,7 +449,7 @@
       "rateLimitPauseMinutes": "Pause after a rate limit (min)",
       "rateLimitPauseMinutesHint": "YouTube usually blocks for up to an hour.",
       "matchServices": "Search songs on",
-      "matchServicesHint": "Songs of YourSpotify and Spotify playlists are searched on these services. Of the results that fit about equally well, the one with the best audio quality is downloaded (SoundCloud AAC 160 kbit/s, then YouTube AAC 128, then MP3 128)."
+      "matchServicesHint": "Songs of YourSpotify and Spotify playlists are searched on these services, in this order. The next service is only searched when the previous one found no song that fits well enough; that keeps the requests low. Of the songs that fit about equally well, the one with the best audio quality is downloaded (SoundCloud AAC 160 kbit/s, then YouTube AAC 128, then MP3 128)."
     },
     "ytdlpText": "Downloads YouTube audio. YouTube changes often; wavehouse updates yt-dlp at every start.",
     "ytdlpVersion": "Installed version",

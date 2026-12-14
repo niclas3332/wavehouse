@@ -319,6 +319,54 @@ func (c *Client) Playlist(ctx context.Context, id int64) (*Playlist, error) {
 	return &p, nil
 }
 
+// Playable reports for each set whether at least one of its tracks can be
+// downloaded (false for empty sets). Sets list most tracks only by id: those
+// are loaded (50 per request) only for sets not decided by their full tracks.
+func (c *Client) Playable(ctx context.Context, sets []Playlist) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	var missing []string
+	need := map[int64][]int64{} // set → stub track ids
+	for _, p := range sets {
+		out[p.ID] = false
+		for _, t := range p.Tracks {
+			if t.Full() && t.Loadable() {
+				out[p.ID] = true
+				break
+			}
+		}
+		if out[p.ID] {
+			continue
+		}
+		for _, t := range p.Tracks {
+			if !t.Full() {
+				need[p.ID] = append(need[p.ID], t.ID)
+				missing = append(missing, strconv.FormatInt(t.ID, 10))
+			}
+		}
+	}
+	loadable := map[int64]bool{}
+	for len(missing) > 0 {
+		n := min(len(missing), 50)
+		var list []Track
+		if err := c.get(ctx, "/tracks", url.Values{"ids": {strings.Join(missing[:n], ",")}}, &list); err != nil {
+			return nil, err
+		}
+		for _, t := range list {
+			loadable[t.ID] = t.Loadable()
+		}
+		missing = missing[n:]
+	}
+	for set, ids := range need {
+		for _, id := range ids {
+			if loadable[id] {
+				out[set] = true
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
 // errRejected marks an answer that may mean an outdated client id.
 var errRejected = errors.New("soundcloud: client id rejected")
 

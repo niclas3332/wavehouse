@@ -60,6 +60,7 @@ func (a *API) registerAuth() {
 	})
 	rt.Handle("GET /api/v1/me", Logged, a.me)
 	rt.Handle("PUT /api/v1/me/locale", Logged, a.setLocale)
+	rt.Handle("PUT /api/v1/me/hide-unavailable", Logged, a.setHideUnavailable)
 	rt.Handle("PUT /api/v1/me/password", Logged, a.changePassword)
 	rt.Handle("GET /api/v1/me/cookies", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		return a.cookieInfo(w, r, Me(r).ID)
@@ -152,6 +153,19 @@ func (a *API) setLocale(w http.ResponseWriter, r *http.Request) error {
 		return BadRequest("locale must be '', en or de")
 	}
 	if err := a.Auth.SetLocale(r.Context(), Me(r).ID, body.Locale); err != nil {
+		return err
+	}
+	return NoContent(w)
+}
+
+func (a *API) setHideUnavailable(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Hide bool `json:"hide"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if err := a.Auth.SetHideUnavailable(r.Context(), Me(r).ID, body.Hide); err != nil {
 		return err
 	}
 	return NoContent(w)
