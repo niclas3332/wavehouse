@@ -41,7 +41,7 @@ Admin unter **Verwaltung** an.
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Erster Admin, wird angelegt, wenn es noch keinen Benutzer gibt |
 | `DATA_DIR` | `/app/data` | Cover, yt-dlp-Programm, temporäre Dateien |
 | `MEDIA_DIR` | `/app/media` | Audiodateien (auf eine Platte mit Platz legen) |
-| `DOWNLOAD_WORKERS` | `2` | Parallele Downloads |
+| `DOWNLOAD_WORKERS` | `4` | Obergrenze für parallele Downloads pro Dienst (der echte Wert steht in der Verwaltung, Standard 1) |
 | `MAX_UPLOAD_MB` | `500` | Maximale Größe pro hochgeladener Datei |
 | `YTDLP_AUTO_UPDATE` | `true` | yt-dlp bei jedem Start aktualisieren |
 | `METRICS_TOKEN` | – | Schaltet `/metrics` (Prometheus) mit `Authorization: Bearer <token>` an |

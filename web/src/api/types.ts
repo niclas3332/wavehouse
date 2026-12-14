@@ -128,6 +128,17 @@ export interface Settings {
   silenceThresholdDb: number;
   silenceMinSeconds: number;
   syncIntervalHours: number;
+  parallelDownloads: number;
+  downloadWaitMinSeconds: number;
+  downloadWaitMaxSeconds: number;
+  rateLimitPauseMinutes: number;
+}
+
+/** A service that waits after a rate limit. */
+export interface Pause {
+  service: string;
+  until: string;
+  reason: string;
 }
 
 export interface CookieStatus {

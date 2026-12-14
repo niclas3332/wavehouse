@@ -51,6 +51,19 @@ func (a *API) registerSources() {
 	rt.Handle("GET /api/v1/media/state", Logged, a.mediaStates)
 
 	rt.Handle("GET /api/v1/downloads", Logged, a.downloads)
+	rt.Handle("GET /api/v1/pauses", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		list, err := a.Lib.Pauses(r.Context())
+		if err != nil {
+			return err
+		}
+		return OK(w, list)
+	})
+	rt.Handle("DELETE /api/v1/admin/pauses/{service}", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		if err := a.Jobs.Resume(r.Context(), r.PathValue("service")); err != nil {
+			return err
+		}
+		return NoContent(w)
+	})
 	rt.Handle("GET /api/v1/review", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		list, err := a.Lib.ExternalItems(r.Context(), library.ItemFilter{Statuses: []string{"needs_review"}, UserID: a.scope(r)})
 		if err != nil {
@@ -460,6 +473,10 @@ func (a *API) itemSearch(w http.ResponseWriter, r *http.Request) error {
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	results, err := a.Jobs.Search(ctx, q, 8, cookies)
+	var pe *jobs.PausedError
+	if errors.As(err, &pe) {
+		return Errorf(http.StatusServiceUnavailable, "SOURCE_PAUSED", "%v", err)
+	}
 	if err != nil {
 		return Errorf(http.StatusBadGateway, "YTDLP_FAILED", "%v", err)
 	}

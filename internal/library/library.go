@@ -42,6 +42,11 @@ type Settings struct {
 	SilenceThresholdDB  float64 `json:"silenceThresholdDb"`
 	SilenceMinSeconds   float64 `json:"silenceMinSeconds"`
 	SyncIntervalHours   int     `json:"syncIntervalHours"`
+
+	ParallelDownloads      int `json:"parallelDownloads"`      // downloads at the same time per service
+	DownloadWaitMinSeconds int `json:"downloadWaitMinSeconds"` // random wait between two downloads ...
+	DownloadWaitMaxSeconds int `json:"downloadWaitMaxSeconds"` // ... of the same service
+	RateLimitPauseMinutes  int `json:"rateLimitPauseMinutes"`  // pause of a service after a rate limit
 }
 
 // Matcher returns the matcher settings.
@@ -54,18 +59,61 @@ func (s *Settings) Matcher() matcher.Settings {
 func (s *Service) GetSettings(ctx context.Context) (*Settings, error) {
 	var st Settings
 	err := s.Pool.QueryRow(ctx, `SELECT tolerance_percent::float8, tolerance_min_seconds::float8, min_match_score,
-		silence_threshold_db::float8, silence_min_seconds::float8, sync_interval_hours FROM app_settings`).
+		silence_threshold_db::float8, silence_min_seconds::float8, sync_interval_hours,
+		parallel_downloads, download_wait_min_seconds, download_wait_max_seconds, rate_limit_pause_minutes FROM app_settings`).
 		Scan(&st.TolerancePercent, &st.ToleranceMinSeconds, &st.MinMatchScore, &st.SilenceThresholdDB,
-			&st.SilenceMinSeconds, &st.SyncIntervalHours)
+			&st.SilenceMinSeconds, &st.SyncIntervalHours,
+			&st.ParallelDownloads, &st.DownloadWaitMinSeconds, &st.DownloadWaitMaxSeconds, &st.RateLimitPauseMinutes)
 	return &st, err
 }
 
 // SaveSettings stores the settings.
 func (s *Service) SaveSettings(ctx context.Context, st *Settings) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE app_settings SET tolerance_percent = $1, tolerance_min_seconds = $2,
-		min_match_score = $3, silence_threshold_db = $4, silence_min_seconds = $5, sync_interval_hours = $6`,
+		min_match_score = $3, silence_threshold_db = $4, silence_min_seconds = $5, sync_interval_hours = $6,
+		parallel_downloads = $7, download_wait_min_seconds = $8, download_wait_max_seconds = $9, rate_limit_pause_minutes = $10`,
 		st.TolerancePercent, st.ToleranceMinSeconds, st.MinMatchScore, st.SilenceThresholdDB, st.SilenceMinSeconds,
-		st.SyncIntervalHours)
+		st.SyncIntervalHours, st.ParallelDownloads, st.DownloadWaitMinSeconds, st.DownloadWaitMaxSeconds, st.RateLimitPauseMinutes)
+	return err
+}
+
+// ---------- service pauses (rate limits) ----------
+
+// Pause is a service that waits after a rate limit.
+type Pause struct {
+	Service string    `json:"service"`
+	Until   time.Time `json:"until"`
+	Reason  string    `json:"reason"`
+}
+
+// SetPause pauses a service until the given time (a longer running pause stays).
+func (s *Service) SetPause(ctx context.Context, service string, until time.Time, reason string) (time.Time, error) {
+	var got time.Time
+	err := s.Pool.QueryRow(ctx, `INSERT INTO source_pauses (service, until, reason) VALUES ($1, $2, $3)
+		ON CONFLICT (service) DO UPDATE SET until = greatest(source_pauses.until, EXCLUDED.until), reason = EXCLUDED.reason
+		RETURNING until`, service, until, reason).Scan(&got)
+	return got, err
+}
+
+// Pauses lists the services that wait now.
+func (s *Service) Pauses(ctx context.Context) ([]Pause, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT service, until, reason FROM source_pauses WHERE until > now() ORDER BY service`)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Pause, error) {
+		var p Pause
+		return p, r.Scan(&p.Service, &p.Until, &p.Reason)
+	})
+	if list == nil {
+		list = []Pause{}
+	}
+	return list, err
+}
+
+// DeletePause ends the pause of a service.
+func (s *Service) DeletePause(ctx context.Context, service string) error {
+	_, err := s.Pool.Exec(ctx, `DELETE FROM source_pauses WHERE service = $1`, service)
 	return err
 }
 

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { Candidate, ExternalItem } from "../api/types";
+import { PauseBanner } from "../components/PauseBanner";
 import { Cover, Empty, PageTitle, Spinner, StatusDot, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
 import { dateTime, duration } from "../lib/format";
@@ -22,6 +23,7 @@ export function Downloads() {
   return (
     <div>
       <PageTitle sub={t("downloads.sub")}>{t("nav.downloads")}</PageTitle>
+      <PauseBanner />
       <div className="mb-5">
         <Tabs<Tab>
           value={tab}

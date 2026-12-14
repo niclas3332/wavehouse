@@ -35,7 +35,7 @@ type Config struct {
 	FFmpegPath     string // FFMPEG_PATH, default ffmpeg
 	FFprobePath    string // FFPROBE_PATH, default ffprobe
 	YtDlpUpdate    bool   // YTDLP_AUTO_UPDATE: update yt-dlp on start (default true)
-	DownloadWorker int    // DOWNLOAD_WORKERS: parallel downloads (default 2)
+	DownloadWorker int    // DOWNLOAD_WORKERS: most parallel downloads per service the admin can set (default 4)
 
 	MetricsToken string // METRICS_TOKEN: enables /metrics with bearer token
 	MaxUploadMB  int    // MAX_UPLOAD_MB per file (default 500)
@@ -58,7 +58,7 @@ func Load() *Config {
 		FFmpegPath:          env("FFMPEG_PATH", "ffmpeg"),
 		FFprobePath:         env("FFPROBE_PATH", "ffprobe"),
 		YtDlpUpdate:         envBool("YTDLP_AUTO_UPDATE", true),
-		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 2),
+		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 4),
 		MetricsToken:        os.Getenv("METRICS_TOKEN"),
 		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 500),
 	}

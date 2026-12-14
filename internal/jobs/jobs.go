@@ -57,6 +57,7 @@ type Service struct {
 
 	mu       sync.Mutex
 	progress map[string]float64 // media ref → download percent
+	limit    limiter
 }
 
 // Start creates the River client with all workers and starts it.
@@ -70,9 +71,10 @@ func (s *Service) Start(ctx context.Context, pool *pgxpool.Pool) error {
 	river.AddWorker(workers, &uploadWorker{s: s})
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Queues: map[string]river.QueueConfig{
-			queueSync:     {MaxWorkers: 2},
-			queueMatch:    {MaxWorkers: 2},
-			queueDownload: {MaxWorkers: s.Cfg.DownloadWorker},
+			queueSync:  {MaxWorkers: 2},
+			queueMatch: {MaxWorkers: 2},
+			// per service the limiter allows up to DownloadWorker; jobs without a slot are snoozed
+			queueDownload: {MaxWorkers: s.Cfg.DownloadWorker * len(media.Services)},
 			queueUpload:   {MaxWorkers: 1},
 		},
 		Workers: workers,
@@ -171,6 +173,8 @@ func (s *Service) Search(ctx context.Context, query string, n int, cookies []byt
 
 // search: fallbackOnEmpty=false skips yt-dlp when the web API answered
 // without results (used for ISRC searches, which often find nothing).
+// While YouTube is paused after a rate limit, yt-dlp is not used and a
+// PausedError is returned instead.
 func (s *Service) search(ctx context.Context, query string, n int, cookies []byte, fallbackOnEmpty bool) ([]ytdlp.Info, error) {
 	if s.Music != nil {
 		songs, err := s.Music.Songs(ctx, query, n)
@@ -188,7 +192,11 @@ func (s *Service) search(ctx context.Context, query string, n int, cookies []byt
 			s.Log.Warn("youtube music search failed, using yt-dlp", "err", err)
 		}
 	}
-	return s.Yt.Search(ctx, query, n, cookies)
+	if err := s.checkPause(ctx, media.YouTube); err != nil {
+		return nil, err
+	}
+	list, err := s.Yt.Search(ctx, query, n, cookies)
+	return list, s.rateLimited(ctx, media.YouTube, err)
 }
 
 // Upload queues the processing of an uploaded file.

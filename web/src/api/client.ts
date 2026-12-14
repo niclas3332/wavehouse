@@ -5,6 +5,7 @@ import type {
   ExternalItem,
   Group,
   Me,
+  Pause,
   Playlist,
   PlaylistItem,
   Settings,
@@ -129,6 +130,8 @@ export const api = {
   mediaStates: (refs: string[]) => get<Record<string, MediaState>>(`/media/state?refs=${enc(refs.join(","))}`),
 
   downloads: () => get<Downloads>("/downloads"),
+  pauses: () => get<Pause[]>("/pauses"),
+  resumeService: (service: string) => del<void>(`/admin/pauses/${enc(service)}`),
   review: () => get<ExternalItem[]>("/review"),
   itemSearch: (id: number, q = "") => get<Candidate[]>(`/items/${id}/search?q=${enc(q)}`),
   itemChoose: (id: number, ref: string) => post<void>(`/items/${id}/choose`, { ref }),

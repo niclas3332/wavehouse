@@ -35,6 +35,11 @@
     "yourspotify": "YourSpotify",
     "spotify": "Spotify"
   },
+  "service": {
+    "youtube": "YouTube",
+    "soundcloud": "SoundCloud",
+    "bandcamp": "Bandcamp"
+  },
   "time": {
     "hm": "{{h}} h {{m}} min",
     "m": "{{m}} min"
@@ -256,6 +261,10 @@
     "cookiesHint": "YouTube blocked the download. A current cookies.txt in the settings usually helps.",
     "doneEmpty": "Nothing downloaded yet."
   },
+  "pause": {
+    "text": "{{service}} limits requests right now. Waiting songs continue automatically at {{time}}.",
+    "resume": "Resume now"
+  },
   "upload": {
     "sub": "Add your own audio files. Silence at the start and end is removed and the file is stored as M4A.",
     "drop": "Drop files here or click to choose",
@@ -338,6 +347,8 @@
     "deleteUserText": "“{{name}}” and their playlists are deleted. Songs stay in the library.",
     "matching": "Matching and audio",
     "matchingText": "How songs from YourSpotify and Spotify are matched to YouTube Music, and how silence is removed. Applies to new downloads.",
+    "downloads": "Downloads and rate limits",
+    "downloadsText": "Services block downloads when there are too many in a short time. Then all songs of that service wait together until the pause ends; nothing fails.",
     "settings": {
       "tolerancePercent": "Length tolerance (%)",
       "tolerancePercentHint": "Allowed difference between the original and the YouTube video.",
@@ -350,7 +361,15 @@
       "silenceMinSeconds": "Minimum silence (seconds)",
       "silenceMinSecondsHint": "Shorter pauses at the start or end are kept.",
       "syncIntervalHours": "Sync interval (hours)",
-      "syncIntervalHoursHint": "How often imported playlists are checked for changes."
+      "syncIntervalHoursHint": "How often imported playlists are checked for changes.",
+      "parallelDownloads": "Parallel downloads per service",
+      "parallelDownloadsHint": "1 is the safest against rate limits.",
+      "downloadWaitMinSeconds": "Wait between downloads, from (s)",
+      "downloadWaitMinSecondsHint": "A random wait between \"from\" and \"to\" follows every download.",
+      "downloadWaitMaxSeconds": "Wait between downloads, to (s)",
+      "downloadWaitMaxSecondsHint": "Longer waits look more like a person listening.",
+      "rateLimitPauseMinutes": "Pause after a rate limit (min)",
+      "rateLimitPauseMinutesHint": "YouTube usually blocks for up to an hour."
     },
     "ytdlpText": "Downloads YouTube audio. YouTube changes often; wavehouse updates yt-dlp at every start.",
     "ytdlpVersion": "Installed version",
@@ -388,11 +407,12 @@
     "SOURCE_ERROR": "The source answered with an error.",
     "SOURCE_NOT_CONNECTED": "Connect this source first.",
     "SPOTIFY_NOT_CONFIGURED": "Spotify is not set up on this server.",
-    "INVALID_YOUTUBE_URL": "This is not a link to a YouTube video or playlist.",
     "YTDLP_FAILED": "yt-dlp failed.",
     "YTMUSIC_FAILED": "YouTube Music cannot be searched right now. Try again in a moment.",
     "YTDLP_UPDATE_FAILED": "The yt-dlp update failed.",
     "UNSUPPORTED_FILE_TYPE": "This file type is not supported.",
-    "FILE_TOO_LARGE": "The file is too large."
+    "FILE_TOO_LARGE": "The file is too large.",
+    "SOURCE_PAUSED": "This service is paused after a rate limit. Try again later.",
+    "INVALID_MEDIA_URL": "This is not a link to a song (YouTube, SoundCloud, Bandcamp) or a YouTube playlist."
   }
 }

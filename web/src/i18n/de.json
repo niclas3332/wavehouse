@@ -35,6 +35,11 @@
     "yourspotify": "YourSpotify",
     "spotify": "Spotify"
   },
+  "service": {
+    "youtube": "YouTube",
+    "soundcloud": "SoundCloud",
+    "bandcamp": "Bandcamp"
+  },
   "time": {
     "hm": "{{h}} Std. {{m}} Min.",
     "m": "{{m}} Min."
@@ -256,6 +261,10 @@
     "cookiesHint": "YouTube hat den Download blockiert. Eine aktuelle cookies.txt in den Einstellungen hilft meistens.",
     "doneEmpty": "Noch nichts geladen."
   },
+  "pause": {
+    "text": "{{service}} begrenzt gerade die Anfragen. Wartende Songs laden um {{time}} automatisch weiter.",
+    "resume": "Jetzt fortsetzen"
+  },
   "upload": {
     "sub": "Füge eigene Audiodateien hinzu. Stille am Anfang und Ende wird entfernt, die Datei wird als M4A gespeichert.",
     "drop": "Dateien hier ablegen oder klicken zum Auswählen",
@@ -338,6 +347,8 @@
     "deleteUserText": "„{{name}}“ und die zugehörigen Playlists werden gelöscht. Die Songs bleiben in der Bibliothek.",
     "matching": "Abgleich und Audio",
     "matchingText": "Wie Songs aus YourSpotify und Spotify auf YouTube Music gefunden werden und wie Stille entfernt wird. Gilt für neue Downloads.",
+    "downloads": "Downloads und Rate-Limits",
+    "downloadsText": "Dienste sperren Downloads, wenn es in kurzer Zeit zu viele sind. Dann warten alle Songs dieses Dienstes gemeinsam, bis die Pause vorbei ist; nichts schlägt fehl.",
     "settings": {
       "tolerancePercent": "Längen-Toleranz (%)",
       "tolerancePercentHint": "Erlaubte Abweichung zwischen Original und YouTube-Video.",
@@ -350,7 +361,15 @@
       "silenceMinSeconds": "Mindest-Stille (Sekunden)",
       "silenceMinSecondsHint": "Kürzere Pausen am Anfang oder Ende bleiben erhalten.",
       "syncIntervalHours": "Abgleich-Intervall (Stunden)",
-      "syncIntervalHoursHint": "Wie oft importierte Playlists auf Änderungen geprüft werden."
+      "syncIntervalHoursHint": "Wie oft importierte Playlists auf Änderungen geprüft werden.",
+      "parallelDownloads": "Parallele Downloads pro Dienst",
+      "parallelDownloadsHint": "1 ist am sichersten gegen Rate-Limits.",
+      "downloadWaitMinSeconds": "Pause zwischen Downloads, von (s)",
+      "downloadWaitMinSecondsHint": "Nach jedem Download folgt eine zufällige Pause zwischen „von“ und „bis“.",
+      "downloadWaitMaxSeconds": "Pause zwischen Downloads, bis (s)",
+      "downloadWaitMaxSecondsHint": "Längere Pausen wirken mehr wie ein Mensch, der Musik hört.",
+      "rateLimitPauseMinutes": "Pause nach einem Rate-Limit (min)",
+      "rateLimitPauseMinutesHint": "YouTube sperrt meist bis zu einer Stunde."
     },
     "ytdlpText": "Lädt das Audio von YouTube. YouTube ändert sich oft, deshalb aktualisiert wavehouse yt-dlp bei jedem Start.",
     "ytdlpVersion": "Installierte Version",
@@ -388,11 +407,12 @@
     "SOURCE_ERROR": "Die Quelle hat mit einem Fehler geantwortet.",
     "SOURCE_NOT_CONNECTED": "Verbinde zuerst diese Quelle.",
     "SPOTIFY_NOT_CONFIGURED": "Spotify ist auf diesem Server nicht eingerichtet.",
-    "INVALID_YOUTUBE_URL": "Das ist kein Link zu einem YouTube-Video oder einer Playlist.",
     "YTDLP_FAILED": "yt-dlp ist fehlgeschlagen.",
     "YTMUSIC_FAILED": "YouTube Music kann gerade nicht durchsucht werden. Versuche es gleich noch einmal.",
     "YTDLP_UPDATE_FAILED": "Das yt-dlp-Update ist fehlgeschlagen.",
     "UNSUPPORTED_FILE_TYPE": "Dieser Dateityp wird nicht unterstützt.",
-    "FILE_TOO_LARGE": "Die Datei ist zu groß."
+    "FILE_TOO_LARGE": "Die Datei ist zu groß.",
+    "SOURCE_PAUSED": "Dieser Dienst pausiert nach einem Rate-Limit. Versuche es später noch einmal.",
+    "INVALID_MEDIA_URL": "Das ist kein Link zu einem Song (YouTube, SoundCloud, Bandcamp) oder einer YouTube-Playlist."
   }
 }

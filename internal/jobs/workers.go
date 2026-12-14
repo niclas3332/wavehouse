@@ -106,6 +106,9 @@ func (w *syncWorker) Work(ctx context.Context, job *river.Job[SyncArgs]) error {
 		return err
 	}
 	err = w.sync(ctx, t, job.Args.Refresh)
+	if serr, ok := snooze(err); ok {
+		return serr
+	}
 	if err != nil {
 		s.Log.Warn("playlist sync failed", "playlist", t.ID, "source", t.Source, "err", err)
 		if lastAttempt(job) {
@@ -126,9 +129,12 @@ func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bo
 		if err != nil {
 			return err
 		}
+		if err := s.checkPause(ctx, media.YouTube); err != nil {
+			return err
+		}
 		pl, err := s.Yt.Playlist(ctx, t.SourceRef, cookies)
 		if err != nil {
-			return err
+			return s.rateLimited(ctx, media.YouTube, err)
 		}
 		name = pl.Title
 		if strings.HasPrefix(ytdlp.PlaylistID(t.SourceRef), "OLAK5uy_") { // album: "Album - Discovery"
@@ -273,6 +279,11 @@ func (w *matchWorker) Work(ctx context.Context, job *river.Job[MatchArgs]) error
 	}
 	s.publish("downloads", "")
 	err = w.match(ctx, it, job.Args.UserID)
+	if serr, ok := snooze(err); ok {
+		_ = s.Lib.SetItemStatus(ctx, it.ID, "pending", "")
+		s.publish("downloads", "")
+		return serr
+	}
 	if err != nil {
 		status := "matching"
 		if lastAttempt(job) {
@@ -306,6 +317,9 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 	// ISRC search finds the exact recording on YouTube Music most of the time
 	if it.ISRC != "" {
 		r, err := s.search(ctx, it.ISRC, 3, cookies, false)
+		if _, ok := snooze(err); ok {
+			return err
+		}
 		if err != nil {
 			errs = append(errs, err)
 		}
@@ -315,6 +329,9 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 		}
 	}
 	r, err := s.Search(ctx, matcher.Query(target), 8, cookies)
+	if _, ok := snooze(err); ok {
+		return err
+	}
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -364,6 +381,9 @@ func (w *downloadWorker) Work(ctx context.Context, job *river.Job[DownloadArgs])
 	ref := a.ref()
 	defer s.setProgress(ref.String(), -1)
 	err := w.download(ctx, a, ref)
+	if serr, ok := snooze(err); ok { // rate limit or no free slot: try later, the item keeps its status
+		return serr
+	}
 	if err != nil {
 		s.Log.Warn("download failed", "ref", ref, "attempt", job.Attempt, "err", err)
 		if a.ItemID > 0 {
@@ -399,9 +419,22 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs, ref media
 	if err != nil {
 		return err
 	}
-	info, err := s.Yt.Info(ctx, ref.URL(), cookies)
+	service := ref.Service()
+	if err := s.checkPause(ctx, service); err != nil {
+		return err
+	}
+	st, err := s.Lib.GetSettings(ctx)
 	if err != nil {
 		return err
+	}
+	release, err := s.limit.acquire(service, st)
+	if err != nil {
+		return err
+	}
+	defer release()
+	info, err := s.Yt.Info(ctx, ref.URL(), cookies)
+	if err != nil {
+		return s.rateLimited(ctx, service, err)
 	}
 	if item != nil && item.Source != "spotify" && item.Title == item.ExternalID { // single song added by link: name it
 		if err := s.Lib.SetItemMeta(ctx, item.ID, info.TrackTitle(), info.ArtistName(), info.DurationMs()); err != nil {
@@ -416,7 +449,7 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs, ref media
 	s.setProgress(ref.String(), 0)
 	raw, err := s.Yt.Download(ctx, ref.URL(), work, cookies, func(p float64) { s.setProgress(ref.String(), p) })
 	if err != nil {
-		return err
+		return s.rateLimited(ctx, service, err)
 	}
 	tags := audio.Tags{Title: info.TrackTitle(), Artist: info.ArtistName(), Album: info.Album}
 	if len(info.Genres) > 0 {

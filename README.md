@@ -41,7 +41,7 @@ under **Admin**.
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | First admin, created when no user exists |
 | `DATA_DIR` | `/app/data` | Covers, yt-dlp binary, temporary files |
 | `MEDIA_DIR` | `/app/media` | Audio files (put it on a disk with space) |
-| `DOWNLOAD_WORKERS` | `2` | Parallel downloads |
+| `DOWNLOAD_WORKERS` | `4` | Upper limit for parallel downloads per service (the admin page sets the actual value, default 1) |
 | `MAX_UPLOAD_MB` | `500` | Maximum size per uploaded file |
 | `YTDLP_AUTO_UPDATE` | `true` | Update yt-dlp at every start |
 | `METRICS_TOKEN` | – | Enables `/metrics` (Prometheus) with `Authorization: Bearer <token>` |

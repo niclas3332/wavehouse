@@ -255,6 +255,14 @@ function MatchSettings() {
           {field("silenceMinSeconds", 0.1, 0.1, 10)}
           {field("syncIntervalHours", 1, 1, 168)}
         </div>
+        <h3 className="mt-6 font-semibold">{t("admin.downloads")}</h3>
+        <p className="mt-1 mb-4 max-w-prose text-sm text-muted">{t("admin.downloadsText")}</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {field("parallelDownloads", 1, 1, 10)}
+          {field("downloadWaitMinSeconds", 1, 0, 600)}
+          {field("downloadWaitMaxSeconds", 1, 0, 600)}
+          {field("rateLimitPauseMinutes", 5, 1, 1440)}
+        </div>
         <button className="btn btn-primary mt-5" disabled={save.isPending}>
           {t("common.save")}
         </button>

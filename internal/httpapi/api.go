@@ -273,6 +273,14 @@ func (a *API) saveSettings(w http.ResponseWriter, r *http.Request) error {
 		return BadRequest("silenceMinSeconds: 0.1-10")
 	case st.SyncIntervalHours < 1 || st.SyncIntervalHours > 168:
 		return BadRequest("syncIntervalHours: 1-168")
+	case st.ParallelDownloads < 1 || st.ParallelDownloads > a.Cfg.DownloadWorker:
+		return BadRequest("parallelDownloads: 1-%d (DOWNLOAD_WORKERS)", a.Cfg.DownloadWorker)
+	case st.DownloadWaitMinSeconds < 0 || st.DownloadWaitMinSeconds > 600:
+		return BadRequest("downloadWaitMinSeconds: 0-600")
+	case st.DownloadWaitMaxSeconds < st.DownloadWaitMinSeconds || st.DownloadWaitMaxSeconds > 600:
+		return BadRequest("downloadWaitMaxSeconds: downloadWaitMinSeconds-600")
+	case st.RateLimitPauseMinutes < 1 || st.RateLimitPauseMinutes > 24*60:
+		return BadRequest("rateLimitPauseMinutes: 1-1440")
 	}
 	if err := a.Lib.SaveSettings(r.Context(), &st); err != nil {
 		return err

@@ -139,6 +139,16 @@ func (e *Error) Error() string {
 	return "yt-dlp: " + msg
 }
 
+// rateLimitRe matches the messages of a service that blocks for a while
+// (rate limit, HTTP 429, YouTube's bot check).
+var rateLimitRe = regexp.MustCompile(`(?i)rate[- ]limit|HTTP Error 429|Too Many Requests|confirm you.re not a bot`)
+
+// IsRateLimit reports whether a failed run was blocked by a rate limit.
+func IsRateLimit(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && rateLimitRe.MatchString(e.Output)
+}
+
 // cookieFile writes cookies to a temporary file (yt-dlp also writes to it,
 // so every run gets its own copy). Returns the args and a cleanup.
 func (r *Runner) cookieFile(cookies []byte) ([]string, func(), error) {
