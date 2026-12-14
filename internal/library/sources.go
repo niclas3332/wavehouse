@@ -395,7 +395,18 @@ func (s *Service) ChooseMedia(ctx context.Context, id int64, ref media.Ref) erro
 // LinkTrack marks all items waiting for a song as done with the track.
 func (s *Service) LinkTrack(ctx context.Context, ref media.Ref, trackID string) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET track_id = $2, status = 'done', error = '', updated_at = now()
-		WHERE media_ref = $1 AND status IN ('pending', 'matching', 'downloading', 'failed')`, ref.String(), trackID)
+		WHERE media_ref = $1 AND status IN ('pending', 'matching', 'downloading', 'failed', 'cancelled')`, ref.String(), trackID)
+	return err
+}
+
+// CancelItems marks source items whose jobs were cancelled (only those still
+// waiting or loading).
+func (s *Service) CancelItems(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET status = 'cancelled', error = '', updated_at = now()
+		WHERE id = ANY($1) AND status IN ('pending', 'matching', 'downloading')`, ids)
 	return err
 }
 

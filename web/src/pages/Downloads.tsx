@@ -115,7 +115,8 @@ function useItemActions() {
   const onError = (e: unknown) => toastError(errorText(e));
   return {
     choose: useMutation({ mutationFn: (v: { id: number; ref: string }) => api.itemChoose(v.id, v.ref), onSuccess: done, onError }),
-    retry: useMutation({ mutationFn: (id: number) => api.itemRetry(id), onSuccess: done, onError }),
+        retry: useMutation({ mutationFn: (id: number) => api.itemRetry(id), onSuccess: done, onError }),
+        retryAll: useMutation({ mutationFn: api.itemsRetryAll, onSuccess: done, onError }),
     skip: useMutation({ mutationFn: (id: number) => api.itemSkip(id), onSuccess: done, onError }),
   };
 }
@@ -257,9 +258,15 @@ function FailedList({ items }: { items?: ExternalItem[] }) {
   const a = useItemActions();
   if (!items) return <Spinner className="text-accent" />;
   if (items.length === 0)
-    return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.failedEmptyTitle")} />;
-  return (
-    <ul className="space-y-1">
+        return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.failedEmptyTitle")} />;
+      return (
+        <>
+        <div className="mb-3 flex justify-end">
+          <button className="btn btn-outline py-1.5 text-sm" disabled={a.retryAll.isPending} onClick={() => a.retryAll.mutate()}>
+            {a.retryAll.isPending ? <Spinner /> : <RotateCcw className="size-4" />} {t("downloads.retryAll", { count: items.length })}
+          </button>
+        </div>
+        <ul className="space-y-1">
       {items.map((it) => (
         <li key={it.id} className="rounded-xl bg-surface px-3 py-2">
           <div className="flex flex-wrap items-center gap-3">
@@ -271,12 +278,17 @@ function FailedList({ items }: { items?: ExternalItem[] }) {
               <SkipForward className="size-4" />
             </button>
           </div>
-          <p className="mt-1 text-xs break-words text-coral">{it.error}</p>
-          {/403|Sign in|bot/i.test(it.error) && <p className="mt-1 text-xs text-muted">{t("downloads.cookiesHint")}</p>}
-        </li>
-      ))}
-    </ul>
-  );
+                    {it.status === "cancelled" ? (
+                      <p className="mt-1 text-xs text-muted">{t("downloads.cancelled")}</p>
+                    ) : (
+                      <p className="mt-1 text-xs break-words text-coral">{it.error}</p>
+                    )}
+                    {/403|Sign in|bot/i.test(it.error) && <p className="mt-1 text-xs text-muted">{t("downloads.cookiesHint")}</p>}
+                  </li>
+                ))}
+              </ul>
+              </>
+            );
 }
 
 function DoneList({ items }: { items?: ExternalItem[] }) {

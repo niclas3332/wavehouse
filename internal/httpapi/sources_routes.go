@@ -22,6 +22,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/jobs"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/logbuf"
 	"github.com/niclas3332/wavehouse/internal/matcher"
 	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/secret"
@@ -57,6 +58,43 @@ func (a *API) registerSources() {
 		}
 		return OK(w, list)
 	})
+	rt.Handle("GET /api/v1/admin/jobs", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		q, err := a.Jobs.Queue(r.Context())
+		if err != nil {
+			return err
+		}
+		return OK(w, q)
+	})
+	// cancel jobs: {ids} or all of {kind} ({} = all downloads and searches)
+	rt.Handle("POST /api/v1/admin/jobs/cancel", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		var body struct {
+			IDs  []int64 `json:"ids"`
+			Kind string  `json:"kind"`
+		}
+		if err := DecodeJSON(r, &body); err != nil {
+			return err
+		}
+		n, err := a.Jobs.CancelJobs(r.Context(), body.IDs, body.Kind)
+		if errors.Is(err, jobs.ErrJobDone) {
+			return Errorf(http.StatusConflict, "JOB_DONE", "%s", err.Error())
+		}
+		if err != nil {
+			return err
+		}
+		return OK(w, map[string]int{"cancelled": n})
+	})
+	rt.Handle("GET /api/v1/admin/logs", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		if a.Logs == nil {
+			return OK(w, []logbuf.Entry{})
+		}
+		return OK(w, a.Logs.List())
+	})
+	rt.Handle("DELETE /api/v1/admin/logs", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		if a.Logs != nil {
+			a.Logs.Clear()
+		}
+		return NoContent(w)
+	})
 	rt.Handle("DELETE /api/v1/admin/pauses/{service}", Admin, func(w http.ResponseWriter, r *http.Request) error {
 		if err := a.Jobs.Resume(r.Context(), r.PathValue("service")); err != nil {
 			return err
@@ -81,6 +119,26 @@ func (a *API) registerSources() {
 			return err
 		}
 		return NoContent(w)
+	})
+	// starts all failed and cancelled songs (of the user's playlists; admins: all) again
+	rt.Handle("POST /api/v1/items/retry-all", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		n := 0
+		for range 50 { // 1000 per round; a started song leaves the list
+			list, err := a.Lib.ExternalItems(r.Context(), library.ItemFilter{Statuses: []string{"failed", "cancelled"}, UserID: a.scope(r), Limit: 1000})
+			if err != nil {
+				return err
+			}
+			if len(list) == 0 {
+				break
+			}
+			for _, it := range list {
+				if err := a.Jobs.Rematch(r.Context(), it.ID, Me(r).ID); err != nil {
+					return err
+				}
+				n++
+			}
+		}
+		return OK(w, map[string]int{"started": n})
 	})
 	rt.Handle("POST /api/v1/items/{id}/skip", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		id, err := PathInt(r, "id")
@@ -419,7 +477,7 @@ func (a *API) downloads(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	failed, err := a.Lib.ExternalItems(r.Context(), library.ItemFilter{Statuses: []string{"failed"}, UserID: scope, Limit: 200})
+	failed, err := a.Lib.ExternalItems(r.Context(), library.ItemFilter{Statuses: []string{"failed", "cancelled"}, UserID: scope, Limit: 500})
 	if err != nil {
 		return err
 	}

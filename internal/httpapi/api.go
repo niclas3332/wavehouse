@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/niclas3332/wavehouse/internal/logbuf"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -33,6 +34,7 @@ type API struct {
 	Yt      *ytdlp.Runner
 	Events  *events.Broker
 	Log     *slog.Logger
+	Logs    *logbuf.Buffer // last warnings and errors (nil: none kept)
 	Version string
 }
 

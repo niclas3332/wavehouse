@@ -33,7 +33,7 @@
   "source": {
     "manual": "Playlist",
     "youtube": "YouTube",
-    "yourspotify": "YourSpotify",
+    "yourspotify": "YourSpotify-MCP",
     "spotify": "Spotify"
   },
   "service": {
@@ -67,7 +67,7 @@
     "review_one": "{{count}} Song braucht deine Auswahl",
     "review_other": "{{count}} Songs brauchen deine Auswahl",
     "emptyTitle": "Deine Bibliothek ist leer",
-    "emptyText": "Importiere eine Playlist von YouTube oder YourSpotify oder lade eigene Dateien hoch. Songs erscheinen hier, sobald sie geladen sind.",
+    "emptyText": "Importiere eine Playlist von YouTube oder YourSpotify-MCP oder lade eigene Dateien hoch. Songs erscheinen hier, sobald sie geladen sind.",
     "recent": "Zuletzt hinzugefügt"
   },
   "library": {
@@ -175,7 +175,7 @@
     "emptyManual": "Diese Playlist ist leer. Füge Songs über das Menü neben einem Song hinzu.",
     "emptyImported": "Noch keine Songs. Der erste Abgleich läuft.",
     "emptyTitle": "Noch keine Playlists",
-    "emptyText": "Importiere Playlists von YouTube oder YourSpotify oder erstelle eigene.",
+    "emptyText": "Importiere Playlists von YouTube oder YourSpotify-MCP oder erstelle eigene.",
     "searchIn": "In Playlist suchen",
     "noMatch": "Kein Song in dieser Playlist passt zu „{{query}}“.",
     "sort": {
@@ -209,7 +209,8 @@
     "done": "Fertig",
     "needs_review": "Braucht deine Auswahl",
     "failed": "Fehlgeschlagen",
-    "skipped": "Übersprungen"
+    "skipped": "Übersprungen",
+    "cancelled": "Abgebrochen"
   },
   "import": {
     "sub": "Hole Playlists und Songs herein. Das Audio wird von YouTube Music geladen, gekürzt und auf diesem Server gespeichert.",
@@ -237,10 +238,10 @@
       "videoStarted": "Download gestartet"
     },
     "yourspotify": {
-      "text": "Nutze die Playlists und Lieblingssongs, die dein YourSpotify-Server sichert. wavehouse findet jeden Song auf YouTube Music über Titel, Künstler und Länge.",
-      "address": "Adresse deines YourSpotify-Servers",
+      "text": "Nutze die Playlists und Lieblingssongs, die dein YourSpotify-MCP-Server sichert (ein eigenes Projekt, nicht die Statistik-App „Your Spotify“). wavehouse findet jeden Song auf YouTube Music, SoundCloud oder Bandcamp über Titel, Künstler und Länge.",
+      "address": "Adresse deines YourSpotify-MCP-Servers",
       "apiKey": "API-Key",
-      "keyHint": "Lege den Key in YourSpotify unter Einstellungen → API-Keys an. Er erlaubt nur das Lesen deiner Playlists.",
+      "keyHint": "Lege den Key in YourSpotify-MCP unter Einstellungen → API-Keys an. Er erlaubt nur das Lesen deiner Playlists.",
       "connected_one": "Verbunden. {{count}} Playlist gefunden.",
       "connected_other": "Verbunden. {{count}} Playlists gefunden."
     },
@@ -342,10 +343,12 @@
     "failedEmptyTitle": "Keine fehlgeschlagenen Downloads",
     "cookiesHint": "YouTube hat den Download blockiert. Eine aktuelle cookies.txt in den Einstellungen hilft meistens.",
     "doneEmpty": "Noch nichts geladen.",
-    "quality": "Qualität"
+    "quality": "Qualität",
+    "retryAll": "Alle erneut starten ({{count}})",
+    "cancelled": "Abgebrochen. Starte ihn wieder, wenn du ihn willst."
   },
   "pause": {
-    "text": "{{service}} begrenzt gerade die Anfragen. Wartende Songs laden um {{time}} automatisch weiter.",
+    "text": "{{service}} ist pausiert (Rate-Limit oder Downloads abgelehnt, z. B. durch abgelaufene Cookies). Songs werden bei den anderen Diensten gesucht, der Rest geht um {{time}} weiter.",
     "resume": "Jetzt fortsetzen"
   },
   "upload": {
@@ -401,7 +404,7 @@
     "language": "Sprache",
     "languageAuto": "Sprache des Browsers",
     "sources": "Playlist-Quellen",
-    "sourcesText": "Verbindungen zu YourSpotify und Spotify verwaltest du auf der Import-Seite.",
+    "sourcesText": "Verbindungen zu YourSpotify-MCP und Spotify verwaltest du auf der Import-Seite.",
     "manageSources": "Import öffnen",
     "password": "Passwort",
     "passwordText": "Nach der Änderung meldest du dich auf allen Geräten neu an.",
@@ -432,7 +435,7 @@
     "deleteUser": "Benutzer löschen",
     "deleteUserText": "„{{name}}“ und die zugehörigen Playlists werden gelöscht. Die Songs bleiben in der Bibliothek.",
     "matching": "Abgleich und Audio",
-    "matchingText": "Wie Songs aus YourSpotify und Spotify auf YouTube Music gefunden werden und wie Stille entfernt wird. Gilt für neue Downloads.",
+    "matchingText": "Wie Songs aus YourSpotify-MCP und Spotify auf YouTube Music gefunden werden und wie Stille entfernt wird. Gilt für neue Downloads.",
     "downloads": "Downloads und Rate-Limits",
     "downloadsText": "Dienste sperren Downloads, wenn es in kurzer Zeit zu viele sind. Dann warten alle Songs dieses Dienstes gemeinsam, bis die Pause vorbei ist; nichts schlägt fehl.",
     "settings": {
@@ -457,7 +460,7 @@
       "rateLimitPauseMinutes": "Pause nach einem Rate-Limit (min)",
       "rateLimitPauseMinutesHint": "YouTube sperrt meist bis zu einer Stunde.",
       "matchServices": "Songs suchen bei",
-      "matchServicesHint": "Songs aus YourSpotify- und Spotify-Playlists werden bei diesen Diensten gesucht, in dieser Reihenfolge. Der nächste Dienst wird nur gefragt, wenn der vorige keinen Song gefunden hat, der gut genug passt; das spart Anfragen. Von den Songs, die etwa gleich gut passen, wird der mit der besten Tonqualität geladen (SoundCloud AAC 160 kbit/s, dann YouTube AAC 128, dann MP3 128)."
+      "matchServicesHint": "Songs aus YourSpotify-MCP- und Spotify-Playlists werden bei diesen Diensten gesucht, in dieser Reihenfolge. Der nächste Dienst wird nur gefragt, wenn der vorige keinen Song gefunden hat, der gut genug passt; das spart Anfragen. Von den Songs, die etwa gleich gut passen, wird der mit der besten Tonqualität geladen (SoundCloud AAC 160 kbit/s, dann YouTube AAC 128, dann MP3 128)."
     },
     "ytdlpText": "Lädt das Audio von YouTube. YouTube ändert sich oft, deshalb aktualisiert wavehouse yt-dlp bei jedem Start.",
     "ytdlpVersion": "Installierte Version",
@@ -507,6 +510,59 @@
       "activeMonth": "Aktive Benutzer (30 Tage)",
       "perDay": "Wiedergaben pro Tag (30 Tage)",
       "top": "Top-Songs (30 Tage)"
+    },
+    "tabs": {
+      "users": "Benutzer",
+      "settings": "Einstellungen",
+      "queue": "Warteschlange",
+      "errors": "Fehler",
+      "stats": "Statistik"
+    },
+    "queue": {
+      "title": "Warteschlange",
+      "text": "Hintergrund-Jobs, die warten oder laufen. Abgebrochene Songs landen auf der Downloads-Seite unter „Fehlgeschlagen“, dort kannst du sie wieder starten.",
+      "job": "Job",
+      "jobs": "Jobs",
+      "jobsText": "Laufende zuerst, dann wartende. Höchstens 500 werden gezeigt.",
+      "all": "Alle",
+      "empty": "Nichts wartet oder läuft.",
+      "limited": "Nur die ersten 500 Jobs werden gezeigt.",
+      "cancel": "Abbrechen",
+      "cancelAll": "Alle abbrechen",
+      "cancelAllTitle": "Alle Jobs von „{{kind}}“ abbrechen?",
+      "cancelAllText": "{{count}} Jobs stoppen sofort, laufende eingeschlossen.",
+      "cancelled_one": "{{count}} Job abgebrochen",
+      "cancelled_other": "{{count}} Jobs abgebrochen",
+      "workers": "Downloads: bis zu {{perService}} Worker pro Dienst, {{parallel}} gleichzeitig pro Dienst (Einstellung). Song-Suchen: {{match}} gleichzeitig.",
+      "attempt": "Versuch {{n}} von {{max}}",
+      "at": "ab {{time}}",
+      "state": {
+        "running": "Läuft",
+        "available": "Wartet",
+        "pending": "Wartet",
+        "retryable": "Neuer Versuch",
+        "scheduled": "Später"
+      },
+      "kind": {
+        "download": "Downloads",
+        "match": "Song-Suche",
+        "sync_playlist": "Playlist-Abgleich",
+        "sync_all": "Abgleich-Prüfung",
+        "upload": "Uploads",
+        "lyrics": "Songtexte",
+        "lyrics_backfill": "Songtexte für alle Songs",
+        "genre_backfill": "Genres"
+      }
+    },
+    "logs": {
+      "title": "Fehlerprotokoll",
+      "text": "Die letzten 500 Warnungen und Fehler des Servers. Sie liegen nur im Speicher: Ein Neustart leert die Liste.",
+      "all": "Alle",
+      "errors": "Nur Fehler",
+      "search": "Protokoll durchsuchen",
+      "clear": "Leeren",
+      "none": "Keine Warnungen oder Fehler seit dem Start.",
+      "noMatch": "Kein Eintrag passt."
     }
   },
   "notFound": {
@@ -549,7 +605,8 @@
     "CATALOG_FAILED": "Der Musikdienst hat nicht geantwortet. Versuche es gleich noch einmal.",
     "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an.",
     "IMAGE_FAILED": "Das Bild konnte nicht geladen werden.",
-    "ORDER_OUTDATED": "Die Liste hat sich inzwischen geändert und wurde neu geladen. Bitte verschiebe die Songs noch einmal."
+    "ORDER_OUTDATED": "Die Liste hat sich inzwischen geändert und wurde neu geladen. Bitte verschiebe die Songs noch einmal.",
+    "JOB_DONE": "Der Job ist schon fertig."
   },
   "lyrics": {
     "title": "Songtext",

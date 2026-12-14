@@ -4,7 +4,8 @@ import type { Downloads } from "../api/types";
 
 const topics: Record<string, string[][]> = {
   library: [["tracks"], ["artists"], ["albums"], ["stats"], ["playlist"], ["home"], ["mediaStates"]],
-  downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"], ["mediaStates"]],
+    downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"], ["mediaStates"], ["adminJobs"]],
+    jobs: [["adminJobs"]],
   review: [["review"], ["stats"]],
   playlists: [["playlists"], ["playlist"]],
   uploads: [["uploads"]],

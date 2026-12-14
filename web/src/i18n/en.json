@@ -33,7 +33,7 @@
   "source": {
     "manual": "Playlist",
     "youtube": "YouTube",
-    "yourspotify": "YourSpotify",
+    "yourspotify": "YourSpotify-MCP",
     "spotify": "Spotify"
   },
   "service": {
@@ -67,7 +67,7 @@
     "review_one": "{{count}} song needs your choice",
     "review_other": "{{count}} songs need your choice",
     "emptyTitle": "Your library is empty",
-    "emptyText": "Import a playlist from YouTube or YourSpotify, or upload your own files. Songs appear here as soon as they are downloaded.",
+    "emptyText": "Import a playlist from YouTube or YourSpotify-MCP, or upload your own files. Songs appear here as soon as they are downloaded.",
     "recent": "Recently added"
   },
   "library": {
@@ -175,7 +175,7 @@
     "emptyManual": "This playlist is empty. Add songs with the menu next to any song.",
     "emptyImported": "No songs yet. The first sync is running.",
     "emptyTitle": "No playlists yet",
-    "emptyText": "Import playlists from YouTube or YourSpotify, or create your own.",
+    "emptyText": "Import playlists from YouTube or YourSpotify-MCP, or create your own.",
     "searchIn": "Search in playlist",
     "noMatch": "No song in this playlist matches “{{query}}”.",
     "sort": {
@@ -209,7 +209,8 @@
     "done": "Done",
     "needs_review": "Needs your choice",
     "failed": "Failed",
-    "skipped": "Skipped"
+    "skipped": "Skipped",
+    "cancelled": "Cancelled"
   },
   "import": {
     "sub": "Bring in playlists and songs. Audio is downloaded from YouTube Music, trimmed and stored on this server.",
@@ -237,10 +238,10 @@
       "videoStarted": "Download started"
     },
     "yourspotify": {
-      "text": "Use the playlists and liked songs that your YourSpotify server backs up. wavehouse finds every song on YouTube Music by title, artist and length.",
-      "address": "Address of your YourSpotify server",
+      "text": "Use the playlists and liked songs that your YourSpotify-MCP server backs up (a separate project, not the “Your Spotify” statistics app). wavehouse finds every song on YouTube Music, SoundCloud or Bandcamp by title, artist and length.",
+      "address": "Address of your YourSpotify-MCP server",
       "apiKey": "API key",
-      "keyHint": "Create the key in YourSpotify under Settings → API keys. It only allows reading your playlists.",
+      "keyHint": "Create the key in YourSpotify-MCP under Settings → API keys. It only allows reading your playlists.",
       "connected_one": "Connected. {{count}} playlist found.",
       "connected_other": "Connected. {{count}} playlists found."
     },
@@ -342,10 +343,12 @@
     "failedEmptyTitle": "No failed downloads",
     "cookiesHint": "YouTube blocked the download. A current cookies.txt in the settings usually helps.",
     "doneEmpty": "Nothing downloaded yet.",
-    "quality": "Quality"
+    "quality": "Quality",
+    "retryAll": "Start all again ({{count}})",
+    "cancelled": "Cancelled. Start it again when you want it."
   },
   "pause": {
-    "text": "{{service}} limits requests right now. Waiting songs continue automatically at {{time}}.",
+    "text": "{{service}} is paused (rate limit or downloads refused, e.g. by expired cookies). Songs try the other services; the rest continue at {{time}}.",
     "resume": "Resume now"
   },
   "upload": {
@@ -401,7 +404,7 @@
     "language": "Language",
     "languageAuto": "Browser language",
     "sources": "Playlist sources",
-    "sourcesText": "Connections to YourSpotify and Spotify are managed on the import page.",
+    "sourcesText": "Connections to YourSpotify-MCP and Spotify are managed on the import page.",
     "manageSources": "Open import",
     "password": "Password",
     "passwordText": "After the change you sign in again on all devices.",
@@ -432,7 +435,7 @@
     "deleteUser": "Delete user",
     "deleteUserText": "“{{name}}” and their playlists are deleted. Songs stay in the library.",
     "matching": "Matching and audio",
-    "matchingText": "How songs from YourSpotify and Spotify are matched to YouTube Music, and how silence is removed. Applies to new downloads.",
+    "matchingText": "How songs from YourSpotify-MCP and Spotify are matched to YouTube Music, and how silence is removed. Applies to new downloads.",
     "downloads": "Downloads and rate limits",
     "downloadsText": "Services block downloads when there are too many in a short time. Then all songs of that service wait together until the pause ends; nothing fails.",
     "settings": {
@@ -457,7 +460,7 @@
       "rateLimitPauseMinutes": "Pause after a rate limit (min)",
       "rateLimitPauseMinutesHint": "YouTube usually blocks for up to an hour.",
       "matchServices": "Search songs on",
-      "matchServicesHint": "Songs of YourSpotify and Spotify playlists are searched on these services, in this order. The next service is only searched when the previous one found no song that fits well enough; that keeps the requests low. Of the songs that fit about equally well, the one with the best audio quality is downloaded (SoundCloud AAC 160 kbit/s, then YouTube AAC 128, then MP3 128)."
+      "matchServicesHint": "Songs of YourSpotify-MCP and Spotify playlists are searched on these services, in this order. The next service is only searched when the previous one found no song that fits well enough; that keeps the requests low. Of the songs that fit about equally well, the one with the best audio quality is downloaded (SoundCloud AAC 160 kbit/s, then YouTube AAC 128, then MP3 128)."
     },
     "ytdlpText": "Downloads YouTube audio. YouTube changes often; wavehouse updates yt-dlp at every start.",
     "ytdlpVersion": "Installed version",
@@ -507,6 +510,59 @@
       "activeMonth": "Active users (30 days)",
       "perDay": "Plays per day (30 days)",
       "top": "Top songs (30 days)"
+    },
+    "tabs": {
+      "users": "Users",
+      "settings": "Settings",
+      "queue": "Queue",
+      "errors": "Errors",
+      "stats": "Statistics"
+    },
+    "queue": {
+      "title": "Queue",
+      "text": "Background jobs that wait or run. Cancelled songs go to “Failed” on the downloads page, where you can start them again.",
+      "job": "Job",
+      "jobs": "Jobs",
+      "jobsText": "Running first, then waiting ones. Up to 500 are shown.",
+      "all": "All",
+      "empty": "Nothing waits or runs.",
+      "limited": "Only the first 500 jobs are shown.",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelAllTitle": "Cancel all jobs of “{{kind}}”?",
+      "cancelAllText": "{{count}} jobs stop now, running ones included.",
+      "cancelled_one": "{{count}} job cancelled",
+      "cancelled_other": "{{count}} jobs cancelled",
+      "workers": "Downloads: up to {{perService}} workers per service, {{parallel}} at once per service (setting). Song searches: {{match}} at once.",
+      "attempt": "Attempt {{n}} of {{max}}",
+      "at": "from {{time}}",
+      "state": {
+        "running": "Running",
+        "available": "Waiting",
+        "pending": "Waiting",
+        "retryable": "Retry",
+        "scheduled": "Later"
+      },
+      "kind": {
+        "download": "Downloads",
+        "match": "Song search",
+        "sync_playlist": "Playlist sync",
+        "sync_all": "Sync check",
+        "upload": "Uploads",
+        "lyrics": "Lyrics",
+        "lyrics_backfill": "Lyrics for all songs",
+        "genre_backfill": "Genres"
+      }
+    },
+    "logs": {
+      "title": "Error log",
+      "text": "The last 500 warnings and errors of the server. They are kept in memory only: a restart clears the list.",
+      "all": "All",
+      "errors": "Errors only",
+      "search": "Search the log",
+      "clear": "Clear",
+      "none": "No warnings or errors since the start.",
+      "noMatch": "No entry matches."
     }
   },
   "notFound": {
@@ -549,7 +605,8 @@
     "CATALOG_FAILED": "The music service did not answer. Try again in a moment.",
     "CATALOG_UNSUPPORTED": "This service does not offer that.",
     "IMAGE_FAILED": "The picture could not be loaded.",
-    "ORDER_OUTDATED": "The list changed in the meantime and was reloaded. Please move the songs again."
+    "ORDER_OUTDATED": "The list changed in the meantime and was reloaded. Please move the songs again.",
+    "JOB_DONE": "The job has finished already."
   },
   "lyrics": {
     "title": "Lyrics",

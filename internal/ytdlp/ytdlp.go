@@ -176,6 +176,16 @@ func (e *Error) Error() string {
 // (rate limit, HTTP 429, YouTube's bot check).
 var rateLimitRe = regexp.MustCompile(`(?i)rate[- ]limit|HTTP Error 429|Too Many Requests|confirm you.re not a bot`)
 
+var forbiddenRe = regexp.MustCompile(`HTTP Error 403`)
+
+// IsForbidden reports whether the service refused a run (HTTP 403). On
+// YouTube this mostly means that the cookies or the session are not accepted
+// any more: every further download fails the same way.
+func IsForbidden(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && forbiddenRe.MatchString(e.Output)
+}
+
 // IsRateLimit reports whether a failed run was blocked by a rate limit.
 func IsRateLimit(err error) bool {
 	var e *Error

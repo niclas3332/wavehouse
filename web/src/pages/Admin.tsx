@@ -2,34 +2,63 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, KeyRound, ShieldCheck, Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type Settings, type User } from "../api/types";
 import { CookiesForm } from "../components/CookiesForm";
-import { Confirm, Dialog, PageTitle, Spinner } from "../components/ui";
+import { Confirm, Dialog, PageTitle, Spinner, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
 import { Bars } from "../components/Bars";
 import { bytes, dateTime, longDuration, quality } from "../lib/format";
 import { Ranked } from "./Stats";
 import { useUser } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
+import { LogsSection } from "./AdminLogs";
+import { QueueTab } from "./AdminQueue";
 import { Section } from "./Settings";
+
+type AdminTab = "users" | "settings" | "queue" | "errors" | "stats";
+const TABS: AdminTab[] = ["users", "settings", "queue", "errors", "stats"];
 
 export function Admin() {
   const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS as string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as AdminTab) : "users";
+  const { data: queue } = useQuery({ queryKey: ["adminJobs"], queryFn: api.adminJobs, refetchInterval: tab === "queue" ? false : 30_000 });
+  const { data: logs } = useQuery({ queryKey: ["adminLogs"], queryFn: api.adminLogs, refetchInterval: tab === "errors" ? false : 60_000 });
   return (
     <div className="space-y-5">
       <PageTitle sub={t("admin.sub")}>{t("nav.admin")}</PageTitle>
-      <Users />
-      <MatchSettings />
-      <Section title={t("cookies.globalTitle")} text={t("cookies.globalText")}>
-        <CookiesForm scope="global" load={api.globalCookies} save={api.setGlobalCookies} remove={api.deleteGlobalCookies} />
-      </Section>
-                        <YtDlp />
-                        <DirectApis />
-                        <ServerStatsSections />
-          </div>
-        );
-      }
+      <Tabs<AdminTab>
+        value={tab}
+        onChange={(v) => setParams(v === "users" ? {} : { tab: v }, { replace: true })}
+        items={TABS.map((v) => ({
+          value: v,
+          label: t(`admin.tabs.${v}`),
+          count: v === "queue" ? queue?.jobs.length : v === "errors" ? logs?.filter((e) => e.level === "ERROR").length : undefined,
+        }))}
+      />
+      {tab === "users" && <Users />}
+      {tab === "settings" && (
+        <>
+          <MatchSettings />
+          <Section title={t("cookies.globalTitle")} text={t("cookies.globalText")}>
+            <CookiesForm scope="global" load={api.globalCookies} save={api.setGlobalCookies} remove={api.deleteGlobalCookies} />
+          </Section>
+          <YtDlp />
+        </>
+      )}
+      {tab === "queue" && <QueueTab />}
+      {tab === "errors" && (
+        <>
+          <LogsSection />
+          <DirectApis />
+        </>
+      )}
+      {tab === "stats" && <ServerStatsSections />}
+    </div>
+  );
+}
 
       /** Failures of the services' own web APIs (they can change any time). */
       function DirectApis() {

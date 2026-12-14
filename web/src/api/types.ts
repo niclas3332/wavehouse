@@ -73,7 +73,7 @@ export interface Playlist {
   itemLimit: number | null;
 }
 
-export type ItemStatus = "pending" | "matching" | "downloading" | "done" | "needs_review" | "failed" | "skipped";
+export type ItemStatus = "pending" | "matching" | "downloading" | "done" | "needs_review" | "failed" | "skipped" | "cancelled";
 
 export interface PendingItem {
   itemId: number;
@@ -357,4 +357,38 @@ export interface ServerStats {
     unused: SourceSize;
     growth: { month: string; count: number; bytes: number }[];
   };
+}
+
+/** A waiting or running background job (admin queue view). */
+export interface JobInfo {
+  id: number;
+  kind: string;
+  queue: string;
+  state: "running" | "available" | "retryable" | "scheduled" | "pending";
+  attempt: number;
+  maxAttempts: number;
+  scheduledAt: string;
+  attemptedAt: string | null;
+  error: string;
+  itemId?: number;
+  ref?: string;
+  service?: Service;
+  title: string;
+  artist: string;
+}
+
+export interface QueueOverview {
+  counts: { kind: string; state: string; count: number }[];
+  jobs: JobInfo[];
+  workers: Record<string, number>;
+  downloadsPerService: number;
+  parallelDownloads: number;
+}
+
+/** A warning or error of the server log. */
+export interface LogEntry {
+  time: string;
+  level: "WARN" | "ERROR";
+  msg: string;
+  attrs: Record<string, string>;
 }

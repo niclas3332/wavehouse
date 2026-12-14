@@ -65,6 +65,7 @@ type Service struct {
 	mu       sync.Mutex
 	progress map[string]float64 // media ref → download percent
 	limit    limiter
+	switchMu sync.Mutex // one switchService search at a time
 }
 
 // Start creates the River client with all workers and starts it.

@@ -1,33 +1,4 @@
-import type {
-  Candidate,
-  CookieStatus,
-  Downloads,
-  ExternalItem,
-  Group,
-  Me,
-  Pause,
-  Playlist,
-  PlaylistItem,
-  Settings,
-  SourceAccount,
-  SourcePlaylist,
-  Stats,
-  Track,
-  Upload,
-  UploadResult,
-  User,
-  MediaState,
-  CatalogAlbumPage,
-  CatalogArtistPage,
-  CatalogKind,
-  CatalogResults,
-  DirectFailure,
-  Lyrics,
-  Service,
-  ServerStats,
-  StatsRange,
-  UserStats,
-} from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -161,7 +132,13 @@ export const api = {
   itemSearch: (id: number, q = "") => get<Candidate[]>(`/items/${id}/search?q=${enc(q)}`),
   itemChoose: (id: number, ref: string) => post<void>(`/items/${id}/choose`, { ref }),
   itemRetry: (id: number) => post<void>(`/items/${id}/retry`),
-  itemSkip: (id: number) => post<void>(`/items/${id}/skip`),
+    itemSkip: (id: number) => post<void>(`/items/${id}/skip`),
+    itemsRetryAll: () => post<{ started: number }>("/items/retry-all"),
+    adminJobs: () => get<QueueOverview>("/admin/jobs"),
+    /** ids, or all of a kind; neither: all downloads and searches */
+    cancelJobs: (v: { ids?: number[]; kind?: string }) => post<{ cancelled: number }>("/admin/jobs/cancel", v),
+    adminLogs: () => get<LogEntry[]>("/admin/logs"),
+    clearLogs: () => del<void>("/admin/logs"),
 
   uploads: () => get<Upload[]>("/uploads"),
   upload: async (files: File[], onProgress?: (fraction: number) => void) => {

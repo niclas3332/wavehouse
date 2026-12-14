@@ -35,6 +35,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/images"
 	"github.com/niclas3332/wavehouse/internal/jobs"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/logbuf"
 	"github.com/niclas3332/wavehouse/internal/lyrics"
 	"github.com/niclas3332/wavehouse/internal/metrics"
 	"github.com/niclas3332/wavehouse/internal/secret"
@@ -48,8 +49,12 @@ import (
 // Version is set at build time (-ldflags "-X main.Version=...").
 var Version = "dev"
 
+// logs keeps the last warnings and errors for the admin's error log.
+var logs *logbuf.Buffer
+
 func main() {
-	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logs = logbuf.New(500)
+	log := slog.New(logs.Handler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	cfg := config.Load()
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		if err := healthcheck(cfg); err != nil {
@@ -116,7 +121,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	api := &httpapi.API{Router: &httpapi.Router{Mux: mux, Auth: authSvc, Log: log}, Cfg: cfg, Auth: authSvc, Lib: lib,
 		Jobs: js, Catalog: cat,
 		Images: images.New(filepath.Join(cfg.DataDir, "cache", "images")), Direct: tracker,
-		Yt: yt, Events: broker, Log: log, Version: Version}
+		Yt: yt, Events: broker, Log: log, Logs: logs, Version: Version}
 	api.Register()
 	mux.Handle("GET /metrics", metrics.Handler(cfg.MetricsToken))
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {

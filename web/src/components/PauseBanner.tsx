@@ -25,12 +25,19 @@ export function PauseBanner() {
       {active.map((p) => (
         <div key={p.service} className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3">
           <CirclePause className="size-5 shrink-0 text-accent" />
-          <p className="min-w-0 flex-1 text-sm">
-            {t("pause.text", {
-              service: t(`service.${p.service}`, { defaultValue: p.service }),
-              time: new Date(p.until).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" }),
-            })}
-          </p>
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p>
+                        {t("pause.text", {
+                          service: t(`service.${p.service}`, { defaultValue: p.service }),
+                          time: new Date(p.until).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" }),
+                        })}
+                      </p>
+                      {p.reason && (
+                        <p className="mt-0.5 truncate font-mono text-xs text-muted" title={p.reason}>
+                          {p.reason}
+                        </p>
+                      )}
+                    </div>
           {user?.isAdmin && (
             <button className="btn btn-outline py-1 text-sm" disabled={resume.isPending} onClick={() => resume.mutate(p.service)}>
               {resume.isPending && <Spinner />}

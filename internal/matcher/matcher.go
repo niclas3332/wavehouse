@@ -68,16 +68,21 @@ func Rank(t Target, list []ytdlp.Info, s Settings) []Candidate {
 		seen[ref] = true
 		out = append(out, score(t, info, s))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].WithinTolerance != out[j].WithinTolerance {
-			return out[i].WithinTolerance
-		}
-		if out[i].Score != out[j].Score {
-			return out[i].Score > out[j].Score
-		}
-		return out[i].DiffMs < out[j].DiffMs
-	})
+	Sort(out)
 	return out
+}
+
+// Sort orders candidates best first (as Rank does).
+func Sort(list []Candidate) {
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].WithinTolerance != list[j].WithinTolerance {
+			return list[i].WithinTolerance
+		}
+		if list[i].Score != list[j].Score {
+			return list[i].Score > list[j].Score
+		}
+		return list[i].DiffMs < list[j].DiffMs
+	})
 }
 
 // Best returns the first candidate when it is within the tolerance and

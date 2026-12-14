@@ -326,6 +326,9 @@ func (w *matchWorker) Work(ctx context.Context, job *river.Job[MatchArgs]) error
 		s.publish("downloads", "")
 		return serr
 	}
+	if err != nil && ctx.Err() != nil { // cancelled (admin, shutdown)
+		return err
+	}
 	if err != nil {
 		status := "matching"
 		if lastAttempt(job) {
@@ -348,20 +351,22 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 		return err
 	}
 	ms := st.Matcher()
-	target := matcher.Target{Title: it.Title, DurationMs: it.DurationMs}
-	for _, a := range strings.Split(it.Artist, ", ") {
-		if a = strings.TrimSpace(a); a != "" {
-			target.Artists = append(target.Artists, a)
-		}
+	target := targetOf(it)
+	paused, err := s.pausedServices(ctx)
+	if err != nil {
+		return err
 	}
 	// services in a fixed order (YouTube Music, SoundCloud, Bandcamp; those the
-	// admin turned on); the next one is only searched while no candidate passes.
-	// One failing service does not stop the others.
+	// admin turned on); the next one is only searched while no candidate of a
+	// service that is not paused passes. One failing or paused service does
+	// not stop the others.
 	var results []ytdlp.Info
 	var errs []error
+	var pausedErr error
 	collect := func(list []ytdlp.Info, err error) error {
 		if _, ok := snooze(err); ok {
-			return err
+			pausedErr = err
+			return nil
 		}
 		if err != nil {
 			errs = append(errs, err)
@@ -370,9 +375,10 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 		return nil
 	}
 	query := matcher.Query(target)
-	// found reports a candidate that passes with at least min points
+	// found reports a candidate of a service that is not paused, that passes
+	// with at least min points
 	found := func(min int) bool {
-		b := matcher.Best(matcher.Rank(target, results, ms), ms)
+		b := matcher.Best(without(matcher.Rank(target, results, ms), paused), ms)
 		return b != nil && b.Score >= min
 	}
 	if st.Matches(media.YouTube) {
@@ -395,10 +401,19 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 			}
 		}
 	}
+	ranked := matcher.Rank(target, results, ms)
+	// a service that is not paused first; while a search could not run, wait
+	// for the pause and search again; else a song of a paused service (its
+	// download waits for the end of the pause)
+	if pick := matcher.Pick(without(ranked, paused), ms); pick != nil {
+		return w.accept(ctx, it, ranked, pick, userID)
+	}
+	if pausedErr != nil {
+		return pausedErr
+	}
 	if len(results) == 0 && len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	ranked := matcher.Rank(target, results, ms)
 	if pick := matcher.Pick(ranked, ms); pick != nil {
 		return w.accept(ctx, it, ranked, pick, userID)
 	}
@@ -449,8 +464,23 @@ func (w *downloadWorker) Work(ctx context.Context, job *river.Job[DownloadArgs])
 	ref := a.ref()
 	defer s.setProgress(ref.String(), -1)
 	err := w.download(ctx, a, ref)
+	var pe *PausedError
+	if errors.As(err, &pe) && a.ItemID > 0 {
+		// the service is paused (rate limit, refused downloads): take the song
+		// from another service when one has it
+		switched, serr := s.switchService(ctx, a.ItemID, ref, a.UserID)
+		if serr != nil {
+			s.Log.Warn("look for another service", "ref", ref, "err", serr)
+		}
+		if switched {
+			return nil
+		}
+	}
 	if serr, ok := snooze(err); ok { // rate limit or no free slot: try later, the item keeps its status
 		return serr
+	}
+	if err != nil && ctx.Err() != nil { // cancelled (admin, shutdown): the item keeps the status set by the canceller
+		return err
 	}
 	if err != nil {
 		s.Log.Warn("download failed", "ref", ref, "attempt", job.Attempt, "err", err)

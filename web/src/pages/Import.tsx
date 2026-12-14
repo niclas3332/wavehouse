@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, Heart, Link2, SquarePlay, Unplug } from "lucide-react";
+import { Check, ExternalLink, Heart, Link2, SquarePlay, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -28,7 +28,11 @@ export function ImportPage() {
       <PageTitle sub={t("import.sub")}>{t("nav.import")}</PageTitle>
       <YouTubeImport />
       <section className="panel">
-        <SectionHead title="YourSpotify" text={t("import.yourspotify.text")} />
+                <SectionHead
+                  title="YourSpotify-MCP"
+                  text={t("import.yourspotify.text")}
+                  link={{ href: "https://github.com/niclas3332/yourspotify-mcp", label: "github.com/niclas3332/yourspotify-mcp" }}
+                />
         {account("yourspotify") ? <Connected account={account("yourspotify")!} /> : data && <ConnectYourSpotify />}
       </section>
       {data?.spotifyAvailable && (
@@ -47,10 +51,22 @@ export function ImportPage() {
   );
 }
 
-function SectionHead({ title, text }: { title: string; text: string }) {
+function SectionHead({ title, text, link }: { title: string; text: string; link?: { href: string; label: string } }) {
   return (
     <div className="mb-4">
-      <h2 className="text-xl font-bold">{title}</h2>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-xl font-bold">{title}</h2>
+        {link && (
+          <a
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink hover:underline"
+          >
+            {link.label} <ExternalLink className="size-3.5" />
+          </a>
+        )}
+      </div>
       <p className="mt-1 max-w-prose text-sm text-muted">{text}</p>
     </div>
   );

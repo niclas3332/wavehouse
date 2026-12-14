@@ -13,6 +13,7 @@ import (
 
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 )
 
@@ -60,10 +61,13 @@ func (s *Service) checkPause(ctx context.Context, service string) error {
 	return nil
 }
 
-// rateLimited pauses the service when err is a rate limit and returns a
-// PausedError for it; other errors are returned unchanged.
+// rateLimited pauses the service when err is a rate limit (or, on YouTube,
+// a refused download: HTTP 403, mostly cookies that are not accepted any
+// more) and returns a PausedError for it; other errors are returned unchanged.
+// The pause holds back the whole queue of the service: waiting songs try the
+// other services (see switchService) or wait for the end of the pause.
 func (s *Service) rateLimited(ctx context.Context, service string, err error) error {
-	if err == nil || !ytdlp.IsRateLimit(err) {
+	if err == nil || !(ytdlp.IsRateLimit(err) || service == media.YouTube && ytdlp.IsForbidden(err)) {
 		return err
 	}
 	st, serr := s.Lib.GetSettings(ctx)

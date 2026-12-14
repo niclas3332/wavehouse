@@ -199,7 +199,7 @@ export function StatusDot({ status }: { status: string }) {
         ? "bg-coral"
         : status === "needs_review"
           ? "bg-accent"
-          : status === "skipped"
+                    : status === "skipped" || status === "cancelled"
             ? "bg-faint"
             : "bg-muted animate-pulse";
   return <span className={clsx("inline-block size-2 shrink-0 rounded-full", color)} />;
