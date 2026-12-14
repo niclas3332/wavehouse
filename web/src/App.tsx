@@ -9,6 +9,7 @@ import { Home } from "./pages/Home";
 import { ImportPage } from "./pages/Import";
 import { LibraryPage } from "./pages/Library";
 import { Liked } from "./pages/Liked";
+import { StatsPage } from "./pages/Stats";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { OfflinePage } from "./pages/Offline";
@@ -53,6 +54,7 @@ export function App() {
         <Route index element={<Home />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="liked" element={<Liked />} />
+        <Route path="stats" element={<StatsPage />} />
         <Route path="playlists" element={<Playlists />} />
         <Route path="playlist/:id" element={<PlaylistPage />} />
         <Route path="album" element={<Collection kind="album" />} />

@@ -227,7 +227,7 @@ type TrackQuery struct {
 	Artist string
 	Album  string
 	Liked  bool
-	Sort   string // recent (default), title, artist, album
+	Sort   string // recent (default), title, artist, album, liked, plays
 	Limit  int
 	Offset int
 }
@@ -262,6 +262,8 @@ func (s *Service) Tracks(ctx context.Context, userID string, q TrackQuery) ([]Tr
 		order = "lower(t.album), lower(t.title), t.id"
 	case "liked":
 		order = "(SELECT l.created_at FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id) DESC NULLS LAST, t.id"
+	case "plays": // most played by the user
+		order = "(SELECT count(*) FROM plays p WHERE p.user_id = $1 AND p.track_id = t.id AND " + counted + ") DESC, t.created_at DESC, t.id"
 	}
 	cond := strings.Join(where, " AND ")
 	var total int

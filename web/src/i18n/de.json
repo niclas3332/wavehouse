@@ -27,7 +27,8 @@
     "upload": "Hochladen",
     "offline": "Offline",
     "settings": "Einstellungen",
-    "admin": "Verwaltung"
+    "admin": "Verwaltung",
+    "stats": "Deine Statistik"
   },
   "source": {
     "manual": "Playlist",
@@ -81,7 +82,8 @@
       "recent": "Zuletzt hinzugefügt",
       "title": "Titel",
       "artist": "Künstler",
-      "album": "Album"
+      "album": "Album",
+      "plays": "Meistgespielt"
     },
     "noResults": "Nichts gefunden für „{{q}}“",
     "emptyTitle": "Noch keine Songs",
@@ -464,6 +466,41 @@
       "works": "Geht wieder seit {{when}}",
       "count_one": "{{count}} Fehler, zuletzt am {{when}}",
       "count_other": "{{count}} Fehler, zuletzt am {{when}}"
+    },
+    "storage": {
+      "title": "Speicher",
+      "text": "Wie viel Platz die Bibliothek auf der Festplatte des Musik-Ordners belegt.",
+      "disk": "{{free}} frei von {{total}}",
+      "songs": "Songs",
+      "other": "Andere Dateien auf der Festplatte",
+      "bySource": "Songs nach Herkunft",
+      "source": {
+        "youtube": "YouTube Music",
+        "soundcloud": "SoundCloud",
+        "bandcamp": "Bandcamp",
+        "upload": "Hochgeladen"
+      },
+      "unused": "Ungenutzte Songs",
+      "unusedText": "Ungenutzt: in keiner Playlist und von niemandem geliked.",
+      "folders": "Daten-Ordner",
+      "dir": {
+        "covers": "Cover",
+        "playlists": "Playlist-Bilder",
+        "cache": "Bilder-Cache",
+        "tmp": "Temporäre Dateien"
+      },
+      "largest": "Größte Songs",
+      "growth": "Hinzugefügt pro Monat"
+    },
+    "listening": {
+      "title": "Hören auf diesem Server",
+      "text": "Summen aller Benutzer. Niemand sieht, was ein einzelner Benutzer gehört hat.",
+      "plays": "Wiedergaben",
+      "time": "Hördauer",
+      "activeWeek": "Aktive Benutzer (7 Tage)",
+      "activeMonth": "Aktive Benutzer (30 Tage)",
+      "perDay": "Wiedergaben pro Tag (30 Tage)",
+      "top": "Top-Songs (30 Tage)"
     }
   },
   "notFound": {
@@ -523,5 +560,32 @@
     "reloading": "Songtext wird neu gesucht …",
     "saved": "Songtext gespeichert",
     "editHint": "Synchronisierte Songtexte haben eine Zeile pro Zeitpunkt: [01:23.45] Text. Ohne Zeiten erscheint der Text als normaler Text. Leer lassen für ein Instrumental."
+  },
+  "stats": {
+    "title": "Deine Statistik",
+    "sub": "Was du gehört hast. Nur du siehst das.",
+    "range": {
+      "4w": "4 Wochen",
+      "6m": "6 Monate",
+      "all": "Gesamt"
+    },
+    "listened": "gehört",
+    "plays_one": "{{count}} Wiedergabe",
+    "plays_other": "{{count}} Wiedergaben",
+    "skips_one": "einmal übersprungen",
+    "skips_other": "{{count}}-mal übersprungen",
+    "per": {
+      "4w": "Hördauer pro Tag",
+      "6m": "Hördauer pro Woche",
+      "all": "Hördauer pro Monat"
+    },
+    "topSongs": "Top-Songs",
+    "topArtists": "Top-Künstler",
+    "skipped": "Am häufigsten übersprungen",
+    "skippedText": "Songs, die du vor 30 Sekunden übersprungen hast.",
+    "emptyTitle": "Noch keine Wiedergaben",
+    "emptyText": "Ein Song zählt als gehört nach 30 Sekunden oder wenn er zu Ende ist. Offline gehörte Songs werden später gesendet.",
+    "playsLabel_one": "Wiedergabe",
+    "playsLabel_other": "Wiedergaben"
   }
 }

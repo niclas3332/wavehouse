@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { coverUrl, streamUrl } from "../api/client";
 import { useOffline } from "../lib/offline";
+import { flushPlays, PlaySession } from "../lib/plays";
 import { currentTrack, usePlayer } from "./store";
 
 /** The one <audio> element of the app. Mounted once in the layout. */
@@ -11,8 +12,33 @@ export function AudioEngine() {
   const volume = usePlayer((s) => s.volume);
   const muted = usePlayer((s) => s.muted);
   const seekTo = usePlayer((s) => s.seekTo);
-  const errors = useRef(0);
-  const switching = useRef(false);
+    const errors = useRef(0);
+    const switching = useRef(false);
+    const session = useRef<PlaySession | null>(null);
+
+    // plays kept while offline: send them now and when the connection returns
+    useEffect(() => {
+      void flushPlays();
+      const save = () => session.current?.save();
+      const onHide = () => document.visibilityState === "hidden" && save();
+      const onOnline = () => void flushPlays();
+      window.addEventListener("online", onOnline);
+      window.addEventListener("pagehide", save);
+      document.addEventListener("visibilitychange", onHide);
+      return () => {
+        window.removeEventListener("online", onOnline);
+        window.removeEventListener("pagehide", save);
+        document.removeEventListener("visibilitychange", onHide);
+      };
+    }, []);
+
+    // another song: the listening of the previous one ends
+    useEffect(() => {
+      if (session.current && session.current.trackId !== track?.id) {
+        session.current.finish(false);
+        session.current = null;
+      }
+    }, [track]);
 
   // new track
   useEffect(() => {
@@ -82,8 +108,11 @@ export function AudioEngine() {
       ref={ref}
       preload="auto"
       onTimeUpdate={(e) => {
-        const a = e.currentTarget;
-        usePlayer.getState().setTime(a.currentTime, Number.isFinite(a.duration) ? a.duration : 0);
+                const a = e.currentTarget;
+                usePlayer.getState().setTime(a.currentTime, Number.isFinite(a.duration) ? a.duration : 0);
+                const t = currentTrack(usePlayer.getState());
+                if (t && !session.current) session.current = new PlaySession(t.id, usePlayer.getState().context?.href ?? "");
+                session.current?.tick(a.currentTime, !a.paused);
         if (navigator.mediaSession?.setPositionState && Number.isFinite(a.duration) && a.duration > 0) {
           try {
             navigator.mediaSession.setPositionState({
@@ -104,7 +133,11 @@ export function AudioEngine() {
       onPause={(e) => {
         if (!switching.current && !e.currentTarget.ended && usePlayer.getState().playing) usePlayer.getState().setPlaying(false);
       }}
-      onEnded={() => usePlayer.getState().next(true)}
+            onEnded={() => {
+              session.current?.finish(true);
+              session.current = null; // repeat one: the next round is a new play
+              usePlayer.getState().next(true);
+            }}
       onError={() => {
         // offline and not downloaded, or file missing: try the next song (max. 5 times in a row)
         const s = usePlayer.getState();

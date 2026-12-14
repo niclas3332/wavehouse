@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import {
+  ChartNoAxesColumn,
   CloudDownload,
   Heart,
   Home,
@@ -68,7 +69,8 @@ export function Layout() {
     { to: "/", label: t("nav.home"), icon: Home, end: true },
     { to: "/search", label: t("nav.search"), icon: Search },
     { to: "/library", label: t("nav.library"), icon: Library },
-    { to: "/liked", label: t("nav.liked"), icon: Heart },
+        { to: "/liked", label: t("nav.liked"), icon: Heart },
+        { to: "/stats", label: t("nav.stats"), icon: ChartNoAxesColumn },
     { to: "/import", label: t("nav.import"), icon: Import },
     { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge: attention },
     { to: "/upload", label: t("nav.upload"), icon: Upload },
@@ -202,9 +204,12 @@ function MobileHeader() {
     <div className="glass sticky top-0 z-30 flex items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:hidden">
       <Brand />
       <div className="flex">
-        <NavLink to="/import" className="icon-btn" aria-label={t("nav.import")}>
-          <Import className="size-5" />
-        </NavLink>
+                <NavLink to="/stats" className="icon-btn" aria-label={t("nav.stats")}>
+                  <ChartNoAxesColumn className="size-5" />
+                </NavLink>
+                <NavLink to="/import" className="icon-btn" aria-label={t("nav.import")}>
+                  <Import className="size-5" />
+                </NavLink>
         <NavLink to="/upload" className="icon-btn" aria-label={t("nav.upload")}>
           <Upload className="size-5" />
         </NavLink>

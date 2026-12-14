@@ -24,6 +24,9 @@ import type {
   DirectFailure,
   Lyrics,
   Service,
+  ServerStats,
+  StatsRange,
+  UserStats,
 } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
@@ -102,7 +105,10 @@ export const api = {
     return get<{ tracks: Track[]; total: number }>("/tracks?" + p.toString());
   },
     track: (id: string) => get<Track>(`/tracks/${enc(id)}`),
-    lyrics: (id: string) => get<Lyrics>(`/tracks/${enc(id)}/lyrics`),
+      lyrics: (id: string) => get<Lyrics>(`/tracks/${enc(id)}/lyrics`),
+      recordPlays: (plays: unknown[]) => post<void>("/plays", { plays }),
+      myStats: (range: StatsRange) => get<UserStats>(`/me/stats?range=${range}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+      serverStats: () => get<ServerStats>(`/admin/stats?tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),
     reloadLyrics: (id: string) => post<void>(`/tracks/${enc(id)}/lyrics/reload`),
   updateTrack: (id: string, t: { title: string; artist: string; album: string }) => patch<void>(`/tracks/${id}`, t),

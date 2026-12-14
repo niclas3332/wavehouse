@@ -7,7 +7,9 @@ import { SERVICES, type Settings, type User } from "../api/types";
 import { CookiesForm } from "../components/CookiesForm";
 import { Confirm, Dialog, PageTitle, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
-import { dateTime } from "../lib/format";
+import { Bars } from "../components/Bars";
+import { bytes, dateTime, longDuration } from "../lib/format";
+import { Ranked } from "./Stats";
 import { useUser } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import { Section } from "./Settings";
@@ -22,8 +24,9 @@ export function Admin() {
       <Section title={t("cookies.globalTitle")} text={t("cookies.globalText")}>
         <CookiesForm scope="global" load={api.globalCookies} save={api.setGlobalCookies} remove={api.deleteGlobalCookies} />
       </Section>
-            <YtDlp />
-            <DirectApis />
+                        <YtDlp />
+                        <DirectApis />
+                        <ServerStatsSections />
           </div>
         );
       }
@@ -363,5 +366,136 @@ function YtDlp() {
         </button>
       </div>
     </Section>
+  );
+}
+
+/** Disk use and the listening of all users (totals only, no user history). */
+function ServerStatsSections() {
+  const { t, i18n } = useTranslation();
+  const { data } = useQuery({ queryKey: ["serverStats"], queryFn: api.serverStats });
+  if (!data) return <Spinner />;
+  const { storage: st, plays } = data;
+  const size = (n: number) => bytes(n, i18n.language);
+  const time = (ms: number) => {
+    const d = longDuration(ms);
+    return d.h > 0 ? t("time.hm", d) : t("time.m", d);
+  };
+  const other = Math.max(0, st.diskBytes - st.freeBytes - st.mediaBytes);
+  const pct = (n: number) => `${st.diskBytes ? (n / st.diskBytes) * 100 : 0}%`;
+  const month = new Date();
+  month.setDate(month.getDate() - 29);
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(month.getFullYear(), month.getMonth(), month.getDate() + i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const v = plays.days.find((x) => x.day === key);
+    const label = d.toLocaleDateString(i18n.language, { day: "numeric", month: "short" });
+    return { key, label, value: v?.plays ?? 0, title: `${label}: ${t("stats.plays", { count: v?.plays ?? 0 })}` };
+  });
+  return (
+    <>
+      <Section title={t("admin.storage.title")} text={t("admin.storage.text")}>
+        {st.diskBytes > 0 && (
+          <div className="mb-6">
+            <div className="flex h-3 overflow-hidden rounded-full bg-night" role="img" aria-label={t("admin.storage.disk", { free: size(st.freeBytes), total: size(st.diskBytes) })}>
+              <div className="bg-accent" style={{ width: pct(st.mediaBytes) }} />
+              <div className="bg-line" style={{ width: pct(other) }} />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-accent" /> {t("admin.storage.songs")} {size(st.mediaBytes)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-line" /> {t("admin.storage.other")} {size(other)}
+              </span>
+              <span>{t("admin.storage.disk", { free: size(st.freeBytes), total: size(st.diskBytes) })}</span>
+            </div>
+          </div>
+        )}
+        <div className="grid gap-8 md:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">{t("admin.storage.bySource")}</h3>
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-line/50">
+                {st.sources.map((x) => (
+                  <tr key={x.source}>
+                    <td className="py-1.5">{t(`admin.storage.source.${x.source}`, { defaultValue: x.source })}</td>
+                    <td className="py-1.5 text-right text-muted tabular-nums">{t("track.count", { count: x.count })}</td>
+                    <td className="py-1.5 text-right tabular-nums">{size(x.bytes)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="py-1.5" title={t("admin.storage.unusedText")}>
+                    {t("admin.storage.unused")}
+                  </td>
+                  <td className="py-1.5 text-right text-muted tabular-nums">{t("track.count", { count: st.unused.count })}</td>
+                  <td className="py-1.5 text-right tabular-nums">{size(st.unused.bytes)}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p className="mt-1 text-xs text-faint">{t("admin.storage.unusedText")}</p>
+            <h3 className="mt-6 mb-2 text-sm font-semibold">{t("admin.storage.folders")}</h3>
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-line/50">
+                {st.dirs.map((d) => (
+                  <tr key={d.name}>
+                    <td className="py-1.5">{t(`admin.storage.dir.${d.name}`)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{size(d.bytes)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">{t("admin.storage.largest")}</h3>
+            <ol className="space-y-1 text-sm">
+              {st.largest.map((tr) => (
+                <li key={tr.id} className="flex gap-3">
+                  <span className="min-w-0 flex-1 truncate">
+                    {tr.title} <span className="text-muted">· {tr.artist}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">{size(tr.sizeBytes)}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+        {st.growth.length > 0 && (
+          <div className="mt-8">
+            <h3 className="mb-3 text-sm font-semibold">{t("admin.storage.growth")}</h3>
+            <Bars
+              label={t("admin.storage.growth")}
+              items={[...st.growth].reverse().map((g) => {
+                const [y, m] = g.month.split("-").map(Number);
+                const label = new Date(y, m - 1, 1).toLocaleDateString(i18n.language, { month: "short", year: "2-digit" });
+                return { key: g.month, label, value: g.bytes, title: `${label}: ${t("track.count", { count: g.count })}, ${size(g.bytes)}` };
+              })}
+            />
+          </div>
+        )}
+      </Section>
+      <Section title={t("admin.listening.title")} text={t("admin.listening.text")}>
+        <dl className="mb-8 flex flex-wrap gap-x-12 gap-y-4">
+          {[
+            [t("admin.listening.plays"), plays.plays.toLocaleString(i18n.language)],
+            [t("admin.listening.time"), time(plays.ms)],
+            [t("admin.listening.activeWeek"), plays.activeWeek],
+            [t("admin.listening.activeMonth"), plays.activeMonth],
+          ].map(([k, v]) => (
+            <div key={String(k)}>
+              <dt className="text-xs text-muted">{k}</dt>
+              <dd className="font-display text-3xl font-extrabold tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="mb-3 text-sm font-semibold">{t("admin.listening.perDay")}</h3>
+        <Bars label={t("admin.listening.perDay")} items={days} />
+        {plays.topTracks.length > 0 && (
+          <>
+            <h3 className="mt-8 mb-2 text-sm font-semibold">{t("admin.listening.top")}</h3>
+            <Ranked items={plays.topTracks} unit={(n) => t("stats.plays", { count: n })} />
+          </>
+        )}
+      </Section>
+    </>
   );
 }

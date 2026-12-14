@@ -62,7 +62,7 @@ export function LibraryPage() {
             onChange={(e) => update("sort", e.target.value === "recent" ? "" : e.target.value)}
             aria-label={t("library.sort")}
           >
-            {["recent", "title", "artist", "album"].map((s) => (
+                        {["recent", "title", "artist", "album", "plays"].map((s) => (
               <option key={s} value={s}>
                 {t(`library.sortBy.${s}`)}
               </option>

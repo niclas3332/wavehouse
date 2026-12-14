@@ -295,3 +295,57 @@ export interface Lyrics {
   /** added to the LRC times (silence cut from the start of the file) */
   offsetMs: number;
 }
+
+export type StatsRange = "4w" | "6m" | "all";
+
+export interface TrackCount {
+  track: Track;
+  /** plays (or skips) */
+  count: number;
+  ms: number;
+}
+
+export interface DayTotal {
+  /** YYYY-MM-DD */
+  day: string;
+  plays: number;
+  ms: number;
+}
+
+/** Listening of the signed-in user. */
+export interface UserStats {
+  plays: number;
+  ms: number;
+  days: DayTotal[];
+  topTracks: TrackCount[];
+  topArtists: { artist: string; count: number; ms: number }[];
+  skipped: TrackCount[];
+}
+
+export interface SourceSize {
+  source: string;
+  count: number;
+  bytes: number;
+}
+
+/** Listening of all users and the disk use (admin). */
+export interface ServerStats {
+  plays: {
+    plays: number;
+    ms: number;
+    activeWeek: number;
+    activeMonth: number;
+    days: DayTotal[];
+    topTracks: TrackCount[];
+  };
+  storage: {
+    diskBytes: number;
+    freeBytes: number;
+    mediaBytes: number;
+    sources: SourceSize[];
+    dirs: { name: string; bytes: number }[];
+    largest: Track[];
+    unused: SourceSize;
+    growth: { month: string; count: number; bytes: number }[];
+  };
+}
