@@ -17,8 +17,8 @@ export default defineConfig({
         name: "wavehouse",
         short_name: "wavehouse",
         description: "Your own music library",
-        theme_color: "#181A2C",
-        background_color: "#181A2C",
+        theme_color: "#030303",
+        background_color: "#030303",
         display: "standalone",
         start_url: "/",
         icons: [

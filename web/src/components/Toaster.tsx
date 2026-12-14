@@ -59,7 +59,7 @@ export function UpdatePrompt() {
         <div className="bg-amber px-4 py-1 text-center text-xs font-semibold text-night">{t("offline.banner")}</div>
       )}
       {needRefresh && (
-        <div className="flex items-center justify-center gap-3 bg-raised px-4 py-2 text-sm">
+        <div className="glass flex items-center justify-center gap-3 rounded-none border-x-0 border-t-0 px-4 py-2 text-sm">
           <span>{t("app.updateReady")}</span>
           <button className="btn btn-primary py-1" onClick={() => void updateServiceWorker(true)}>
             {t("app.reload")}

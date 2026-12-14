@@ -160,7 +160,7 @@ export function PlayerBar() {
   return (
     <>
       {/* desktop */}
-      <div className="hidden h-22 shrink-0 items-center gap-4 border-t border-line/60 bg-night px-4 md:flex">
+      <div className="glass mx-2 mb-2 hidden h-22 shrink-0 items-center gap-4 rounded-2xl px-4 md:flex">
         <div className="flex w-[30%] min-w-0 items-center gap-3">
           <button onClick={() => open(true)} aria-label={t("player.open")} className="shrink-0">
             <Cover trackId={track.hasCover ? track.id : null} className="size-14 rounded-md" />
@@ -198,7 +198,7 @@ export function PlayerBar() {
       {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} />}
 
       {/* mobile mini player */}
-      <div className="relative mx-2 mb-1 overflow-hidden rounded-xl bg-raised md:hidden">
+      <div className="glass relative mx-2 mb-1.5 overflow-hidden rounded-2xl md:hidden">
         <div className="flex items-center gap-3 p-2">
           <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => open(true)}>
             <Cover trackId={track.hasCover ? track.id : null} className="size-10 rounded-md" />
@@ -270,7 +270,7 @@ function QueueList({ onPick }: { onPick?: () => void }) {
 function QueuePanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   return (
-    <aside className="fixed right-3 bottom-26 z-40 hidden max-h-[70dvh] w-96 flex-col rounded-2xl border border-line bg-surface shadow-2xl shadow-black/40 md:flex">
+    <aside className="glass-strong fixed right-3 bottom-28 z-40 hidden max-h-[70dvh] w-96 flex-col rounded-2xl md:flex">
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <h2 className="text-lg font-bold">{t("queue.upNext")}</h2>
         <button className="icon-btn" aria-label={t("common.close")} onClick={onClose}>

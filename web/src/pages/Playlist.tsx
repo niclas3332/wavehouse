@@ -85,7 +85,7 @@ export function PlaylistPage() {
                 <MoreHorizontal className="size-5" />
               </Menu.Trigger>
               <Menu.Portal>
-                <Menu.Content align="start" sideOffset={4} className="z-50 min-w-56 rounded-xl border border-line bg-surface p-1 shadow-2xl shadow-black/40">
+                <Menu.Content align="start" sideOffset={4} className="glass-strong z-50 min-w-56 rounded-xl p-1">
                   <Menu.Item className={item} onSelect={() => setEditOpen(true)}>
                     <Pencil className="size-4 text-muted" /> {t("playlist.edit")}
                   </Menu.Item>

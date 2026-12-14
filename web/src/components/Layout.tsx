@@ -51,6 +51,15 @@ export function Layout() {
   useEffect(() => {
     scrollEl?.scrollTo({ top: 0 });
   }, [loc.pathname, scrollEl]);
+  // the player dock floats above the content: content and sidebar keep its height free
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  const [dockHeight, setDockHeight] = useState(0);
+  useEffect(() => {
+    if (!dock) return;
+    const ro = new ResizeObserver(() => setDockHeight(dock.offsetHeight));
+    ro.observe(dock);
+    return () => ro.disconnect();
+  }, [dock]);
   const { data: stats } = useQuery({ queryKey: ["stats"], queryFn: api.stats, enabled: !!user });
   const attention = (stats?.needsReview ?? 0) + (stats?.failed ?? 0);
 
@@ -66,10 +75,14 @@ export function Layout() {
   ];
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="relative flex h-dvh flex-col">
+      <div className="ambient" aria-hidden />
       <UpdatePrompt />
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r border-line/60 py-4 md:flex lg:w-72">
+        <aside
+          className="glass m-2 mr-0 hidden w-64 shrink-0 flex-col gap-4 rounded-2xl py-4 md:flex lg:w-72"
+          style={{ marginBottom: dockHeight + 8 }}
+        >
           <Brand />
           <nav className="flex flex-col gap-0.5 px-2">
             {nav.map((n) => (
@@ -122,13 +135,13 @@ export function Layout() {
         <main ref={setScrollEl} className="min-w-0 flex-1 overflow-y-auto scroll-thin">
           <MobileHeader />
           <ScrollContext.Provider value={scrollEl}>
-            <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 md:px-8 md:pt-8">
+            <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8" style={{ paddingBottom: dockHeight + 40 }}>
               <Outlet />
             </div>
           </ScrollContext.Provider>
         </main>
       </div>
-      <div className="pb-safe shrink-0 bg-night">
+      <div ref={setDock} className="pb-safe pointer-events-none absolute inset-x-0 bottom-0 z-30 *:pointer-events-auto">
         <PlayerBar />
         <MobileNav badge={attention} />
       </div>
@@ -145,7 +158,7 @@ function SidebarPlaylists() {
   const { data } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
   const dialogs = useDialogs((s) => s.set);
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-line/60 pt-3">
+    <div className="flex min-h-0 flex-1 flex-col border-t border-line pt-3">
       <div className="flex items-center justify-between px-5 pb-1">
         <h2 className="text-sm font-semibold text-muted">{t("nav.playlists")}</h2>
         <button className="icon-btn size-7" aria-label={t("playlist.new")} onClick={() => dialogs({ newPlaylist: { tracks: [] } })}>
@@ -184,7 +197,7 @@ function SidebarPlaylists() {
 function MobileHeader() {
   const { t } = useTranslation();
   return (
-    <div className="sticky top-0 z-30 flex items-center justify-between bg-night/90 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur md:hidden">
+    <div className="glass sticky top-0 z-30 flex items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:hidden">
       <Brand />
       <div className="flex">
         <NavLink to="/import" className="icon-btn" aria-label={t("nav.import")}>
@@ -214,7 +227,7 @@ function MobileNav({ badge }: { badge: number }) {
     { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge },
   ];
   return (
-    <nav className="grid grid-cols-5 border-t border-line/60 md:hidden">
+    <nav className="glass mx-2 mb-2 grid grid-cols-5 rounded-2xl md:hidden">
       {items.map((n) => (
         <NavLink
           key={n.to}

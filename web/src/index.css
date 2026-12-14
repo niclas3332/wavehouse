@@ -3,15 +3,19 @@
 @import "@fontsource-variable/instrument-sans";
 
 @theme {
-  --color-night: #181a2c;
-  --color-surface: #22253c;
-  --color-raised: #2d3150;
-  --color-line: #3a3e60;
-  --color-ink: #edebf7;
-  --color-muted: #9c9ebb;
-  --color-faint: #6c6f90;
+  --color-night: #030303;
+  /* surface and raised are white veils: on black they look like dark grey,
+     on glass they lighten the glass instead of punching dark holes into it */
+  --color-surface: rgb(255 255 255 / 0.045);
+  --color-raised: rgb(255 255 255 / 0.085);
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-ink: #f3f2f6;
+  --color-muted: #a3a2ae;
+  --color-faint: #6d6c78;
   --color-amber: #ffb547;
   --color-amber-deep: #e8952a;
+  /* complementary to amber (hue 36° + 180°): the light behind the glass */
+  --color-azure: #6f8fff;
   --color-mint: #6ed7b2;
   --color-coral: #ff7b72;
 
@@ -98,6 +102,40 @@
   .panel {
     @apply rounded-2xl bg-surface p-5;
   }
+  /* liquid glass: blurred and saturated backdrop, a light top edge and a soft
+     diagonal shine. glass-strong is for menus and dialogs above busy content. */
+  .glass,
+  .glass-strong {
+    background-color: rgb(18 18 22 / 0.52);
+    background-image: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.09) 0%,
+      rgb(255 255 255 / 0.02) 38%,
+      rgb(255 255 255 / 0) 62%,
+      rgb(255 255 255 / 0.04) 100%
+    );
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    backdrop-filter: blur(26px) saturate(170%);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      inset 0 -1px 0 rgb(255 255 255 / 0.03),
+      0 18px 50px -18px rgb(0 0 0 / 0.8);
+  }
+  .glass-strong {
+    background-color: rgb(14 14 18 / 0.8);
+  }
+}
+
+/* ambient light behind the glass: azure top right, a little amber bottom left */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 100% -10%, color-mix(in srgb, var(--color-azure) 22%, transparent), transparent 70%),
+    radial-gradient(50rem 36rem at -10% 110%, color-mix(in srgb, var(--color-amber) 10%, transparent), transparent 70%);
 }
 
 /* seek bar: the amber "tape" line with a glowing playhead */

@@ -203,7 +203,7 @@ export function TrackMenu({ track, onRemove }: { track: Track; onRemove?: () => 
         <Menu.Content
           align="end"
           sideOffset={4}
-          className="z-50 min-w-56 rounded-xl border border-line bg-surface p-1 shadow-2xl shadow-black/40"
+          className="glass-strong z-50 min-w-56 rounded-xl p-1"
         >
           <Menu.Item className={item} onSelect={() => { usePlayer.getState().playNext([track]); toast(t("queue.addedNext")); }}>
             <ListStart className="size-4 text-muted" /> {t("queue.playNext")}

@@ -61,7 +61,7 @@ export function Dialog({
         <RDialog.Overlay className="fixed inset-0 z-50 bg-night/70 backdrop-blur-sm" />
         <RDialog.Content
           className={clsx(
-            "fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-2xl shadow-black/40 scroll-thin",
+            "glass-strong fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl p-6 scroll-thin",
             wide ? "max-w-2xl" : "max-w-md",
           )}
           {...(description ? {} : { "aria-describedby": undefined })}
