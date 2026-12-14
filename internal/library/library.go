@@ -129,7 +129,7 @@ type Track struct {
 	Album      string    `json:"album"`
 	DurationMs int       `json:"durationMs"`
 	Source     string    `json:"source"`
-	YoutubeID  *string   `json:"youtubeId"`
+	MediaRef   *string   `json:"mediaRef"` // youtube:…, soundcloud:…, bandcamp:…; nil for uploads
 	HasCover   bool      `json:"hasCover"`
 	SizeBytes  int64     `json:"sizeBytes"`
 	CreatedAt  time.Time `json:"createdAt"`
@@ -139,12 +139,12 @@ type Track struct {
 }
 
 // trackCols needs $1 = user id (for the liked flag).
-const trackCols = `t.id, t.title, t.artist, t.album, t.duration_ms, t.source, t.youtube_id, t.cover_path IS NOT NULL,
+const trackCols = `t.id, t.title, t.artist, t.album, t.duration_ms, t.source, t.media_ref, t.cover_path IS NOT NULL,
 	t.size_bytes, t.created_at, EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id), t.file_path, t.cover_path`
 
 func scanTrack(row pgx.Row) (Track, error) {
 	var t Track
-	err := row.Scan(&t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs, &t.Source, &t.YoutubeID, &t.HasCover,
+	err := row.Scan(&t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs, &t.Source, &t.MediaRef, &t.HasCover,
 		&t.SizeBytes, &t.CreatedAt, &t.Liked, &t.filePath, &t.coverPath)
 	return t, err
 }

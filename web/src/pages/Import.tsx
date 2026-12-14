@@ -61,7 +61,7 @@ function YouTubeImport() {
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const run = useMutation({
-    mutationFn: () => api.importYouTube(url.trim()),
+    mutationFn: () => api.importUrl(url.trim()),
     onSuccess: (r) => {
       setUrl("");
       void qc.invalidateQueries({ queryKey: ["playlists"] });

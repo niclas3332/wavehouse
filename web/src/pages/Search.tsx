@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
-import type { VideoState, YTMusicAlbum, YTMusicSong } from "../api/types";
+import type { MediaState, YTMusicAlbum, YTMusicSong } from "../api/types";
 import { Cover, Empty, PageTitle, Spinner, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
 import { duration } from "../lib/format";
@@ -13,7 +13,7 @@ import { usePlayer } from "../player/store";
 
 type Tab = "songs" | "albums";
 
-const busy = (s?: VideoState) => s?.status === "pending" || s?.status === "matching" || s?.status === "downloading";
+const busy = (s?: MediaState) => s?.status === "pending" || s?.status === "matching" || s?.status === "downloading";
 
 /** Search the YouTube Music catalog and add songs or albums. */
 export function SearchPage() {
@@ -78,11 +78,11 @@ function Songs({ term }: { term: string }) {
     staleTime: 10 * 60_000,
     placeholderData: (prev) => prev,
   });
-  const ids = data?.map((s) => s.videoId) ?? [];
+  const refs = data?.map((s) => `youtube:${s.videoId}`) ?? [];
   const { data: states } = useQuery({
-    queryKey: ["videoStates", ids],
-    queryFn: () => api.videoStates(ids),
-    enabled: ids.length > 0,
+    queryKey: ["mediaStates", refs],
+    queryFn: () => api.mediaStates(refs),
+    enabled: refs.length > 0,
   });
   if (isPending) return <Spinner className="text-amber" />;
   if (error) return <SearchError error={error} retry={() => void refetch()} />;
@@ -90,23 +90,23 @@ function Songs({ term }: { term: string }) {
   return (
     <ul className="-mx-2">
       {data.map((s) => (
-        <SongRow key={s.videoId} song={s} state={states?.[s.videoId]} />
+        <SongRow key={s.videoId} song={s} state={states?.[`youtube:${s.videoId}`]} />
       ))}
     </ul>
   );
 }
 
-function SongRow({ song, state }: { song: YTMusicSong; state?: VideoState }) {
+function SongRow({ song, state }: { song: YTMusicSong; state?: MediaState }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const play = usePlayer((s) => s.play);
   const artist = song.artists.join(", ");
   const add = useMutation({
     mutationFn: () =>
-      api.importYouTube(song.videoId, { title: song.title, artist, durationMs: song.durationMs }),
+      api.importUrl(`youtube:${song.videoId}`, { title: song.title, artist, durationMs: song.durationMs, cover: song.thumbnail }),
     onSuccess: () => {
       toast(t("ytmusic.added", { title: song.title }));
-      void qc.invalidateQueries({ queryKey: ["videoStates"] });
+      void qc.invalidateQueries({ queryKey: ["mediaStates"] });
     },
     onError: (e) => toastError(errorText(e)),
   });
@@ -197,7 +197,7 @@ function AlbumCard({ album, playlistId }: { album: YTMusicAlbum; playlistId?: st
   const qc = useQueryClient();
   const run = useMutation({
     mutationFn: () =>
-      api.importYouTube(`https://music.youtube.com/playlist?list=${album.playlistId}`, {
+      api.importUrl(`https://music.youtube.com/playlist?list=${album.playlistId}`, {
         name: album.title,
         image: album.thumbnail,
       }),

@@ -79,7 +79,7 @@ function ActiveList({ items, progress }: { items?: ExternalItem[]; progress: Rec
   return (
     <ul className="space-y-1">
       {items.map((it) => {
-        const p = it.youtubeId ? progress[it.youtubeId] : undefined;
+        const p = it.mediaRef ? progress[it.mediaRef] : undefined;
         return (
           <li key={it.id} className="relative overflow-hidden rounded-xl bg-surface px-3 py-2">
             <div className="flex items-center gap-3">
@@ -111,7 +111,7 @@ function useItemActions() {
   };
   const onError = (e: unknown) => toastError(errorText(e));
   return {
-    choose: useMutation({ mutationFn: (v: { id: number; yt: string }) => api.itemChoose(v.id, v.yt), onSuccess: done, onError }),
+    choose: useMutation({ mutationFn: (v: { id: number; ref: string }) => api.itemChoose(v.id, v.ref), onSuccess: done, onError }),
     retry: useMutation({ mutationFn: (id: number) => api.itemRetry(id), onSuccess: done, onError }),
     skip: useMutation({ mutationFn: (id: number) => api.itemSkip(id), onSuccess: done, onError }),
   };
@@ -150,7 +150,7 @@ function ReviewCard({ it }: { it: ExternalItem }) {
       <ul className="mt-4 space-y-1">
         {candidates.length === 0 && <li className="text-sm text-muted">{t("downloads.noCandidates")}</li>}
         {candidates.map((c) => (
-          <CandidateRow key={c.youtubeId} c={c} onChoose={() => a.choose.mutate({ id: it.id, yt: c.youtubeId })} busy={a.choose.isPending} />
+          <CandidateRow key={c.ref} c={c} onChoose={() => a.choose.mutate({ id: it.id, ref: c.ref })} busy={a.choose.isPending} />
         ))}
       </ul>
       <div className="mt-4 grid gap-2 md:grid-cols-2">
@@ -177,7 +177,7 @@ function ReviewCard({ it }: { it: ExternalItem }) {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (manual.trim()) a.choose.mutate({ id: it.id, yt: manual.trim() });
+            if (manual.trim()) a.choose.mutate({ id: it.id, ref: manual.trim() });
           }}
         >
           <input
@@ -224,7 +224,7 @@ function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => voi
         {c.score}
       </span>
       <a
-        href={`https://music.youtube.com/watch?v=${c.youtubeId}`}
+        href={c.url}
         target="_blank"
         rel="noreferrer"
         className="icon-btn"

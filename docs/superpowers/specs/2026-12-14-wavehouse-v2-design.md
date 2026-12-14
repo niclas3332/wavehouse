@@ -96,11 +96,15 @@ Niclas the result of each phase)
 - Bandcamp has no public API since 2013. `jfonsecadev/bandcamp-api` (last change 2023) only offers
   album-of-the-day/genre/weekly lists, no search, so it is not used.
 - Search: the endpoint the bandcamp.com search box uses (`POST /api/bcsearch_public_api/1/autocomplete_elastic`,
-  filter t = tracks, a = albums, b = artists; checked: ~0.5 s, 50 results with artist, album, cover, URL;
-  no length). Unofficial like the YouTube Music search: on errors the search shows a message.
-- Audio and length through yt-dlp (track and album pages). Free streams are MP3 128 kbit/s.
-- Provider `bandcamp:<track id>`; search page switch gets "Bandcamp"; matcher tries Bandcamp after SoundCloud
-  (length from yt-dlp for the top 3 results); albums from Bandcamp can be added as a whole (once, not synced).
+  filter t = tracks, a = albums, b = artists; checked: ~0.5 s, 50 results with ids, artist, album, cover,
+  URL; no length). Unofficial like the YouTube Music search: on errors the search shows a message.
+- Length and details: the endpoint of the Bandcamp app, `GET /api/mobile/25/tralbum_details?band_id=…&
+  tralbum_type=t|a&tralbum_id=…` (checked: 0.24 s; tracks with exact `duration`, tags, album, release date,
+  stream URL). For albums it returns all tracks. Search results are enriched in parallel (top 20).
+  The track page has the same data (`"duration":"P00H03M12S"`, `data-tralbum`) as a fallback.
+- Audio through yt-dlp (free streams are MP3 128 kbit/s).
+- Provider `bandcamp:<host>/track/<name>`; search page switch gets "Bandcamp"; matcher tries Bandcamp after
+  SoundCloud; albums from Bandcamp can be added as a whole (once, not synced).
 
 ### 7. Artist pages (added by Niclas)
 

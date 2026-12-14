@@ -156,6 +156,7 @@ type Tags struct {
 	Title  string
 	Artist string
 	Album  string
+	Genre  string
 }
 
 // Encode converts in to an M4A file (AAC 256 kbit/s), keeps only the trimmed
@@ -175,7 +176,7 @@ func (t *Tool) Encode(ctx context.Context, in, out string, trim Trim, tags Tags,
 		args = append(args, "-map", "0:a:0")
 	}
 	args = append(args, "-c:a", "aac", "-b:a", "256k", "-map_metadata", "-1",
-		"-metadata", "title="+tags.Title, "-metadata", "artist="+tags.Artist, "-metadata", "album="+tags.Album,
+		"-metadata", "title="+tags.Title, "-metadata", "artist="+tags.Artist, "-metadata", "album="+tags.Album, "-metadata", "genre="+tags.Genre,
 		"-movflags", "+faststart", "-f", "mp4", out)
 	cmd := exec.CommandContext(ctx, t.FFmpeg, args...)
 	var stderr bytes.Buffer

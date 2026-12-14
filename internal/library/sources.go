@@ -10,6 +10,7 @@ import (
 
 	"github.com/niclas3332/wavehouse/internal/db"
 	"github.com/niclas3332/wavehouse/internal/matcher"
+	"github.com/niclas3332/wavehouse/internal/media"
 )
 
 // ---------- source accounts ----------
@@ -143,7 +144,7 @@ func (s *Service) MarkSynced(ctx context.Context, id string, syncErr error) erro
 
 // SourceItem is a song to store for a playlist.
 type SourceItem struct {
-	Source     string // spotify | youtube
+	Source     string // spotify | youtube (videos of a YouTube playlist)
 	ExternalID string
 	Title      string
 	Artist     string
@@ -172,18 +173,19 @@ func (s *Service) ReplaceItems(ctx context.Context, playlistID, userID, name, im
 			if it.CoverURL != "" {
 				cover = &it.CoverURL
 			}
-			var yt *string
-			if it.Source == "youtube" {
-				yt = &it.ExternalID
+			var ref *string
+			if it.Source == media.YouTube {
+				r := media.NewRef(media.YouTube, it.ExternalID).String()
+				ref = &r
 			}
 			var status string
 			err := tx.QueryRow(ctx, `INSERT INTO external_items (source, external_id, title, artist, album, duration_ms, isrc,
-					cover_url, youtube_id, requested_by)
+					cover_url, media_ref, requested_by)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 				ON CONFLICT (source, external_id) DO UPDATE SET title = EXCLUDED.title, artist = EXCLUDED.artist,
 					album = EXCLUDED.album, duration_ms = EXCLUDED.duration_ms,
 					isrc = coalesce(EXCLUDED.isrc, external_items.isrc), cover_url = coalesce(EXCLUDED.cover_url, external_items.cover_url)
-				RETURNING id, status`, it.Source, it.ExternalID, it.Title, it.Artist, it.Album, it.DurationMs, isrc, cover, yt, userID).
+				RETURNING id, status`, it.Source, it.ExternalID, it.Title, it.Artist, it.Album, it.DurationMs, isrc, cover, ref, userID).
 				Scan(&ids[i], &status)
 			if err != nil {
 				return err
@@ -233,7 +235,7 @@ type ExternalItem struct {
 	ISRC        string               `json:"isrc"`
 	CoverURL    string               `json:"coverUrl"`
 	Status      string               `json:"status"`
-	YoutubeID   string               `json:"youtubeId"`
+	MediaRef    string               `json:"mediaRef"` // chosen song at a service
 	TrackID     string               `json:"trackId"`
 	Candidates  []matcher.Candidate  `json:"candidates"`
 	Error       string               `json:"error"`
@@ -249,14 +251,14 @@ type ExternalItemParent struct {
 }
 
 const itemCols = `e.id, e.source, e.external_id, e.title, e.artist, e.album, e.duration_ms, coalesce(e.isrc, ''),
-	coalesce(e.cover_url, ''), e.status, coalesce(e.youtube_id, ''), coalesce(e.track_id, ''), e.candidates, e.error,
+	coalesce(e.cover_url, ''), e.status, coalesce(e.media_ref, ''), coalesce(e.track_id, ''), e.candidates, e.error,
 	e.updated_at, coalesce(e.requested_by, '')`
 
 func scanItem(row pgx.Row) (ExternalItem, error) {
 	var it ExternalItem
 	var cand []byte
 	err := row.Scan(&it.ID, &it.Source, &it.ExternalID, &it.Title, &it.Artist, &it.Album, &it.DurationMs, &it.ISRC,
-		&it.CoverURL, &it.Status, &it.YoutubeID, &it.TrackID, &cand, &it.Error, &it.UpdatedAt, &it.RequestedBy)
+		&it.CoverURL, &it.Status, &it.MediaRef, &it.TrackID, &cand, &it.Error, &it.UpdatedAt, &it.RequestedBy)
 	if err == nil {
 		_ = json.Unmarshal(cand, &it.Candidates)
 		if it.Candidates == nil {
@@ -289,40 +291,41 @@ func (s *Service) SetItemStatus(ctx context.Context, id int64, status, errMsg st
 	return err
 }
 
-// SetItemMatch stores the candidates and, when chosen != "", the video to load.
-func (s *Service) SetItemMatch(ctx context.Context, id int64, cands []matcher.Candidate, chosen string) error {
+// SetItemMatch stores the candidates and, when chosen != "", the song to load.
+func (s *Service) SetItemMatch(ctx context.Context, id int64, cands []matcher.Candidate, chosen media.Ref) error {
 	cj, _ := json.Marshal(cands)
 	status := "needs_review"
-	var yt *string
+	var ref *string
 	if chosen != "" {
-		status, yt = "downloading", &chosen
+		r := chosen.String()
+		status, ref = "downloading", &r
 	}
-	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET candidates = $2, youtube_id = coalesce($3, youtube_id),
-		status = $4, error = '', updated_at = now() WHERE id = $1`, id, cj, yt, status)
+	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET candidates = $2, media_ref = coalesce($3, media_ref),
+		status = $4, error = '', updated_at = now() WHERE id = $1`, id, cj, ref, status)
 	return err
 }
 
-// ChooseVideo sets the video of an item by hand (review list).
-func (s *Service) ChooseVideo(ctx context.Context, id int64, youtubeID string) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE external_items SET youtube_id = $2, status = 'downloading', error = '', updated_at = now()
-		WHERE id = $1`, id, youtubeID)
+// ChooseMedia sets the song of an item by hand (review list).
+func (s *Service) ChooseMedia(ctx context.Context, id int64, ref media.Ref) error {
+	tag, err := s.Pool.Exec(ctx, `UPDATE external_items SET media_ref = $2, status = 'downloading', error = '', updated_at = now()
+		WHERE id = $1`, id, ref.String())
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
 	return err
 }
 
-// LinkTrack marks all items waiting for a video as done with the track.
-func (s *Service) LinkTrack(ctx context.Context, youtubeID, trackID string) error {
+// LinkTrack marks all items waiting for a song as done with the track.
+func (s *Service) LinkTrack(ctx context.Context, ref media.Ref, trackID string) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET track_id = $2, status = 'done', error = '', updated_at = now()
-		WHERE youtube_id = $1 AND status IN ('pending', 'matching', 'downloading', 'failed')`, youtubeID, trackID)
+		WHERE media_ref = $1 AND status IN ('pending', 'matching', 'downloading', 'failed')`, ref.String(), trackID)
 	return err
 }
 
-// TrackIDByYoutube returns the library track of a video ("" when none).
-func (s *Service) TrackIDByYoutube(ctx context.Context, youtubeID string) (string, error) {
+// TrackIDByRef returns the library track of a song ("" when none).
+func (s *Service) TrackIDByRef(ctx context.Context, ref media.Ref) (string, error) {
 	var id string
-	err := s.Pool.QueryRow(ctx, `SELECT id FROM tracks WHERE youtube_id = $1`, youtubeID).Scan(&id)
+	err := s.Pool.QueryRow(ctx, `SELECT id FROM tracks WHERE media_ref = $1`, ref.String()).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -356,7 +359,7 @@ func (s *Service) ExternalItems(ctx context.Context, f ItemFilter) ([]ExternalIt
 		var it ExternalItem
 		var cand, parents []byte
 		err := r.Scan(&it.ID, &it.Source, &it.ExternalID, &it.Title, &it.Artist, &it.Album, &it.DurationMs, &it.ISRC,
-			&it.CoverURL, &it.Status, &it.YoutubeID, &it.TrackID, &cand, &it.Error, &it.UpdatedAt, &it.RequestedBy, &parents)
+			&it.CoverURL, &it.Status, &it.MediaRef, &it.TrackID, &cand, &it.Error, &it.UpdatedAt, &it.RequestedBy, &parents)
 		_ = json.Unmarshal(cand, &it.Candidates)
 		_ = json.Unmarshal(parents, &it.Playlists)
 		if it.Candidates == nil {
@@ -370,58 +373,65 @@ func (s *Service) ExternalItems(ctx context.Context, f ItemFilter) ([]ExternalIt
 	return list, err
 }
 
-// VideoMeta is what is known about a video before it is downloaded (from a
-// YouTube Music search). Empty fields are filled in by the download.
-type VideoMeta struct {
+// SongMeta is what is known about a song before it is downloaded (from a
+// search result). Empty fields are filled in by the download.
+type SongMeta struct {
 	Title      string
 	Artist     string
 	DurationMs int
+	CoverURL   string
 }
 
-// AddSingleVideo creates (or returns) the source item for a single YouTube video.
-func (s *Service) AddSingleVideo(ctx context.Context, userID, youtubeID string, meta VideoMeta) (int64, string, error) {
+// AddSingle creates (or returns) the source item for a single song of a service.
+func (s *Service) AddSingle(ctx context.Context, userID string, ref media.Ref, meta SongMeta) (int64, string, error) {
 	var id int64
 	var status string
-	err := s.Pool.QueryRow(ctx, `INSERT INTO external_items (source, external_id, title, artist, duration_ms, youtube_id, requested_by)
-		VALUES ('youtube', $1, coalesce(nullif($3, ''), $1), $4, $5, $1, $2)
+	var cover *string
+	if meta.CoverURL != "" {
+		cover = &meta.CoverURL
+	}
+	err := s.Pool.QueryRow(ctx, `INSERT INTO external_items (source, external_id, title, artist, duration_ms, cover_url, media_ref, requested_by)
+		VALUES ($1, $2, coalesce(nullif($3, ''), $2), $4, $5, $6, $7, $8)
 		ON CONFLICT (source, external_id) DO UPDATE SET requested_by = coalesce(external_items.requested_by, EXCLUDED.requested_by),
 			title = CASE WHEN external_items.title = external_items.external_id THEN EXCLUDED.title ELSE external_items.title END,
 			artist = CASE WHEN external_items.artist = '' THEN EXCLUDED.artist ELSE external_items.artist END,
-			duration_ms = CASE WHEN external_items.duration_ms = 0 THEN EXCLUDED.duration_ms ELSE external_items.duration_ms END
-		RETURNING id, status`, youtubeID, userID, meta.Title, meta.Artist, meta.DurationMs).Scan(&id, &status)
+			duration_ms = CASE WHEN external_items.duration_ms = 0 THEN EXCLUDED.duration_ms ELSE external_items.duration_ms END,
+			cover_url = coalesce(external_items.cover_url, EXCLUDED.cover_url)
+		RETURNING id, status`, ref.Service(), ref.ID(), meta.Title, meta.Artist, meta.DurationMs, cover, ref.String(), userID).
+		Scan(&id, &status)
 	return id, status, err
 }
 
-// VideoState says whether a video is in the library or on its way.
-type VideoState struct {
+// MediaState says whether a song is in the library or on its way.
+type MediaState struct {
 	TrackID string `json:"trackId,omitempty"` // in the library
 	Status  string `json:"status,omitempty"`  // status of the newest source item, when not in the library
 }
 
-// VideoStates returns the state of each known video id (unknown ids are missing).
-func (s *Service) VideoStates(ctx context.Context, ids []string) (map[string]VideoState, error) {
-	out := map[string]VideoState{}
-	if len(ids) == 0 {
+// MediaStates returns the state of each known ref (unknown refs are missing).
+func (s *Service) MediaStates(ctx context.Context, refs []string) (map[string]MediaState, error) {
+	out := map[string]MediaState{}
+	if len(refs) == 0 {
 		return out, nil
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT v.id, coalesce(t.id, ''),
-			coalesce((SELECT e.status FROM external_items e WHERE e.youtube_id = v.id ORDER BY e.updated_at DESC LIMIT 1), '')
-		FROM unnest($1::text[]) v(id) LEFT JOIN tracks t ON t.youtube_id = v.id`, ids)
+	rows, err := s.Pool.Query(ctx, `SELECT v.ref, coalesce(t.id, ''),
+			coalesce((SELECT e.status FROM external_items e WHERE e.media_ref = v.ref ORDER BY e.updated_at DESC LIMIT 1), '')
+		FROM unnest($1::text[]) v(ref) LEFT JOIN tracks t ON t.media_ref = v.ref`, refs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id string
-		var st VideoState
-		if err := rows.Scan(&id, &st.TrackID, &st.Status); err != nil {
+		var ref string
+		var st MediaState
+		if err := rows.Scan(&ref, &st.TrackID, &st.Status); err != nil {
 			return nil, err
 		}
 		if st.TrackID != "" {
 			st.Status = ""
 		}
 		if st.TrackID != "" || st.Status != "" {
-			out[id] = st
+			out[ref] = st
 		}
 	}
 	return out, rows.Err()

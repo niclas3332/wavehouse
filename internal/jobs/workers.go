@@ -17,6 +17,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/db"
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/matcher"
+	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 )
 
@@ -52,11 +53,20 @@ func (MatchArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: queueMatch, MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: inFlight}}
 }
 
-// DownloadArgs downloads a video and adds it to the library.
+// DownloadArgs downloads a song of a service and adds it to the library.
 type DownloadArgs struct {
-	ItemID    int64  `json:"item_id"`
-	YoutubeID string `json:"youtube_id" river:"unique"`
-	UserID    string `json:"user_id"`
+	ItemID int64  `json:"item_id"`
+	Ref    string `json:"ref" river:"unique"` // media ref
+	UserID string `json:"user_id"`
+	// YoutubeID is only read from jobs queued before media refs existed.
+	YoutubeID string `json:"youtube_id,omitempty"`
+}
+
+func (a DownloadArgs) ref() media.Ref {
+	if a.Ref == "" && a.YoutubeID != "" {
+		return media.NewRef(media.YouTube, a.YoutubeID)
+	}
+	return media.Ref(a.Ref)
 }
 
 func (DownloadArgs) Kind() string { return "download" }
@@ -173,7 +183,7 @@ func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bo
 			if err := s.Lib.SetItemStatus(ctx, id, "downloading", ""); err != nil {
 				return err
 			}
-			err = s.insert(ctx, DownloadArgs{ItemID: id, YoutubeID: it.ExternalID, UserID: t.OwnerID})
+			err = s.insert(ctx, DownloadArgs{ItemID: id, Ref: media.NewRef(media.YouTube, it.ExternalID).String(), UserID: t.OwnerID})
 			if err != nil {
 				return err
 			}
@@ -332,11 +342,11 @@ func (w *matchWorker) accept(ctx context.Context, it *library.ExternalItem, rank
 	if len(ranked) > 5 {
 		ranked = ranked[:5]
 	}
-	if err := s.Lib.SetItemMatch(ctx, it.ID, ranked, best.YoutubeID); err != nil {
+	if err := s.Lib.SetItemMatch(ctx, it.ID, ranked, media.Ref(best.Ref)); err != nil {
 		return err
 	}
 	s.publish("downloads", "")
-	return s.insert(ctx, DownloadArgs{ItemID: it.ID, YoutubeID: best.YoutubeID, UserID: userID})
+	return s.insert(ctx, DownloadArgs{ItemID: it.ID, Ref: best.Ref, UserID: userID})
 }
 
 // ---------- download ----------
@@ -351,10 +361,11 @@ func (w *downloadWorker) Timeout(*river.Job[DownloadArgs]) time.Duration { retur
 func (w *downloadWorker) Work(ctx context.Context, job *river.Job[DownloadArgs]) error {
 	s := w.s
 	a := job.Args
-	defer s.setProgress(a.YoutubeID, -1)
-	err := w.download(ctx, a)
+	ref := a.ref()
+	defer s.setProgress(ref.String(), -1)
+	err := w.download(ctx, a, ref)
 	if err != nil {
-		s.Log.Warn("download failed", "youtube_id", a.YoutubeID, "attempt", job.Attempt, "err", err)
+		s.Log.Warn("download failed", "ref", ref, "attempt", job.Attempt, "err", err)
 		if a.ItemID > 0 {
 			status := "downloading"
 			if lastAttempt(job) {
@@ -367,12 +378,15 @@ func (w *downloadWorker) Work(ctx context.Context, job *river.Job[DownloadArgs])
 	return err
 }
 
-func (w *downloadWorker) download(ctx context.Context, a DownloadArgs) error {
+func (w *downloadWorker) download(ctx context.Context, a DownloadArgs, ref media.Ref) error {
 	s := w.s
-	if id, err := s.Lib.TrackIDByYoutube(ctx, a.YoutubeID); err != nil {
+	if !ref.Valid() {
+		return river.JobCancel(fmt.Errorf("invalid media ref %q", ref))
+	}
+	if id, err := s.Lib.TrackIDByRef(ctx, ref); err != nil {
 		return err
 	} else if id != "" {
-		return w.done(ctx, a.YoutubeID, id)
+		return w.done(ctx, ref, id)
 	}
 	var item *library.ExternalItem
 	if a.ItemID > 0 {
@@ -385,11 +399,11 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs) error {
 	if err != nil {
 		return err
 	}
-	info, err := s.Yt.Video(ctx, a.YoutubeID, cookies)
+	info, err := s.Yt.Info(ctx, ref.URL(), cookies)
 	if err != nil {
 		return err
 	}
-	if item != nil && item.Source == "youtube" && item.Title == item.ExternalID { // single video: name it
+	if item != nil && item.Source != "spotify" && item.Title == item.ExternalID { // single song added by link: name it
 		if err := s.Lib.SetItemMeta(ctx, item.ID, info.TrackTitle(), info.ArtistName(), info.DurationMs()); err != nil {
 			return err
 		}
@@ -399,12 +413,15 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs) error {
 		return err
 	}
 	defer os.RemoveAll(work)
-	s.setProgress(a.YoutubeID, 0)
-	raw, err := s.Yt.Download(ctx, a.YoutubeID, work, cookies, func(p float64) { s.setProgress(a.YoutubeID, p) })
+	s.setProgress(ref.String(), 0)
+	raw, err := s.Yt.Download(ctx, ref.URL(), work, cookies, func(p float64) { s.setProgress(ref.String(), p) })
 	if err != nil {
 		return err
 	}
 	tags := audio.Tags{Title: info.TrackTitle(), Artist: info.ArtistName(), Album: info.Album}
+	if len(info.Genres) > 0 {
+		tags.Genre = info.Genres[0]
+	}
 	coverURL := info.Thumbnail
 	var isrc string
 	if item != nil && item.Source == "spotify" { // Spotify metadata is cleaner
@@ -414,16 +431,15 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs) error {
 			coverURL = item.CoverURL
 		}
 	}
-	yt := a.YoutubeID
-	trackID, err := s.process(ctx, raw, work, coverURL, "", tags, "youtube", &yt, isrc, a.UserID)
+	trackID, err := s.process(ctx, raw, work, coverURL, "", tags, ref.Service(), &ref, isrc, a.UserID)
 	if err != nil {
 		return err
 	}
-	return w.done(ctx, a.YoutubeID, trackID)
+	return w.done(ctx, ref, trackID)
 }
 
-func (w *downloadWorker) done(ctx context.Context, youtubeID, trackID string) error {
-	if err := w.s.Lib.LinkTrack(ctx, youtubeID, trackID); err != nil {
+func (w *downloadWorker) done(ctx context.Context, ref media.Ref, trackID string) error {
+	if err := w.s.Lib.LinkTrack(ctx, ref, trackID); err != nil {
 		return err
 	}
 	w.s.publish("library", "")
@@ -442,7 +458,7 @@ func (s *Service) tmpDir() string {
 // coverURL (http) or coverFile (local image) may be empty. Returns the track
 // id (the existing one when the video was added meanwhile).
 func (s *Service) process(ctx context.Context, raw, work, coverURL, coverFile string, tags audio.Tags,
-	source string, youtubeID *string, isrc, userID string) (string, error) {
+	source string, ref *media.Ref, isrc, userID string) (string, error) {
 	st, err := s.Lib.GetSettings(ctx)
 	if err != nil {
 		return "", err
@@ -503,7 +519,11 @@ func (s *Service) process(ctx context.Context, raw, work, coverURL, coverFile st
 	if err != nil {
 		return "", err
 	}
-	var coverPtr, isrcPtr, userPtr *string
+	var coverPtr, isrcPtr, userPtr, refPtr *string
+	if ref != nil {
+		r := ref.String()
+		refPtr = &r
+	}
 	if coverRel != "" {
 		coverPtr = &coverRel
 	}
@@ -514,19 +534,19 @@ func (s *Service) process(ctx context.Context, raw, work, coverURL, coverFile st
 		userPtr = &userID
 	}
 	var got string
-	err = s.Lib.Pool.QueryRow(ctx, `INSERT INTO tracks (id, title, artist, album, duration_ms, isrc, source, youtube_id,
+	err = s.Lib.Pool.QueryRow(ctx, `INSERT INTO tracks (id, title, artist, album, duration_ms, isrc, source, media_ref,
 			file_path, size_bytes, cover_path, trim_start_ms, trim_end_ms, added_by)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		ON CONFLICT (youtube_id) DO NOTHING RETURNING id`,
-		id, tags.Title, tags.Artist, tags.Album, final.DurationMs, isrcPtr, source, youtubeID, rel, fi.Size(),
+		ON CONFLICT (media_ref) DO NOTHING RETURNING id`,
+		id, tags.Title, tags.Artist, tags.Album, final.DurationMs, isrcPtr, source, refPtr, rel, fi.Size(),
 		coverPtr, trim.StartMs, trim.EndMs, userPtr).Scan(&got)
 	if err != nil {
 		os.Remove(out)
 		if cover != "" {
 			os.Remove(cover)
 		}
-		if youtubeID != nil && errors.Is(db.NotFound(err), db.ErrNotFound) { // added by another job meanwhile
-			return s.Lib.TrackIDByYoutube(ctx, *youtubeID)
+		if ref != nil && errors.Is(db.NotFound(err), db.ErrNotFound) { // added by another job meanwhile
+			return s.Lib.TrackIDByRef(ctx, *ref)
 		}
 		return "", err
 	}

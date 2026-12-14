@@ -23,6 +23,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/sources"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 	"github.com/niclas3332/wavehouse/internal/ytmusic"
@@ -55,7 +56,7 @@ type Service struct {
 	client *river.Client[pgx.Tx]
 
 	mu       sync.Mutex
-	progress map[string]float64 // youtube id → download percent
+	progress map[string]float64 // media ref → download percent
 }
 
 // Start creates the River client with all workers and starts it.
@@ -115,11 +116,11 @@ func (s *Service) Rematch(ctx context.Context, itemID int64, userID string) erro
 	if err != nil {
 		return err
 	}
-	if it.Source == "youtube" {
+	if it.Source != "spotify" { // a song of a service: download it again
 		if err := s.Lib.SetItemStatus(ctx, itemID, "downloading", ""); err != nil {
 			return err
 		}
-		return s.insert(ctx, DownloadArgs{ItemID: itemID, YoutubeID: it.ExternalID, UserID: userID})
+		return s.insert(ctx, DownloadArgs{ItemID: itemID, Ref: media.NewRef(it.Source, it.ExternalID).String(), UserID: userID})
 	}
 	if err := s.Lib.SetItemStatus(ctx, itemID, "pending", ""); err != nil {
 		return err
@@ -128,13 +129,13 @@ func (s *Service) Rematch(ctx context.Context, itemID int64, userID string) erro
 	return s.insert(ctx, MatchArgs{ItemID: itemID, UserID: userID})
 }
 
-// Choose downloads the chosen video for a source item.
-func (s *Service) Choose(ctx context.Context, itemID int64, youtubeID, userID string) error {
-	if err := s.Lib.ChooseVideo(ctx, itemID, youtubeID); err != nil {
+// Choose downloads the chosen song for a source item.
+func (s *Service) Choose(ctx context.Context, itemID int64, ref media.Ref, userID string) error {
+	if err := s.Lib.ChooseMedia(ctx, itemID, ref); err != nil {
 		return err
 	}
 	s.publish("downloads", "")
-	return s.insert(ctx, DownloadArgs{ItemID: itemID, YoutubeID: youtubeID, UserID: userID})
+	return s.insert(ctx, DownloadArgs{ItemID: itemID, Ref: ref.String(), UserID: userID})
 }
 
 // Skip marks a source item as skipped (no audio wanted).
@@ -146,9 +147,9 @@ func (s *Service) Skip(ctx context.Context, itemID int64) error {
 	return nil
 }
 
-// AddVideo downloads a single YouTube video into the library.
-func (s *Service) AddVideo(ctx context.Context, userID, youtubeID string, meta library.VideoMeta) error {
-	id, status, err := s.Lib.AddSingleVideo(ctx, userID, youtubeID, meta)
+// AddSong downloads a single song of a service into the library.
+func (s *Service) AddSong(ctx context.Context, userID string, ref media.Ref, meta library.SongMeta) error {
+	id, status, err := s.Lib.AddSingle(ctx, userID, ref, meta)
 	if err != nil {
 		return err
 	}
@@ -159,7 +160,7 @@ func (s *Service) AddVideo(ctx context.Context, userID, youtubeID string, meta l
 		return err
 	}
 	s.publish("downloads", "")
-	return s.insert(ctx, DownloadArgs{ItemID: id, YoutubeID: youtubeID, UserID: userID})
+	return s.insert(ctx, DownloadArgs{ItemID: id, Ref: ref.String(), UserID: userID})
 }
 
 // Search searches songs on YouTube Music: first directly through its web
@@ -214,7 +215,7 @@ func (s *Service) setProgress(id string, v float64) {
 	}
 	s.mu.Unlock()
 	if v < 0 || !ok || v-old >= 5 || v >= 100 {
-		s.Events.Publish(events.Event{Topic: "progress", Data: map[string]any{"youtubeId": id, "percent": v}})
+		s.Events.Publish(events.Event{Topic: "progress", Data: map[string]any{"ref": id, "percent": v}})
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/jobs"
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/matcher"
+	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/secret"
 	"github.com/niclas3332/wavehouse/internal/sources"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
@@ -45,9 +46,9 @@ func (a *API) registerSources() {
 	rt.Handle("GET /api/v1/sources/spotify/login", Logged, a.spotifyLogin)
 	rt.Handle("GET /api/v1/sources/spotify/callback", Logged, a.spotifyCallback)
 
-	rt.Handle("POST /api/v1/import/youtube", Logged, a.importYouTube)
+	rt.Handle("POST /api/v1/import/url", Logged, a.importURL)
 	rt.Handle("GET /api/v1/ytmusic/search", Logged, a.ytmusicSearch)
-	rt.Handle("GET /api/v1/videos/state", Logged, a.videoStates)
+	rt.Handle("GET /api/v1/media/state", Logged, a.mediaStates)
 
 	rt.Handle("GET /api/v1/downloads", Logged, a.downloads)
 	rt.Handle("GET /api/v1/review", Logged, func(w http.ResponseWriter, r *http.Request) error {
@@ -279,13 +280,16 @@ func (a *API) spotifyCallback(w http.ResponseWriter, r *http.Request) error {
 
 // ---------- YouTube ----------
 
-func (a *API) importYouTube(w http.ResponseWriter, r *http.Request) error {
+// importURL imports a link: a YouTube playlist (synced), or a single song of
+// YouTube, SoundCloud or Bandcamp (also a media ref like soundcloud:123).
+func (a *API) importURL(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		URL string `json:"url"`
-		// optional, from a YouTube Music search result
+		// optional, from a search result
 		Title      string `json:"title"`
 		Artist     string `json:"artist"`
 		DurationMs int    `json:"durationMs"`
+		Cover      string `json:"cover"` // song cover (https)
 		Name       string `json:"name"`  // playlist name
 		Image      string `json:"image"` // playlist cover (https)
 	}
@@ -303,11 +307,7 @@ func (a *API) importYouTube(w http.ResponseWriter, r *http.Request) error {
 		if name == "" || len(name) > 300 {
 			name = "YouTube " + list
 		}
-		image := strings.TrimSpace(body.Image)
-		if !strings.HasPrefix(image, "https://") || len(image) > 2000 {
-			image = ""
-		}
-		p, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, "youtube", ref, name, image)
+		p, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, "youtube", ref, name, httpsURL(body.Image))
 		if err != nil {
 			return err
 		}
@@ -316,14 +316,50 @@ func (a *API) importYouTube(w http.ResponseWriter, r *http.Request) error {
 		}
 		return OK(w, map[string]any{"type": "playlist", "playlistId": p.ID})
 	}
-	if id := ytdlp.ParseVideoID(in); id != "" {
-		meta := library.VideoMeta{Title: limit(body.Title, 300), Artist: limit(body.Artist, 300), DurationMs: max(body.DurationMs, 0)}
-		if err := a.Jobs.AddVideo(r.Context(), Me(r).ID, id, meta); err != nil {
-			return err
-		}
-		return OK(w, map[string]any{"type": "video", "youtubeId": id})
+	ref, err := a.resolveRef(r.Context(), in)
+	if err != nil {
+		return err
 	}
-	return Errorf(http.StatusBadRequest, "INVALID_YOUTUBE_URL", "not a YouTube video or playlist URL")
+	meta := library.SongMeta{Title: limit(body.Title, 300), Artist: limit(body.Artist, 300),
+		DurationMs: max(body.DurationMs, 0), CoverURL: httpsURL(body.Cover)}
+	if err := a.Jobs.AddSong(r.Context(), Me(r).ID, ref, meta); err != nil {
+		return err
+	}
+	return OK(w, map[string]any{"type": "song", "ref": ref})
+}
+
+// resolveRef turns a link or ref into a media ref. SoundCloud page URLs carry
+// no id, so yt-dlp looks them up (only single tracks).
+func (a *API) resolveRef(ctx context.Context, in string) (media.Ref, error) {
+	if ref, ok := media.ParseRef(in); ok {
+		return ref, nil
+	}
+	if !media.IsSoundCloudURL(in) {
+		return "", Errorf(http.StatusBadRequest, "INVALID_MEDIA_URL", "not a link to a song or a YouTube playlist")
+	}
+	cookies, err := a.Lib.CookiesFor(ctx, auth.FromContext(ctx).ID)
+	if err != nil {
+		return "", err
+	}
+	c, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	info, err := a.Yt.Info(c, in, cookies)
+	if err != nil {
+		return "", Errorf(http.StatusBadGateway, "YTDLP_FAILED", "%v", err)
+	}
+	ref := info.Ref()
+	if ref.Service() != media.SoundCloud || !ref.Valid() {
+		return "", Errorf(http.StatusBadRequest, "INVALID_MEDIA_URL", "only single SoundCloud tracks can be added")
+	}
+	return ref, nil
+}
+
+func httpsURL(s string) string {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "https://") || len(s) > 2000 {
+		return ""
+	}
+	return s
 }
 
 func limit(s string, n int) string {
@@ -358,18 +394,19 @@ func (a *API) ytmusicSearch(w http.ResponseWriter, r *http.Request) error {
 	return OK(w, list)
 }
 
-// videoStates says which videos (ids=a,b,c; max 100) are in the library or on their way.
-func (a *API) videoStates(w http.ResponseWriter, r *http.Request) error {
-	var ids []string
-	for _, id := range strings.Split(r.URL.Query().Get("ids"), ",") {
-		if id = strings.TrimSpace(id); ytdlp.ParseVideoID(id) == id && id != "" {
-			ids = append(ids, id)
+// mediaStates says which songs (refs=youtube:a,soundcloud:b; max 100) are in
+// the library or on their way.
+func (a *API) mediaStates(w http.ResponseWriter, r *http.Request) error {
+	var refs []string
+	for _, s := range strings.Split(r.URL.Query().Get("refs"), ",") {
+		if ref := media.Ref(strings.TrimSpace(s)); ref.Valid() {
+			refs = append(refs, ref.String())
 		}
 	}
-	if len(ids) > 100 {
-		return BadRequest("ids: at most 100")
+	if len(refs) > 100 {
+		return BadRequest("refs: at most 100")
 	}
-	states, err := a.Lib.VideoStates(r.Context(), ids)
+	states, err := a.Lib.MediaStates(r.Context(), refs)
 	if err != nil {
 		return err
 	}
@@ -439,16 +476,16 @@ func (a *API) itemChoose(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var body struct {
-		YoutubeID string `json:"youtubeId"` // id or URL
+		Ref string `json:"ref"` // media ref or song URL
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
 	}
-	vid := ytdlp.ParseVideoID(body.YoutubeID)
-	if vid == "" {
-		return Errorf(http.StatusBadRequest, "INVALID_YOUTUBE_URL", "not a YouTube video id or URL")
+	ref, err := a.resolveRef(r.Context(), body.Ref)
+	if err != nil {
+		return err
 	}
-	if err := a.Jobs.Choose(r.Context(), id, vid, Me(r).ID); err != nil {
+	if err := a.Jobs.Choose(r.Context(), id, ref, Me(r).ID); err != nil {
 		return err
 	}
 	return NoContent(w)

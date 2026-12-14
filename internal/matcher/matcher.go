@@ -31,7 +31,8 @@ type Settings struct {
 
 // Candidate is a scored search result (stored for the review list).
 type Candidate struct {
-	YoutubeID       string `json:"youtubeId"`
+	Ref             string `json:"ref"` // media ref, e.g. youtube:dQw4w9WgXcQ
+	URL             string `json:"url"` // page for a browser
 	Title           string `json:"title"`
 	Artist          string `json:"artist"`
 	Album           string `json:"album"`
@@ -54,10 +55,11 @@ func Rank(t Target, list []ytdlp.Info, s Settings) []Candidate {
 	seen := map[string]bool{}
 	for i := range list {
 		info := &list[i]
-		if seen[info.ID] {
+		ref := info.Ref().String()
+		if ref == "" || seen[ref] {
 			continue
 		}
-		seen[info.ID] = true
+		seen[ref] = true
 		out = append(out, score(t, info, s))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -88,7 +90,7 @@ var unwanted = []string{"live", "cover", "remix", "karaoke", "instrumental", "sp
 	"tutorial", "reaction", "extended", "loop"}
 
 func score(t Target, info *ytdlp.Info, s Settings) Candidate {
-	c := Candidate{YoutubeID: info.ID, Title: info.TrackTitle(), Artist: info.ArtistName(), Album: info.Album,
+	c := Candidate{Ref: info.Ref().String(), URL: info.PageURL(), Title: info.TrackTitle(), Artist: info.ArtistName(), Album: info.Album,
 		DurationMs: info.DurationMs(), Thumbnail: info.Thumbnail}
 	c.DiffMs = abs(c.DurationMs - t.DurationMs)
 	tol := s.ToleranceMs(t.DurationMs)

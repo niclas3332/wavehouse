@@ -3,8 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Downloads } from "../api/types";
 
 const topics: Record<string, string[][]> = {
-  library: [["tracks"], ["artists"], ["albums"], ["stats"], ["playlist"], ["home"], ["videoStates"]],
-  downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"], ["videoStates"]],
+  library: [["tracks"], ["artists"], ["albums"], ["stats"], ["playlist"], ["home"], ["mediaStates"]],
+  downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"], ["mediaStates"]],
   review: [["review"], ["stats"]],
   playlists: [["playlists"], ["playlist"]],
   uploads: [["uploads"]],
@@ -25,14 +25,14 @@ export function useServerEvents(enabled: boolean) {
     };
     const es = new EventSource("/api/v1/events");
     es.onmessage = (msg) => {
-      const e = JSON.parse(msg.data) as { topic: string; data?: { youtubeId: string; percent: number } };
+      const e = JSON.parse(msg.data) as { topic: string; data?: { ref: string; percent: number } };
       if (e.topic === "progress" && e.data) {
-        const { youtubeId, percent } = e.data;
+        const { ref, percent } = e.data;
         qc.setQueryData<Downloads>(["downloads"], (d) => {
           if (!d) return d;
           const progress = { ...d.progress };
-          if (percent < 0) delete progress[youtubeId];
-          else progress[youtubeId] = percent;
+          if (percent < 0) delete progress[ref];
+          else progress[ref] = percent;
           return { ...d, progress };
         });
         return;

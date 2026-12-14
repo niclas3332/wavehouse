@@ -95,7 +95,7 @@ type Item struct {
 func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT i.position, i.added_at, t.id IS NOT NULL,
 		coalesce(t.id, ''), coalesce(t.title, ''), coalesce(t.artist, ''), coalesce(t.album, ''), coalesce(t.duration_ms, 0),
-		coalesce(t.source, ''), t.youtube_id, t.cover_path IS NOT NULL, coalesce(t.size_bytes, 0), coalesce(t.created_at, now()),
+		coalesce(t.source, ''), t.media_ref, t.cover_path IS NOT NULL, coalesce(t.size_bytes, 0), coalesce(t.created_at, now()),
 		EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id),
 		coalesce(e.id, 0), coalesce(e.title, ''), coalesce(e.artist, ''), coalesce(e.duration_ms, 0), coalesce(e.status, ''),
 		coalesce(e.error, '')
@@ -112,7 +112,7 @@ func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item,
 		var t Track
 		var p PendingItem
 		err := r.Scan(&it.Position, &it.AddedAt, &hasTrack, &t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs,
-			&t.Source, &t.YoutubeID, &t.HasCover, &t.SizeBytes, &t.CreatedAt, &t.Liked,
+			&t.Source, &t.MediaRef, &t.HasCover, &t.SizeBytes, &t.CreatedAt, &t.Liked,
 			&p.ItemID, &p.Title, &p.Artist, &p.DurationMs, &p.Status, &p.Error)
 		if hasTrack {
 			it.Track = &t

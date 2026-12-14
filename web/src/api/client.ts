@@ -15,7 +15,7 @@ import type {
   Upload,
   UploadResult,
   User,
-  VideoState,
+  MediaState,
   YTMusicAlbum,
   YTMusicSong,
 } from "./types";
@@ -119,18 +119,19 @@ export const api = {
   sourcePlaylists: (kind: string) => get<SourcePlaylist[]>(`/sources/${kind}/playlists`),
   importSourcePlaylists: (kind: string, playlists: { id: string; name: string; image: string }[]) =>
     post<{ playlistIds: string[] }>(`/sources/${kind}/import`, { playlists }),
-  importYouTube: (
+  /** A YouTube playlist link (synced), or a song: link or media ref. */
+  importUrl: (
     url: string,
-    meta: { title?: string; artist?: string; durationMs?: number; name?: string; image?: string } = {},
-  ) => post<{ type: "playlist" | "video"; playlistId?: string; youtubeId?: string }>("/import/youtube", { url, ...meta }),
+    meta: { title?: string; artist?: string; durationMs?: number; cover?: string; name?: string; image?: string } = {},
+  ) => post<{ type: "playlist" | "song"; playlistId?: string; ref?: string }>("/import/url", { url, ...meta }),
   ytmusicSongs: (q: string) => get<YTMusicSong[]>(`/ytmusic/search?type=songs&q=${enc(q)}`),
   ytmusicAlbums: (q: string) => get<YTMusicAlbum[]>(`/ytmusic/search?type=albums&q=${enc(q)}`),
-  videoStates: (ids: string[]) => get<Record<string, VideoState>>(`/videos/state?ids=${enc(ids.join(","))}`),
+  mediaStates: (refs: string[]) => get<Record<string, MediaState>>(`/media/state?refs=${enc(refs.join(","))}`),
 
   downloads: () => get<Downloads>("/downloads"),
   review: () => get<ExternalItem[]>("/review"),
   itemSearch: (id: number, q = "") => get<Candidate[]>(`/items/${id}/search?q=${enc(q)}`),
-  itemChoose: (id: number, youtubeId: string) => post<void>(`/items/${id}/choose`, { youtubeId }),
+  itemChoose: (id: number, ref: string) => post<void>(`/items/${id}/choose`, { ref }),
   itemRetry: (id: number) => post<void>(`/items/${id}/retry`),
   itemSkip: (id: number) => post<void>(`/items/${id}/skip`),
 

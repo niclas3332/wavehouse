@@ -19,7 +19,8 @@ export interface Track {
   album: string;
   durationMs: number;
   source: "youtube" | "upload";
-  youtubeId: string | null;
+  /** youtube:…, soundcloud:…, bandcamp:… (null for uploads) */
+  mediaRef: string | null;
   hasCover: boolean;
   sizeBytes: number;
   createdAt: string;
@@ -80,7 +81,10 @@ export interface PlaylistItem {
 }
 
 export interface Candidate {
-  youtubeId: string;
+  /** media ref, e.g. youtube:dQw4w9WgXcQ */
+  ref: string;
+  /** page for a browser */
+  url: string;
   title: string;
   artist: string;
   album: string;
@@ -102,7 +106,7 @@ export interface ExternalItem {
   isrc: string;
   coverUrl: string;
   status: ItemStatus;
-  youtubeId: string;
+  mediaRef: string;
   trackId: string;
   candidates: Candidate[];
   error: string;
@@ -186,8 +190,8 @@ export interface YTMusicAlbum {
   thumbnail: string;
 }
 
-/** State of a video in this library (missing: unknown). */
-export interface VideoState {
+/** State of a song (media ref) in this library (missing: unknown). */
+export interface MediaState {
   trackId?: string;
   status?: ItemStatus;
 }

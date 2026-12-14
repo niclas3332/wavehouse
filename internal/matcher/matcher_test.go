@@ -26,14 +26,14 @@ func TestRankPrefersOriginal(t *testing.T) {
 	}
 	ranked := Rank(target, results, settings)
 	best := Best(ranked, settings)
-	if best == nil || best.YoutubeID != "orig" {
+	if best == nil || best.Ref != "youtube:orig" {
 		t.Fatalf("best = %+v, want orig; ranked %+v", best, ranked)
 	}
 	for _, c := range ranked {
-		if c.YoutubeID == "long" && c.WithinTolerance {
+		if c.Ref == "youtube:long" && c.WithinTolerance {
 			t.Error("62 s longer video must be outside the tolerance")
 		}
-		if c.YoutubeID == "remix" && c.Score >= settings.MinScore {
+		if c.Ref == "youtube:remix" && c.Score >= settings.MinScore {
 			t.Errorf("remix score %d must be below the minimum", c.Score)
 		}
 	}

@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/niclas3332/wavehouse/internal/media"
 )
 
 // Runner runs yt-dlp.
@@ -49,6 +51,32 @@ type Info struct {
 	Thumbnail   string   `json:"thumbnail"`
 	ReleaseYear int      `json:"release_year"`
 	WebpageURL  string   `json:"webpage_url"`
+	Extractor   string   `json:"extractor_key"` // Youtube, Soundcloud, Bandcamp
+	Genres      []string `json:"genres"`
+}
+
+// Ref returns the media ref of the result ("" when the service is unknown).
+// Results without extractor (YouTube Music web API) are YouTube videos.
+func (i *Info) Ref() media.Ref {
+	switch strings.ToLower(i.Extractor) {
+	case "", "youtube":
+		return media.NewRef(media.YouTube, i.ID)
+	case "soundcloud":
+		return media.NewRef(media.SoundCloud, i.ID)
+	case "bandcamp":
+		if r, ok := media.ParseRef(i.WebpageURL); ok {
+			return r
+		}
+	}
+	return ""
+}
+
+// PageURL is the address of the result for a browser.
+func (i *Info) PageURL() string {
+	if r := i.Ref(); r.Service() == media.YouTube {
+		return r.PageURL()
+	}
+	return i.WebpageURL
 }
 
 // DurationMs returns the duration in milliseconds.
@@ -220,9 +248,9 @@ func (r *Runner) searchURL(ctx context.Context, u string, n int, cookies []byte)
 	return list, nil
 }
 
-// Video returns the metadata of one video (id or URL).
-func (r *Runner) Video(ctx context.Context, idOrURL string, cookies []byte) (*Info, error) {
-	out, err := r.run(ctx, cookies, []string{"-J", "--skip-download", "--no-playlist", VideoURL(idOrURL)}, nil)
+// Info returns the metadata of one song (page URL of any service).
+func (r *Runner) Info(ctx context.Context, pageURL string, cookies []byte) (*Info, error) {
+	out, err := r.run(ctx, cookies, []string{"-J", "--skip-download", "--no-playlist", pageURL}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -255,16 +283,16 @@ func (r *Runner) Playlist(ctx context.Context, playlistURL string, cookies []byt
 
 var percentRe = regexp.MustCompile(`([0-9.]+)%`)
 
-// Download loads the best audio stream of a video into dir and returns the
-// file path. progress gets values 0..100.
-func (r *Runner) Download(ctx context.Context, id, dir string, cookies []byte, progress func(float64)) (string, error) {
+// Download loads the best audio stream of a song (page URL) into dir and
+// returns the file path. progress gets values 0..100.
+func (r *Runner) Download(ctx context.Context, pageURL, dir string, cookies []byte, progress func(float64)) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	var path string
 	out, err := r.run(ctx, cookies, []string{"-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist",
 		"--no-part", "--progress-template", "download:wh-progress %(progress._percent_str)s",
-		"--print", "after_move:wh-file %(filepath)s", "-o", filepath.Join(dir, "%(id)s.%(ext)s"), VideoURL(id)},
+		"--print", "after_move:wh-file %(filepath)s", "-o", filepath.Join(dir, "%(id)s.%(ext)s"), pageURL},
 		func(l string) {
 			switch {
 			case strings.HasPrefix(l, "wh-progress"):
@@ -298,46 +326,6 @@ func (r *Runner) Update(ctx context.Context) (string, error) {
 	defer r.mu.Unlock()
 	out, err := exec.CommandContext(ctx, r.bin, "-U").CombinedOutput()
 	return strings.TrimSpace(string(out)), err
-}
-
-// VideoURL turns a video id into a watch URL; URLs stay unchanged.
-func VideoURL(idOrURL string) string {
-	if strings.Contains(idOrURL, "://") {
-		return idOrURL
-	}
-	return "https://www.youtube.com/watch?v=" + idOrURL
-}
-
-var videoIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
-
-// ParseVideoID returns the video id of a YouTube / YouTube Music URL or a
-// bare id ("" when none).
-func ParseVideoID(s string) string {
-	s = strings.TrimSpace(s)
-	if videoIDRe.MatchString(s) {
-		return s
-	}
-	u, err := url.Parse(s)
-	if err != nil {
-		return ""
-	}
-	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
-	switch {
-	case host == "youtu.be":
-		id := strings.Trim(u.Path, "/")
-		if videoIDRe.MatchString(id) {
-			return id
-		}
-	case strings.HasSuffix(host, "youtube.com"):
-		if id := u.Query().Get("v"); videoIDRe.MatchString(id) {
-			return id
-		}
-		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-		if len(parts) == 2 && (parts[0] == "shorts" || parts[0] == "embed" || parts[0] == "live") && videoIDRe.MatchString(parts[1]) {
-			return parts[1]
-		}
-	}
-	return ""
 }
 
 // IsPlaylistURL reports whether s is a YouTube / YouTube Music playlist URL.
