@@ -86,6 +86,8 @@ export interface PendingItem {
 
 export interface PlaylistItem {
   position: number;
+  /** own order of an imported playlist (null: not placed yet, e.g. new songs) */
+  customRank: number | null;
   addedAt: string;
   track: Track | null;
   pending: PendingItem | null;

@@ -79,6 +79,7 @@
     "artist": "Künstler",
     "sort": "Sortieren nach",
     "sortBy": {
+      "custom": "Eigene Reihenfolge",
       "recent": "Zuletzt hinzugefügt",
       "title": "Titel",
       "artist": "Künstler",
@@ -112,7 +113,8 @@
     "deleteText": "„{{title}}“ und die Datei werden für alle Benutzer gelöscht. Importierte Playlists bieten den Song erneut zur Prüfung an.",
     "deleted": "Song gelöscht",
     "uploaded": "Hochgeladen",
-    "openAt": "Bei {{service}} öffnen"
+    "openAt": "Bei {{service}} öffnen",
+    "genre": "Genre"
   },
   "queue": {
     "title": "Warteschlange",
@@ -179,6 +181,7 @@
     "sort": {
       "label": "Sortieren nach",
       "custom": "Eigene Reihenfolge",
+      "source": "Reihenfolge der Quelle",
       "title": "Titel",
       "artist": "Künstler",
       "album": "Album",
@@ -545,7 +548,8 @@
     "INVALID_MEDIA_URL": "Das ist kein Link zu einem Song (YouTube, SoundCloud, Bandcamp) oder einer YouTube-Playlist.",
     "CATALOG_FAILED": "Der Musikdienst hat nicht geantwortet. Versuche es gleich noch einmal.",
     "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an.",
-    "IMAGE_FAILED": "Das Bild konnte nicht geladen werden."
+    "IMAGE_FAILED": "Das Bild konnte nicht geladen werden.",
+    "ORDER_OUTDATED": "Die Liste hat sich inzwischen geändert und wurde neu geladen. Bitte verschiebe die Songs noch einmal."
   },
   "lyrics": {
     "title": "Songtext",
@@ -590,5 +594,19 @@
     "emptyText": "Ein Song zählt als gehört nach 30 Sekunden oder wenn er zu Ende ist. Offline gehörte Songs werden später gesendet.",
     "playsLabel_one": "Wiedergabe",
     "playsLabel_other": "Wiedergaben"
+  },
+  "select": {
+    "start": "Auswählen",
+    "count_one": "{{count}} ausgewählt",
+    "count_other": "{{count}} ausgewählt",
+    "all": "Alle auswählen",
+    "none": "Keine auswählen",
+    "done": "Fertig",
+    "moveTop": "Nach ganz oben",
+    "moveBottom": "Nach ganz unten"
+  },
+  "order": {
+    "drag": "„{{title}}“ verschieben",
+    "dragHint": "Ziehen zum Verschieben. Pfeiltasten verschieben um eins."
   }
 }

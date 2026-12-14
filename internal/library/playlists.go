@@ -129,15 +129,18 @@ type PendingItem struct {
 
 // Item is an entry of a playlist.
 type Item struct {
-	Position int          `json:"position"`
-	AddedAt  time.Time    `json:"addedAt"`
-	Track    *Track       `json:"track"`
-	Pending  *PendingItem `json:"pending"`
+	Position int `json:"position"`
+	// own order of an imported playlist (nil: not placed yet); manual
+	// playlists use the position
+	CustomRank *int         `json:"customRank"`
+	AddedAt    time.Time    `json:"addedAt"`
+	Track      *Track       `json:"track"`
+	Pending    *PendingItem `json:"pending"`
 }
 
 // Items returns the entries of a playlist in order.
 func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT i.position, i.added_at, t.id IS NOT NULL,
+	rows, err := s.Pool.Query(ctx, `SELECT i.position, i.custom_rank, i.added_at, t.id IS NOT NULL,
 		coalesce(t.id, ''), coalesce(t.title, ''), coalesce(t.artist, ''), coalesce(t.album, ''), coalesce(t.duration_ms, 0),
 		coalesce(t.source, ''), t.media_ref, t.cover_path IS NOT NULL, coalesce(t.size_bytes, 0), coalesce(t.created_at, now()),
 		EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id),
@@ -156,7 +159,7 @@ func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item,
 		var hasTrack bool
 		var t Track
 		var p PendingItem
-		err := r.Scan(&it.Position, &it.AddedAt, &hasTrack, &t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs,
+		err := r.Scan(&it.Position, &it.CustomRank, &it.AddedAt, &hasTrack, &t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs,
 			&t.Source, &t.MediaRef, &t.HasCover, &t.SizeBytes, &t.CreatedAt, &t.Liked,
 			&t.SourceCodec, &t.SourceKbps, &t.SourceHz, &t.Genre,
 			&p.ItemID, &p.Title, &p.Artist, &p.DurationMs, &p.Status, &p.Error)
@@ -300,6 +303,70 @@ func (s *Service) MoveItem(ctx context.Context, userID, id string, from, to int)
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE playlist_items SET position = position - 1000000 WHERE playlist_id = $1`, id)
+		return err
+	})
+}
+
+// RemoveItems removes the entries at several positions of a manual playlist.
+func (s *Service) RemoveItems(ctx context.Context, userID, id string, positions []int) error {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if p.Source != "manual" {
+		return errNotManual
+	}
+	return db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM playlist_items WHERE playlist_id = $1 AND position = ANY($2)`, id, positions); err != nil {
+			return err
+		}
+		if err := renumber(ctx, tx, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE playlists SET updated_at = now() WHERE id = $1`, id)
+		return err
+	})
+}
+
+// ErrBadOrder: the new order does not name every entry exactly once.
+var ErrBadOrder = errors.New("the order must name every position of the playlist exactly once")
+
+// Reorder stores a new order: positions of all entries in the new order.
+// Manual playlists get new positions; imported playlists keep the source
+// order in the position and store the own order in custom_rank.
+func (s *Service) Reorder(ctx context.Context, userID, id string, positions []int) error {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	return db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM playlists WHERE id = $1 FOR UPDATE`, id); err != nil {
+			return err
+		}
+		var n int
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT count(*), count(*) = cardinality($2::int[])
+				AND count(*) = (SELECT count(DISTINCT x) FROM unnest($2::int[]) x)
+				AND bool_and(position = ANY($2)) FROM playlist_items WHERE playlist_id = $1`, id, positions).Scan(&n, &ok); err != nil {
+			return err
+		}
+		if !ok || n == 0 {
+			return ErrBadOrder
+		}
+		if p.Source != "manual" {
+			_, err := tx.Exec(ctx, `UPDATE playlist_items i SET custom_rank = n.ord - 1
+				FROM unnest($2::int[]) WITH ORDINALITY AS n(pos, ord) WHERE i.playlist_id = $1 AND i.position = n.pos`, id, positions)
+			return err
+		}
+		// offset first: the primary key forbids duplicates in between
+		if _, err := tx.Exec(ctx, `UPDATE playlist_items i SET position = n.ord - 1 + 1000000
+				FROM unnest($2::int[]) WITH ORDINALITY AS n(pos, ord) WHERE i.playlist_id = $1 AND i.position = n.pos`, id, positions); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE playlist_items SET position = position - 1000000 WHERE playlist_id = $1`, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE playlists SET updated_at = now() WHERE id = $1`, id)
 		return err
 	})
 }

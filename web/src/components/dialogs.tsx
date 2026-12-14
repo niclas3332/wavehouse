@@ -148,10 +148,10 @@ function EditTrackDialog() {
   const track = useDialogs((s) => s.edit);
   const set = useDialogs((s) => s.set);
   const qc = useQueryClient();
-  const [form, setForm] = useState({ title: "", artist: "", album: "" });
-  useEffect(() => {
-    if (track) setForm({ title: track.title, artist: track.artist, album: track.album });
-  }, [track]);
+    const [form, setForm] = useState({ title: "", artist: "", album: "", genre: "" });
+    useEffect(() => {
+      if (track) setForm({ title: track.title, artist: track.artist, album: track.album, genre: track.genre ?? "" });
+    }, [track]);
   const save = useMutation({
     mutationFn: () => api.updateTrack(track!.id, form),
     onSuccess: () => {
@@ -171,7 +171,7 @@ function EditTrackDialog() {
           save.mutate();
         }}
       >
-        {(["title", "artist", "album"] as const).map((k) => (
+                {(["title", "artist", "album", "genre"] as const).map((k) => (
           <div key={k}>
             <label className="label" htmlFor={`et-${k}`}>
               {t(`track.${k}`)}
@@ -181,7 +181,7 @@ function EditTrackDialog() {
               className="field"
               value={form[k]}
               required={k === "title"}
-              maxLength={300}
+                            maxLength={k === "genre" ? 100 : 300}
               onChange={(e) => setForm({ ...form, [k]: e.target.value })}
             />
           </div>

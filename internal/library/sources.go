@@ -245,6 +245,27 @@ func (s *Service) ReplaceItems(ctx context.Context, playlistID, userID, name, im
 				pending = append(pending, ids[i])
 			}
 		}
+		// keep the own order of the user: per song, in source order for songs
+		// that are in the playlist more than once
+		ranks := map[int64][]int{}
+		rr, err := tx.Query(ctx, `SELECT external_item_id, custom_rank FROM playlist_items
+			WHERE playlist_id = $1 AND external_item_id IS NOT NULL AND custom_rank IS NOT NULL ORDER BY position`, playlistID)
+		if err != nil {
+			return err
+		}
+		for rr.Next() {
+			var id int64
+			var rank int
+			if err := rr.Scan(&id, &rank); err != nil {
+				rr.Close()
+				return err
+			}
+			ranks[id] = append(ranks[id], rank)
+		}
+		rr.Close()
+		if err := rr.Err(); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM playlist_items WHERE playlist_id = $1`, playlistID); err != nil {
 			return err
 		}
@@ -254,9 +275,14 @@ func (s *Service) ReplaceItems(ctx context.Context, playlistID, userID, name, im
 			if it.AddedAt != nil {
 				added = *it.AddedAt
 			}
-			rows[i] = []any{playlistID, i, ids[i], added}
+			var rank *int
+			if r := ranks[ids[i]]; len(r) > 0 {
+				rank = &r[0]
+				ranks[ids[i]] = r[1:]
+			}
+			rows[i] = []any{playlistID, i, ids[i], added, rank}
 		}
-		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"playlist_items"}, []string{"playlist_id", "position", "external_item_id", "added_at"},
+		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"playlist_items"}, []string{"playlist_id", "position", "external_item_id", "added_at", "custom_rank"},
 			pgx.CopyFromRows(rows)); err != nil {
 			return err
 		}
@@ -264,7 +290,7 @@ func (s *Service) ReplaceItems(ctx context.Context, playlistID, userID, name, im
 		if image != "" {
 			img = &image
 		}
-		_, err := tx.Exec(ctx, `UPDATE playlists SET name = CASE WHEN $2 = '' THEN name ELSE $2 END,
+		_, err = tx.Exec(ctx, `UPDATE playlists SET name = CASE WHEN $2 = '' THEN name ELSE $2 END,
 			image_url = coalesce($3, image_url), source_version = $4, last_synced_at = now(), sync_error = '', updated_at = now()
 			WHERE id = $1`, playlistID, name, img, version)
 		return err

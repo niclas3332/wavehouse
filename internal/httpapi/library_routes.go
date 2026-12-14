@@ -98,16 +98,17 @@ func (a *API) updateTrack(w http.ResponseWriter, r *http.Request) error {
 		Title  string `json:"title"`
 		Artist string `json:"artist"`
 		Album  string `json:"album"`
+		Genre  string `json:"genre"`
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
 	}
 	body.Title = strings.TrimSpace(body.Title)
-	if body.Title == "" || len(body.Title) > 300 || len(body.Artist) > 300 || len(body.Album) > 300 {
-		return BadRequest("title is required, max 300 characters per field")
+	if body.Title == "" || len(body.Title) > 300 || len(body.Artist) > 300 || len(body.Album) > 300 || len(body.Genre) > 100 {
+		return BadRequest("title is required, max 300 characters per field (genre 100)")
 	}
 	if err := a.Lib.UpdateTrack(r.Context(), r.PathValue("id"), body.Title, strings.TrimSpace(body.Artist),
-		strings.TrimSpace(body.Album)); err != nil {
+		strings.TrimSpace(body.Album), strings.TrimSpace(body.Genre)); err != nil {
 		return err
 	}
 	a.Events.Publish(eventLibrary)
@@ -196,6 +197,9 @@ func (a *API) registerPlaylists() {
 	rt.Handle("POST /api/v1/playlists/{id}/tracks", Logged, a.addToPlaylist)
 	rt.Handle("DELETE /api/v1/playlists/{id}/items/{position}", Logged, a.removeFromPlaylist)
 	rt.Handle("POST /api/v1/playlists/{id}/move", Logged, a.movePlaylistItem)
+	rt.Handle("PUT /api/v1/playlists/{id}/order", Logged, a.reorderPlaylist)
+	rt.Handle("POST /api/v1/playlists/{id}/items/remove", Logged, a.removeFromPlaylistMany)
+	rt.Handle("PUT /api/v1/me/likes/order", Logged, a.reorderLikes)
 	rt.Handle("POST /api/v1/playlists/{id}/sync", Logged, a.syncPlaylist)
 	rt.Handle("GET /api/v1/playlists/{id}/image", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		p, err := a.Lib.Playlist(r.Context(), Me(r).ID, r.PathValue("id"))
@@ -325,6 +329,62 @@ func (a *API) movePlaylistItem(w http.ResponseWriter, r *http.Request) error {
 	if err := a.Lib.MoveItem(r.Context(), Me(r).ID, r.PathValue("id"), body.From, body.To); err != nil {
 		return playlistChangeError(err)
 	}
+	return NoContent(w)
+}
+
+// reorderPlaylist stores a new own order: {positions} of all entries.
+func (a *API) reorderPlaylist(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Positions []int `json:"positions"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if len(body.Positions) == 0 || len(body.Positions) > 20000 {
+		return BadRequest("positions: 1-20000 entries")
+	}
+	if err := a.Lib.Reorder(r.Context(), Me(r).ID, r.PathValue("id"), body.Positions); err != nil {
+		if errors.Is(err, library.ErrBadOrder) {
+			return Errorf(http.StatusConflict, "ORDER_OUTDATED", "%s", err.Error())
+		}
+		return err
+	}
+	a.Events.Publish(events.Event{Topic: "playlists", UserID: Me(r).ID})
+	return NoContent(w)
+}
+
+func (a *API) removeFromPlaylistMany(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Positions []int `json:"positions"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if len(body.Positions) == 0 || len(body.Positions) > 20000 {
+		return BadRequest("positions: 1-20000 entries")
+	}
+	if err := a.Lib.RemoveItems(r.Context(), Me(r).ID, r.PathValue("id"), body.Positions); err != nil {
+		return playlistChangeError(err)
+	}
+	a.Events.Publish(events.Event{Topic: "playlists", UserID: Me(r).ID})
+	return NoContent(w)
+}
+
+// reorderLikes stores the own order of the liked songs: {trackIds}.
+func (a *API) reorderLikes(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		TrackIDs []string `json:"trackIds"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if len(body.TrackIDs) == 0 || len(body.TrackIDs) > 50000 {
+		return BadRequest("trackIds: 1-50000 ids")
+	}
+	if err := a.Lib.ReorderLikes(r.Context(), Me(r).ID, body.TrackIDs); err != nil {
+		return err
+	}
+	a.Events.Publish(events.Event{Topic: "library", UserID: Me(r).ID})
 	return NoContent(w)
 }
 

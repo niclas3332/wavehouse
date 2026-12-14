@@ -111,7 +111,8 @@ export const api = {
       serverStats: () => get<ServerStats>(`/admin/stats?tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),
     reloadLyrics: (id: string) => post<void>(`/tracks/${enc(id)}/lyrics/reload`),
-  updateTrack: (id: string, t: { title: string; artist: string; album: string }) => patch<void>(`/tracks/${id}`, t),
+    updateTrack: (id: string, t: { title: string; artist: string; album: string; genre: string }) => patch<void>(`/tracks/${id}`, t),
+    reorderLikes: (trackIds: string[]) => put<void>("/me/likes/order", { trackIds }),
   deleteTrack: (id: string) => del<void>(`/tracks/${id}`),
   like: (id: string, liked: boolean) => (liked ? put<void>(`/tracks/${id}/like`) : del<void>(`/tracks/${id}/like`)),
   artists: () => get<Group[]>("/artists"),
@@ -125,7 +126,10 @@ export const api = {
   deletePlaylist: (id: string) => del<void>(`/playlists/${id}`),
   addToPlaylist: (id: string, trackIds: string[]) => post<void>(`/playlists/${id}/tracks`, { trackIds }),
   removeFromPlaylist: (id: string, position: number) => del<void>(`/playlists/${id}/items/${position}`),
-  movePlaylistItem: (id: string, from: number, to: number) => post<void>(`/playlists/${id}/move`, { from, to }),
+    movePlaylistItem: (id: string, from: number, to: number) => post<void>(`/playlists/${id}/move`, { from, to }),
+    /** positions of all entries in the new order */
+    reorderPlaylist: (id: string, positions: number[]) => put<void>(`/playlists/${id}/order`, { positions }),
+    removeFromPlaylistMany: (id: string, positions: number[]) => post<void>(`/playlists/${id}/items/remove`, { positions }),
   syncPlaylist: (id: string, refresh = false) => post<void>(`/playlists/${id}/sync`, { refresh }),
 
   sources: () => get<{ accounts: SourceAccount[]; spotifyAvailable: boolean }>("/sources"),

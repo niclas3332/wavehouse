@@ -269,6 +269,9 @@ func (s *Service) Tracks(ctx context.Context, userID string, q TrackQuery) ([]Tr
 		order = "lower(t.album), lower(t.title), t.id"
 	case "liked":
 		order = "(SELECT l.created_at FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id) DESC NULLS LAST, t.id"
+	case "custom": // own order of the liked songs; songs not placed yet (new likes) first, newest first
+		order = "(SELECT l.rank FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id) ASC NULLS FIRST, " +
+			"(SELECT l.created_at FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id) DESC NULLS LAST, t.id"
 	case "plays": // most played by the user
 		order = "(SELECT count(*) FROM plays p WHERE p.user_id = $1 AND p.track_id = t.id AND " + counted + ") DESC, t.created_at DESC, t.id"
 	}
@@ -312,11 +315,20 @@ func (s *Service) CoverPath(t *Track) string {
 }
 
 // UpdateTrack changes title, artist and album.
-func (s *Service) UpdateTrack(ctx context.Context, id, title, artist, album string) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE tracks SET title = $2, artist = $3, album = $4 WHERE id = $1`, id, title, artist, album)
+func (s *Service) UpdateTrack(ctx context.Context, id, title, artist, album, genre string) error {
+	tag, err := s.Pool.Exec(ctx, `UPDATE tracks SET title = $2, artist = $3, album = $4, genre = $5 WHERE id = $1`,
+		id, title, artist, album, genre)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
+	return err
+}
+
+// ReorderLikes stores the own order of the liked songs: trackIDs in the new
+// order (all liked songs, or the first of them).
+func (s *Service) ReorderLikes(ctx context.Context, userID string, trackIDs []string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE likes l SET rank = n.ord FROM unnest($2::text[]) WITH ORDINALITY AS n(tid, ord)
+		WHERE l.user_id = $1 AND l.track_id = n.tid`, userID, trackIDs)
 	return err
 }
 

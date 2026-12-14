@@ -79,6 +79,7 @@
     "artist": "Artist",
     "sort": "Sort by",
     "sortBy": {
+      "custom": "Custom order",
       "recent": "Recently added",
       "title": "Title",
       "artist": "Artist",
@@ -112,7 +113,8 @@
     "deleteText": "“{{title}}” and its file are removed for all users. Imported playlists will offer it for review again.",
     "deleted": "Song deleted",
     "uploaded": "Uploaded",
-    "openAt": "Open at {{service}}"
+    "openAt": "Open at {{service}}",
+    "genre": "Genre"
   },
   "queue": {
     "title": "Queue",
@@ -179,6 +181,7 @@
     "sort": {
       "label": "Sort by",
       "custom": "Custom order",
+      "source": "Source order",
       "title": "Title",
       "artist": "Artist",
       "album": "Album",
@@ -545,7 +548,8 @@
     "INVALID_MEDIA_URL": "This is not a link to a song (YouTube, SoundCloud, Bandcamp) or a YouTube playlist.",
     "CATALOG_FAILED": "The music service did not answer. Try again in a moment.",
     "CATALOG_UNSUPPORTED": "This service does not offer that.",
-    "IMAGE_FAILED": "The picture could not be loaded."
+    "IMAGE_FAILED": "The picture could not be loaded.",
+    "ORDER_OUTDATED": "The list changed in the meantime and was reloaded. Please move the songs again."
   },
   "lyrics": {
     "title": "Lyrics",
@@ -590,5 +594,19 @@
     "emptyText": "A song counts as played after 30 seconds or when it ends. Plays while offline are sent later.",
     "playsLabel_one": "play",
     "playsLabel_other": "plays"
+  },
+  "select": {
+    "start": "Select",
+    "count_one": "{{count}} selected",
+    "count_other": "{{count}} selected",
+    "all": "Select all",
+    "none": "Select none",
+    "done": "Done",
+    "moveTop": "Move to top",
+    "moveBottom": "Move to bottom"
+  },
+  "order": {
+    "drag": "Move “{{title}}”",
+    "dragHint": "Drag to move. Arrow keys move by one."
   }
 }

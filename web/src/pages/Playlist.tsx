@@ -15,9 +15,9 @@ import { dateTime, duration } from "../lib/format";
 import { toast, toastError } from "../lib/toast";
 import { NotFound } from "./NotFound";
 
-type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration";
+type SortKey = "custom" | "source" | "title" | "artist" | "album" | "added" | "duration";
 type Sort = { key: SortKey; desc: boolean };
-const SORT_KEYS: SortKey[] = ["custom", "title", "artist", "album", "added", "duration"];
+const SORT_KEYS: SortKey[] = ["custom", "source", "title", "artist", "album", "added", "duration"];
 const DEFAULT_SORT: Sort = { key: "custom", desc: false };
 
 function readSort(storeKey: string): Sort {
@@ -52,8 +52,13 @@ const fields = (it: PlaylistItem) => ({
   duration: it.track?.durationMs ?? it.pending?.durationMs ?? 0,
 });
 
-/** Applies search and sort to the playlist entries (the source order is "custom"). */
-function view(items: PlaylistItem[], query: string, sort: Sort, lang: string): PlaylistItem[] {
+/** Rank in the own order: imported playlists keep it apart from the source
+ * order (songs not placed yet come last, in source order). */
+const customRank = (it: PlaylistItem) => it.customRank ?? Number.MAX_SAFE_INTEGER;
+
+/** Applies search and sort to the playlist entries. "custom" is the own
+ * order, "source" the order of the source (imported playlists). */
+function view(items: PlaylistItem[], query: string, sort: Sort, lang: string, manual: boolean): PlaylistItem[] {
   const q = query.trim().toLocaleLowerCase(lang);
   let list = items;
   if (q) {
@@ -76,10 +81,12 @@ function view(items: PlaylistItem[], query: string, sort: Sort, lang: string): P
         return (fa.album ? 0 : 1) - (fb.album ? 0 : 1) || coll.compare(fa.album, fb.album) || a.position - b.position;
       case "added":
         return a.addedAt.localeCompare(b.addedAt);
-      case "duration":
-        return fa.duration - fb.duration;
-      default:
-        return 0;
+            case "duration":
+              return fa.duration - fb.duration;
+            case "custom":
+              return manual ? 0 : customRank(a) - customRank(b);
+            default:
+              return 0;
     }
   };
   const sorted = [...list].sort((a, b) => cmp(a, b) || a.position - b.position);
@@ -97,7 +104,14 @@ export function PlaylistPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useSort(id);
   useEffect(() => setQuery(""), [id]);
-  const shown = useMemo(() => view(data?.items ?? [], query, sort, i18n.language), [data, query, sort, i18n.language]);
+    const manualList = data?.playlist.source === "manual";
+    // a manual playlist has one order only
+    const activeSort: Sort = manualList && sort.key === "source" ? DEFAULT_SORT : sort;
+    const shown = useMemo(
+      () => view(data?.items ?? [], query, activeSort, i18n.language, manualList),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- activeSort is derived from sort
+      [data, query, activeSort.key, activeSort.desc, i18n.language, manualList],
+    );
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["playlist", id] });
     void qc.invalidateQueries({ queryKey: ["playlists"] });
@@ -112,11 +126,31 @@ export function PlaylistPage() {
     onSuccess: invalidate,
     onError: (e) => toastError(errorText(e)),
   });
-  const remove = useMutation({
-    mutationFn: (position: number) => api.removeFromPlaylist(id, position),
-    onSuccess: invalidate,
-    onError: (e) => toastError(errorText(e)),
-  });
+    const remove = useMutation({
+      mutationFn: (position: number) => api.removeFromPlaylist(id, position),
+      onSuccess: invalidate,
+      onError: (e) => toastError(errorText(e)),
+    });
+    const removeMany = useMutation({
+      mutationFn: (positions: number[]) => api.removeFromPlaylistMany(id, positions),
+      onSuccess: invalidate,
+      onError: (e) => toastError(errorText(e)),
+    });
+    /** New own order: keys are the positions of all entries in the new order.
+     * Shown at once, then stored. */
+    const reorder = (keys: string[]) => {
+      const old = qc.getQueryData<{ playlist: unknown; items: PlaylistItem[] }>(["playlist", id]);
+      if (!old) return;
+      const positions = keys.map(Number);
+      const byPos = new Map(old.items.map((it) => [it.position, it]));
+      const isManual = data?.playlist.source === "manual";
+      const items = positions.map((pos, i) => (isManual ? { ...byPos.get(pos)!, position: i } : { ...byPos.get(pos)!, customRank: i }));
+      qc.setQueryData(["playlist", id], { ...old, items: isManual ? items : old.items.map((it) => items.find((x) => x.position === it.position)!) });
+      api.reorderPlaylist(id, positions).then(invalidate, (e) => {
+        toastError(errorText(e));
+        invalidate();
+      });
+    };
 
   if (isPending) return <Spinner className="text-accent" />;
   if (error || !data) return <NotFound />;
@@ -220,12 +254,19 @@ export function PlaylistPage() {
               )}
             </div>
             <span className="flex-1" />
-            <SortMenu sort={sort} onChange={setSort} />
+                        <SortMenu sort={activeSort} onChange={setSort} imported={!manual} />
           </div>
           {shown.length === 0 ? (
             <p className="py-6 text-sm text-muted">{t("playlist.noMatch", { query: query.trim() })}</p>
           ) : (
-            <TrackList rows={rows} context={context} onRemove={manual ? (i) => remove.mutate(shown[i].position) : undefined} />
+                        <TrackList
+                          rows={rows}
+                          context={context}
+                          onRemove={manual ? (i) => remove.mutate(shown[i].position) : undefined}
+                          onRemoveMany={manual ? (idx) => removeMany.mutate(idx.map((i) => shown[i].position)) : undefined}
+                          // the own order can be changed when it is shown unfiltered
+                          onReorder={activeSort.key === "custom" && !activeSort.desc && !query.trim() ? reorder : undefined}
+                        />
           )}
         </>
       )}
@@ -265,7 +306,7 @@ export function PlaylistPage() {
   );
 }
 
-function SortMenu({ sort, onChange }: { sort: Sort; onChange: (s: Sort) => void }) {
+function SortMenu({ sort, onChange, imported }: { sort: Sort; onChange: (s: Sort) => void; imported: boolean }) {
   const { t } = useTranslation();
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
   const changed = sort.key !== DEFAULT_SORT.key || sort.desc !== DEFAULT_SORT.desc;
@@ -283,7 +324,7 @@ function SortMenu({ sort, onChange }: { sort: Sort; onChange: (s: Sort) => void 
             // a new key starts with the direction people expect: newest and longest first
             onValueChange={(k) => onChange({ key: k as SortKey, desc: k === "added" || k === "duration" })}
           >
-            {SORT_KEYS.map((k) => (
+                        {SORT_KEYS.filter((k) => imported || k !== "source").map((k) => (
               <Menu.RadioItem key={k} value={k} className={item}>
                 <span className="flex-1">{t(`playlist.sort.${k}`)}</span>
                 <Menu.ItemIndicator>

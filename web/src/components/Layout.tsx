@@ -28,7 +28,7 @@ import { NowPlaying, PlayerBar } from "../player/Player";
 import { PreviewDock } from "./catalog";
 import { GlobalDialogs, useDialogs } from "./dialogs";
 import { Toaster, UpdatePrompt } from "./Toaster";
-import { ScrollContext } from "./TrackList";
+import { DockContext, ScrollContext } from "./TrackList";
 import { Cover } from "./ui";
 
 function Brand() {
@@ -137,11 +137,13 @@ export function Layout() {
 
         <main ref={setScrollEl} className="min-w-0 flex-1 overflow-y-auto scroll-thin">
           <MobileHeader />
-          <ScrollContext.Provider value={scrollEl}>
-            <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8" style={{ paddingBottom: dockHeight + 40 }}>
-              <Outlet />
-            </div>
-          </ScrollContext.Provider>
+                    <ScrollContext.Provider value={scrollEl}>
+                      <DockContext.Provider value={dockHeight}>
+                        <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8" style={{ paddingBottom: dockHeight + 40 }}>
+                          <Outlet />
+                        </div>
+                      </DockContext.Provider>
+                    </ScrollContext.Provider>
         </main>
       </div>
       <div ref={setDock} className="pb-safe pointer-events-none absolute inset-x-0 bottom-0 z-30 *:pointer-events-auto">
