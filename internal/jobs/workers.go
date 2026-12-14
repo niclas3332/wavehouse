@@ -1,0 +1,610 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/niclas3332/wavehouse/internal/audio"
+	"github.com/niclas3332/wavehouse/internal/db"
+	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/matcher"
+	"github.com/niclas3332/wavehouse/internal/ytdlp"
+)
+
+// ---------- job arguments ----------
+
+// SyncArgs synchronizes one imported playlist.
+type SyncArgs struct {
+	PlaylistID string `json:"playlist_id" river:"unique"`
+	Refresh    bool   `json:"refresh"`
+}
+
+func (SyncArgs) Kind() string { return "sync_playlist" }
+func (SyncArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: queueSync, MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: inFlight}}
+}
+
+// SyncAllArgs checks which imported playlists are due.
+type SyncAllArgs struct{}
+
+func (SyncAllArgs) Kind() string { return "sync_all" }
+func (SyncAllArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: queueSync, MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: inFlight}}
+}
+
+// MatchArgs searches the YouTube video for a Spotify track.
+type MatchArgs struct {
+	ItemID int64  `json:"item_id" river:"unique"`
+	UserID string `json:"user_id"`
+}
+
+func (MatchArgs) Kind() string { return "match" }
+func (MatchArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: queueMatch, MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: inFlight}}
+}
+
+// DownloadArgs downloads a video and adds it to the library.
+type DownloadArgs struct {
+	ItemID    int64  `json:"item_id"`
+	YoutubeID string `json:"youtube_id" river:"unique"`
+	UserID    string `json:"user_id"`
+}
+
+func (DownloadArgs) Kind() string { return "download" }
+func (DownloadArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: queueDownload, MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: inFlight}}
+}
+
+// UploadArgs processes an uploaded file.
+type UploadArgs struct {
+	UploadID int64  `json:"upload_id"`
+	TempPath string `json:"temp_path"`
+	FileName string `json:"file_name"`
+	UserID   string `json:"user_id"`
+}
+
+func (UploadArgs) Kind() string { return "upload" }
+func (UploadArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: queueUpload, MaxAttempts: 1}
+}
+
+// ---------- sync ----------
+
+type syncWorker struct {
+	river.WorkerDefaults[SyncArgs]
+	s *Service
+}
+
+func (w *syncWorker) Timeout(*river.Job[SyncArgs]) time.Duration { return 15 * time.Minute }
+
+func (w *syncWorker) Work(ctx context.Context, job *river.Job[SyncArgs]) error {
+	s := w.s
+	t, err := s.Lib.SyncTarget(ctx, job.Args.PlaylistID)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil // playlist deleted meanwhile
+	}
+	if err != nil {
+		return err
+	}
+	err = w.sync(ctx, t, job.Args.Refresh)
+	if err != nil {
+		s.Log.Warn("playlist sync failed", "playlist", t.ID, "source", t.Source, "err", err)
+		if lastAttempt(job) {
+			_ = s.Lib.MarkSynced(ctx, t.ID, err)
+		}
+	}
+	s.publish("playlists", t.OwnerID)
+	return err
+}
+
+func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bool) error {
+	s := w.s
+	var items []library.SourceItem
+	var name, image, version string
+	switch t.Source {
+	case "youtube":
+		cookies, err := s.Lib.CookiesFor(ctx, t.OwnerID)
+		if err != nil {
+			return err
+		}
+		pl, err := s.Yt.Playlist(ctx, t.SourceRef, cookies)
+		if err != nil {
+			return err
+		}
+		name = pl.Title
+		for _, e := range pl.Entries {
+			artist := e.Channel
+			if artist == "" {
+				artist = e.Uploader
+			}
+			items = append(items, library.SourceItem{Source: "youtube", ExternalID: e.ID, Title: e.Title,
+				Artist: strings.TrimSuffix(artist, " - Topic"), DurationMs: int(e.Duration * 1000)})
+		}
+	case "yourspotify", "spotify":
+		src, err := s.Source(ctx, t.OwnerID, t.Source)
+		if err != nil {
+			return err
+		}
+		if refresh {
+			if err := src.Refresh(ctx); err != nil {
+				s.Log.Warn("source refresh failed", "source", t.Source, "err", err)
+			}
+		}
+		c, err := src.Content(ctx, t.SourceRef)
+		if err != nil {
+			return err
+		}
+		name, image, version = c.Playlist.Name, c.Playlist.Image, c.Playlist.Version
+		if c.Playlist.IsLiked {
+			name = "" // keep the user's name of the liked songs playlist
+		}
+		for _, tr := range c.Tracks {
+			items = append(items, library.SourceItem{Source: "spotify", ExternalID: tr.ExternalID, Title: tr.Title,
+				Artist: strings.Join(tr.Artists, ", "), Album: tr.Album, DurationMs: tr.DurationMs, ISRC: tr.ISRC,
+				CoverURL: tr.CoverURL, AddedAt: tr.AddedAt})
+		}
+	default:
+		return nil
+	}
+	pending, err := s.Lib.ReplaceItems(ctx, t.ID, t.OwnerID, name, image, version, items)
+	if err != nil {
+		return err
+	}
+	for _, id := range pending {
+		if t.Source == "youtube" {
+			it, err := s.Lib.Item(ctx, id)
+			if err != nil {
+				return err
+			}
+			if err := s.Lib.SetItemStatus(ctx, id, "downloading", ""); err != nil {
+				return err
+			}
+			err = s.insert(ctx, DownloadArgs{ItemID: id, YoutubeID: it.ExternalID, UserID: t.OwnerID})
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.insert(ctx, MatchArgs{ItemID: id, UserID: t.OwnerID}); err != nil {
+			return err
+		}
+	}
+	s.publish("downloads", "")
+	return nil
+}
+
+type syncAllWorker struct {
+	river.WorkerDefaults[SyncAllArgs]
+	s *Service
+}
+
+func (w *syncAllWorker) Work(ctx context.Context, _ *river.Job[SyncAllArgs]) error {
+	s := w.s
+	st, err := s.Lib.GetSettings(ctx)
+	if err != nil {
+		return err
+	}
+	due, err := s.Lib.DueSyncTargets(ctx, time.Duration(st.SyncIntervalHours)*time.Hour)
+	if err != nil {
+		return err
+	}
+	// one playlist list per user and source: only changed playlists are loaded
+	versions := map[string]map[string]string{}
+	for _, t := range due {
+		if t.Source == "youtube" {
+			if err := s.insert(ctx, SyncArgs{PlaylistID: t.ID}); err != nil {
+				return err
+			}
+			continue
+		}
+		key := t.OwnerID + "/" + t.Source
+		if _, ok := versions[key]; !ok {
+			versions[key] = map[string]string{}
+			if src, err := s.Source(ctx, t.OwnerID, t.Source); err == nil {
+				if list, err := src.Playlists(ctx); err == nil {
+					for _, p := range list {
+						versions[key][p.ID] = p.Version
+					}
+				} else {
+					s.Log.Warn("list source playlists", "source", t.Source, "err", err)
+				}
+			}
+		}
+		if v, ok := versions[key][t.SourceRef]; ok && v != "" && v == t.SourceVersion {
+			if err := s.Lib.MarkSynced(ctx, t.ID, nil); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.insert(ctx, SyncArgs{PlaylistID: t.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ---------- match ----------
+
+type matchWorker struct {
+	river.WorkerDefaults[MatchArgs]
+	s *Service
+}
+
+func (w *matchWorker) Timeout(*river.Job[MatchArgs]) time.Duration { return 5 * time.Minute }
+
+func (w *matchWorker) Work(ctx context.Context, job *river.Job[MatchArgs]) error {
+	s := w.s
+	it, err := s.Lib.Item(ctx, job.Args.ItemID)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if it.Status != "pending" && it.Status != "matching" {
+		return nil
+	}
+	if err := s.Lib.SetItemStatus(ctx, it.ID, "matching", ""); err != nil {
+		return err
+	}
+	s.publish("downloads", "")
+	err = w.match(ctx, it, job.Args.UserID)
+	if err != nil {
+		status := "matching"
+		if lastAttempt(job) {
+			status = "failed"
+		}
+		_ = s.Lib.SetItemStatus(ctx, it.ID, status, err.Error())
+		s.publish("downloads", "")
+	}
+	return err
+}
+
+func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userID string) error {
+	s := w.s
+	st, err := s.Lib.GetSettings(ctx)
+	if err != nil {
+		return err
+	}
+	cookies, err := s.Lib.CookiesFor(ctx, userID)
+	if err != nil {
+		return err
+	}
+	ms := st.Matcher()
+	target := matcher.Target{Title: it.Title, DurationMs: it.DurationMs}
+	for _, a := range strings.Split(it.Artist, ", ") {
+		if a = strings.TrimSpace(a); a != "" {
+			target.Artists = append(target.Artists, a)
+		}
+	}
+	var results []ytdlp.Info
+	var errs []error
+	// ISRC search finds the exact recording on YouTube Music most of the time
+	if it.ISRC != "" {
+		r, err := s.Yt.Search(ctx, it.ISRC, 2, cookies)
+		if err != nil {
+			errs = append(errs, err)
+		}
+		results = append(results, r...)
+		if best := matcher.Best(matcher.Rank(target, results, ms), ms); best != nil && best.Score >= 85 {
+			return w.accept(ctx, it, matcher.Rank(target, results, ms), best, userID)
+		}
+	}
+	r, err := s.Yt.Search(ctx, matcher.Query(target), 5, cookies)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	results = append(results, r...)
+	if len(results) == 0 && len(errs) > 0 {
+		return errors.Join(errs...)
+	}
+	ranked := matcher.Rank(target, results, ms)
+	if best := matcher.Best(ranked, ms); best != nil {
+		return w.accept(ctx, it, ranked, best, userID)
+	}
+	if len(ranked) > 5 {
+		ranked = ranked[:5]
+	}
+	if err := s.Lib.SetItemMatch(ctx, it.ID, ranked, ""); err != nil {
+		return err
+	}
+	s.publish("review", "")
+	s.publish("downloads", "")
+	return nil
+}
+
+func (w *matchWorker) accept(ctx context.Context, it *library.ExternalItem, ranked []matcher.Candidate, best *matcher.Candidate, userID string) error {
+	s := w.s
+	if len(ranked) > 5 {
+		ranked = ranked[:5]
+	}
+	if err := s.Lib.SetItemMatch(ctx, it.ID, ranked, best.YoutubeID); err != nil {
+		return err
+	}
+	s.publish("downloads", "")
+	return s.insert(ctx, DownloadArgs{ItemID: it.ID, YoutubeID: best.YoutubeID, UserID: userID})
+}
+
+// ---------- download ----------
+
+type downloadWorker struct {
+	river.WorkerDefaults[DownloadArgs]
+	s *Service
+}
+
+func (w *downloadWorker) Timeout(*river.Job[DownloadArgs]) time.Duration { return 30 * time.Minute }
+
+func (w *downloadWorker) Work(ctx context.Context, job *river.Job[DownloadArgs]) error {
+	s := w.s
+	a := job.Args
+	defer s.setProgress(a.YoutubeID, -1)
+	err := w.download(ctx, a)
+	if err != nil {
+		s.Log.Warn("download failed", "youtube_id", a.YoutubeID, "attempt", job.Attempt, "err", err)
+		if a.ItemID > 0 {
+			status := "downloading"
+			if lastAttempt(job) {
+				status = "failed"
+			}
+			_ = s.Lib.SetItemStatus(ctx, a.ItemID, status, err.Error())
+		}
+		s.publish("downloads", "")
+	}
+	return err
+}
+
+func (w *downloadWorker) download(ctx context.Context, a DownloadArgs) error {
+	s := w.s
+	if id, err := s.Lib.TrackIDByYoutube(ctx, a.YoutubeID); err != nil {
+		return err
+	} else if id != "" {
+		return w.done(ctx, a.YoutubeID, id)
+	}
+	var item *library.ExternalItem
+	if a.ItemID > 0 {
+		var err error
+		if item, err = s.Lib.Item(ctx, a.ItemID); err != nil && !errors.Is(err, db.ErrNotFound) {
+			return err
+		}
+	}
+	cookies, err := s.Lib.CookiesFor(ctx, a.UserID)
+	if err != nil {
+		return err
+	}
+	info, err := s.Yt.Video(ctx, a.YoutubeID, cookies)
+	if err != nil {
+		return err
+	}
+	work, err := os.MkdirTemp(s.tmpDir(), "dl-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	s.setProgress(a.YoutubeID, 0)
+	raw, err := s.Yt.Download(ctx, a.YoutubeID, work, cookies, func(p float64) { s.setProgress(a.YoutubeID, p) })
+	if err != nil {
+		return err
+	}
+	tags := audio.Tags{Title: info.TrackTitle(), Artist: info.ArtistName(), Album: info.Album}
+	coverURL := info.Thumbnail
+	var isrc string
+	if item != nil && item.Source == "spotify" { // Spotify metadata is cleaner
+		tags = audio.Tags{Title: item.Title, Artist: item.Artist, Album: item.Album}
+		isrc = item.ISRC
+		if item.CoverURL != "" {
+			coverURL = item.CoverURL
+		}
+	}
+	yt := a.YoutubeID
+	trackID, err := s.process(ctx, raw, work, coverURL, "", tags, "youtube", &yt, isrc, a.UserID)
+	if err != nil {
+		return err
+	}
+	return w.done(ctx, a.YoutubeID, trackID)
+}
+
+func (w *downloadWorker) done(ctx context.Context, youtubeID, trackID string) error {
+	if err := w.s.Lib.LinkTrack(ctx, youtubeID, trackID); err != nil {
+		return err
+	}
+	w.s.publish("library", "")
+	w.s.publish("downloads", "")
+	w.s.publish("playlists", "")
+	return nil
+}
+
+func (s *Service) tmpDir() string {
+	dir := filepath.Join(s.Cfg.DataDir, "tmp")
+	_ = os.MkdirAll(dir, 0o700)
+	return dir
+}
+
+// process trims silence, encodes, stores cover and inserts the track.
+// coverURL (http) or coverFile (local image) may be empty. Returns the track
+// id (the existing one when the video was added meanwhile).
+func (s *Service) process(ctx context.Context, raw, work, coverURL, coverFile string, tags audio.Tags,
+	source string, youtubeID *string, isrc, userID string) (string, error) {
+	st, err := s.Lib.GetSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	probe, err := s.Audio.Probe(ctx, raw)
+	if err != nil {
+		return "", err
+	}
+	if !probe.HasAudio {
+		return "", errors.New("file has no audio stream")
+	}
+	trim, err := s.Audio.DetectSilence(ctx, raw, probe.DurationMs, st.SilenceThresholdDB, st.SilenceMinSeconds)
+	if err != nil {
+		return "", err
+	}
+	id := db.NewID()
+	cover := ""
+	if coverFile == "" && coverURL != "" {
+		if f, err := fetch(ctx, coverURL, filepath.Join(work, "cover-src")); err == nil {
+			coverFile = f
+		} else {
+			s.Log.Warn("cover download failed", "url", coverURL, "err", err)
+		}
+	}
+	coverRel := ""
+	if coverFile != "" {
+		coverRel = filepath.Join("covers", id[:2], id+".jpg")
+		abs := filepath.Join(s.Cfg.DataDir, coverRel)
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			return "", err
+		}
+		if err := s.Audio.SquareCover(ctx, coverFile, abs); err != nil {
+			s.Log.Warn("cover conversion failed", "err", err)
+			coverRel = ""
+		} else {
+			cover = abs
+		}
+	}
+	rel := filepath.Join(id[:2], id+".m4a")
+	out := filepath.Join(s.Cfg.MediaDir, rel)
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return "", err
+	}
+	if tags.Title == "" {
+		tags.Title = "Unknown"
+	}
+	if err := s.Audio.Encode(ctx, raw, out+".part", trim, tags, cover); err != nil {
+		return "", err
+	}
+	if err := os.Rename(out+".part", out); err != nil {
+		return "", err
+	}
+	final, err := s.Audio.Probe(ctx, out)
+	if err != nil {
+		return "", err
+	}
+	fi, err := os.Stat(out)
+	if err != nil {
+		return "", err
+	}
+	var coverPtr, isrcPtr, userPtr *string
+	if coverRel != "" {
+		coverPtr = &coverRel
+	}
+	if isrc != "" {
+		isrcPtr = &isrc
+	}
+	if userID != "" {
+		userPtr = &userID
+	}
+	var got string
+	err = s.Lib.Pool.QueryRow(ctx, `INSERT INTO tracks (id, title, artist, album, duration_ms, isrc, source, youtube_id,
+			file_path, size_bytes, cover_path, trim_start_ms, trim_end_ms, added_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		ON CONFLICT (youtube_id) DO NOTHING RETURNING id`,
+		id, tags.Title, tags.Artist, tags.Album, final.DurationMs, isrcPtr, source, youtubeID, rel, fi.Size(),
+		coverPtr, trim.StartMs, trim.EndMs, userPtr).Scan(&got)
+	if err != nil {
+		os.Remove(out)
+		if cover != "" {
+			os.Remove(cover)
+		}
+		if youtubeID != nil && errors.Is(db.NotFound(err), db.ErrNotFound) { // added by another job meanwhile
+			return s.Lib.TrackIDByYoutube(ctx, *youtubeID)
+		}
+		return "", err
+	}
+	return got, nil
+}
+
+// fetch downloads a URL to a file (max 20 MB).
+func fetch(ctx context.Context, url, path string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return "", err
+	}
+	_, err = io.Copy(f, io.LimitReader(resp.Body, 20<<20))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return path, err
+}
+
+// ---------- upload ----------
+
+type uploadWorker struct {
+	river.WorkerDefaults[UploadArgs]
+	s *Service
+}
+
+func (w *uploadWorker) Timeout(*river.Job[UploadArgs]) time.Duration { return 30 * time.Minute }
+
+func (w *uploadWorker) Work(ctx context.Context, job *river.Job[UploadArgs]) error {
+	s := w.s
+	a := job.Args
+	defer os.Remove(a.TempPath)
+	trackID, err := w.process(ctx, a)
+	status, msg := "done", ""
+	var tid *string
+	if err != nil {
+		status, msg = "failed", err.Error()
+		s.Log.Warn("upload failed", "file", a.FileName, "err", err)
+	} else {
+		tid = &trackID
+	}
+	if _, uerr := s.Lib.Pool.Exec(ctx, `UPDATE uploads SET status = $2, error = $3, track_id = $4, updated_at = now() WHERE id = $1`,
+		a.UploadID, status, msg, tid); uerr != nil {
+		return uerr
+	}
+	s.publish("uploads", a.UserID)
+	s.publish("library", "")
+	return nil
+}
+
+func (w *uploadWorker) process(ctx context.Context, a UploadArgs) (string, error) {
+	s := w.s
+	probe, err := s.Audio.Probe(ctx, a.TempPath)
+	if err != nil {
+		return "", err
+	}
+	work, err := os.MkdirTemp(s.tmpDir(), "up-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(work)
+	tags := audio.Tags{Title: probe.Title, Artist: probe.Artist, Album: probe.Album}
+	if tags.Title == "" { // "Artist - Title.mp3"
+		base := strings.TrimSuffix(a.FileName, filepath.Ext(a.FileName))
+		if artist, title, ok := strings.Cut(base, " - "); ok && tags.Artist == "" {
+			tags.Artist, tags.Title = strings.TrimSpace(artist), strings.TrimSpace(title)
+		} else {
+			tags.Title = strings.TrimSpace(base)
+		}
+	}
+	coverFile := ""
+	if probe.HasCover {
+		f := filepath.Join(work, "cover.jpg")
+		if err := s.Audio.ExtractCover(ctx, a.TempPath, f); err == nil {
+			coverFile = f
+		}
+	}
+	return s.process(ctx, a.TempPath, work, "", coverFile, tags, "upload", nil, "", a.UserID)
+}

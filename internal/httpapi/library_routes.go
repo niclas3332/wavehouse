@@ -1,0 +1,309 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/niclas3332/wavehouse/internal/library"
+)
+
+func (a *API) registerLibrary() {
+	rt := a.Router
+	rt.Handle("GET /api/v1/stats", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		st, err := a.Lib.Stats(r.Context())
+		if err != nil {
+			return err
+		}
+		return OK(w, st)
+	})
+	rt.Handle("GET /api/v1/tracks", Logged, a.tracks)
+	rt.Handle("GET /api/v1/tracks/{id}", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		t, err := a.Lib.Track(r.Context(), Me(r).ID, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		return OK(w, t)
+	})
+	rt.Handle("PATCH /api/v1/tracks/{id}", Admin, a.updateTrack)
+	rt.Handle("DELETE /api/v1/tracks/{id}", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		if err := a.Lib.DeleteTrack(r.Context(), r.PathValue("id")); err != nil {
+			return err
+		}
+		a.Events.Publish(eventLibrary)
+		return NoContent(w)
+	})
+	rt.Handle("GET /api/v1/tracks/{id}/stream", Logged, a.stream)
+	rt.Handle("GET /api/v1/tracks/{id}/cover", Logged, a.cover)
+	rt.Handle("PUT /api/v1/tracks/{id}/like", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		return a.like(w, r, true)
+	})
+	rt.Handle("DELETE /api/v1/tracks/{id}/like", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		return a.like(w, r, false)
+	})
+	rt.Handle("GET /api/v1/artists", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		list, err := a.Lib.Artists(r.Context())
+		if err != nil {
+			return err
+		}
+		return OK(w, list)
+	})
+	rt.Handle("GET /api/v1/albums", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		list, err := a.Lib.Albums(r.Context())
+		if err != nil {
+			return err
+		}
+		return OK(w, list)
+	})
+}
+
+func (a *API) tracks(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	limit, err := QueryInt(r, "limit", 5000, 1, 5000)
+	if err != nil {
+		return err
+	}
+	offset, err := QueryInt(r, "offset", 0, 0, 1<<30)
+	if err != nil {
+		return err
+	}
+	list, total, err := a.Lib.Tracks(r.Context(), Me(r).ID, library.TrackQuery{
+		Search: strings.TrimSpace(q.Get("search")), Artist: q.Get("artist"), Album: q.Get("album"),
+		Liked: q.Get("liked") == "true", Sort: q.Get("sort"), Limit: limit, Offset: offset,
+	})
+	if err != nil {
+		return err
+	}
+	return OK(w, map[string]any{"tracks": list, "total": total})
+}
+
+func (a *API) updateTrack(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Title  string `json:"title"`
+		Artist string `json:"artist"`
+		Album  string `json:"album"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	body.Title = strings.TrimSpace(body.Title)
+	if body.Title == "" || len(body.Title) > 300 || len(body.Artist) > 300 || len(body.Album) > 300 {
+		return BadRequest("title is required, max 300 characters per field")
+	}
+	if err := a.Lib.UpdateTrack(r.Context(), r.PathValue("id"), body.Title, strings.TrimSpace(body.Artist),
+		strings.TrimSpace(body.Album)); err != nil {
+		return err
+	}
+	a.Events.Publish(eventLibrary)
+	return NoContent(w)
+}
+
+// stream sends the audio file with range support (seeking, offline caching).
+func (a *API) stream(w http.ResponseWriter, r *http.Request) error {
+	t, err := a.Lib.Track(r.Context(), Me(r).ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	f, err := os.Open(a.Lib.FilePath(t))
+	if errors.Is(err, os.ErrNotExist) {
+		return NotFound("audio file")
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "audio/mp4")
+	// the file of a track id never changes
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	http.ServeContent(w, r, "", st.ModTime(), f)
+	return nil
+}
+
+func (a *API) cover(w http.ResponseWriter, r *http.Request) error {
+	t, err := a.Lib.Track(r.Context(), Me(r).ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	p := a.Lib.CoverPath(t)
+	if p == "" {
+		return NotFound("cover")
+	}
+	f, err := os.Open(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return NotFound("cover")
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	http.ServeContent(w, r, "", st.ModTime(), f)
+	return nil
+}
+
+func (a *API) like(w http.ResponseWriter, r *http.Request, liked bool) error {
+	if err := a.Lib.SetLike(r.Context(), Me(r).ID, r.PathValue("id"), liked); err != nil {
+		return err
+	}
+	return NoContent(w)
+}
+
+// ---------- playlists ----------
+
+func (a *API) registerPlaylists() {
+	rt := a.Router
+	rt.Handle("GET /api/v1/playlists", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		list, err := a.Lib.Playlists(r.Context(), Me(r).ID)
+		if err != nil {
+			return err
+		}
+		return OK(w, list)
+	})
+	rt.Handle("POST /api/v1/playlists", Logged, a.createPlaylist)
+	rt.Handle("GET /api/v1/playlists/{id}", Logged, a.playlist)
+	rt.Handle("PATCH /api/v1/playlists/{id}", Logged, a.updatePlaylist)
+	rt.Handle("DELETE /api/v1/playlists/{id}", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		if err := a.Lib.DeletePlaylist(r.Context(), Me(r).ID, r.PathValue("id")); err != nil {
+			return err
+		}
+		return NoContent(w)
+	})
+	rt.Handle("POST /api/v1/playlists/{id}/tracks", Logged, a.addToPlaylist)
+	rt.Handle("DELETE /api/v1/playlists/{id}/items/{position}", Logged, a.removeFromPlaylist)
+	rt.Handle("POST /api/v1/playlists/{id}/move", Logged, a.movePlaylistItem)
+	rt.Handle("POST /api/v1/playlists/{id}/sync", Logged, a.syncPlaylist)
+}
+
+func (a *API) createPlaylist(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	if body.Name == "" || len([]rune(body.Name)) > 200 || len(body.Description) > 2000 {
+		return BadRequest("name: 1-200 characters")
+	}
+	p, err := a.Lib.CreatePlaylist(r.Context(), Me(r).ID, body.Name, strings.TrimSpace(body.Description))
+	if err != nil {
+		return err
+	}
+	return OK(w, p)
+}
+
+func (a *API) playlist(w http.ResponseWriter, r *http.Request) error {
+	uid := Me(r).ID
+	p, err := a.Lib.Playlist(r.Context(), uid, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	items, err := a.Lib.Items(r.Context(), uid, p.ID)
+	if err != nil {
+		return err
+	}
+	return OK(w, map[string]any{"playlist": p, "items": items})
+}
+
+func (a *API) updatePlaylist(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Name        *string `json:"name"`
+		Description *string `json:"description"`
+		SyncEnabled *bool   `json:"syncEnabled"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if body.Name != nil {
+		n := strings.TrimSpace(*body.Name)
+		if n == "" || len([]rune(n)) > 200 {
+			return BadRequest("name: 1-200 characters")
+		}
+		body.Name = &n
+	}
+	if err := a.Lib.UpdatePlaylist(r.Context(), Me(r).ID, r.PathValue("id"), body.Name, body.Description, body.SyncEnabled); err != nil {
+		return err
+	}
+	return NoContent(w)
+}
+
+func playlistChangeError(err error) error {
+	if library.IsNotManual(err) {
+		return Errorf(http.StatusBadRequest, "NOT_MANUAL", "%v", err)
+	}
+	return err
+}
+
+func (a *API) addToPlaylist(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		TrackIDs []string `json:"trackIds"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if len(body.TrackIDs) == 0 || len(body.TrackIDs) > 5000 {
+		return BadRequest("trackIds: 1-5000 ids")
+	}
+	if err := a.Lib.AddTracks(r.Context(), Me(r).ID, r.PathValue("id"), body.TrackIDs); err != nil {
+		return playlistChangeError(err)
+	}
+	return NoContent(w)
+}
+
+func (a *API) removeFromPlaylist(w http.ResponseWriter, r *http.Request) error {
+	pos, err := PathInt(r, "position")
+	if err != nil {
+		return err
+	}
+	if err := a.Lib.RemoveItem(r.Context(), Me(r).ID, r.PathValue("id"), int(pos)); err != nil {
+		return playlistChangeError(err)
+	}
+	return NoContent(w)
+}
+
+func (a *API) movePlaylistItem(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		From int `json:"from"`
+		To   int `json:"to"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if body.From < 0 || body.To < 0 {
+		return BadRequest("from/to must be >= 0")
+	}
+	if err := a.Lib.MoveItem(r.Context(), Me(r).ID, r.PathValue("id"), body.From, body.To); err != nil {
+		return playlistChangeError(err)
+	}
+	return NoContent(w)
+}
+
+func (a *API) syncPlaylist(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Refresh bool `json:"refresh"`
+	}
+	_ = DecodeJSON(r, &body)
+	p, err := a.Lib.Playlist(r.Context(), Me(r).ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if p.Source == "manual" {
+		return Errorf(http.StatusBadRequest, "NOT_IMPORTED", "manual playlists have no source")
+	}
+	if err := a.Jobs.SyncPlaylist(r.Context(), p.ID, body.Refresh); err != nil {
+		return err
+	}
+	WriteJSON(w, http.StatusAccepted, map[string]string{"code": "SYNC_STARTED"})
+	return nil
+}

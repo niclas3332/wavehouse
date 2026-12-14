@@ -1,0 +1,381 @@
+import clsx from "clsx";
+import {
+  ChevronDown,
+  ListMusic,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume1,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import { LikeButton } from "../components/TrackList";
+import { Cover } from "../components/ui";
+import { duration } from "../lib/format";
+import { currentTrack, usePlayer } from "./store";
+
+function Seek({ quiet, className }: { quiet?: boolean; className?: string }) {
+  const { t } = useTranslation();
+  const position = usePlayer((s) => s.position);
+  const dur = usePlayer((s) => s.duration);
+  const [drag, setDrag] = useState<number | null>(null);
+  const value = drag ?? position;
+  const pct = dur > 0 ? (value / dur) * 100 : 0;
+  return (
+    <input
+      type="range"
+      aria-label={t("player.seek")}
+      min={0}
+      max={dur || 1}
+      step={0.5}
+      value={value}
+      className={clsx("seek", quiet && "quiet", className)}
+      style={{ ["--p" as string]: `${pct}%` }}
+      onChange={(e) => setDrag(Number(e.target.value))}
+      onPointerUp={() => {
+        if (drag !== null) usePlayer.getState().seek(drag);
+        setDrag(null);
+      }}
+      onKeyUp={() => {
+        if (drag !== null) usePlayer.getState().seek(drag);
+        setDrag(null);
+      }}
+    />
+  );
+}
+
+function Times({ className }: { className?: string }) {
+  const position = usePlayer((s) => s.position);
+  const dur = usePlayer((s) => s.duration);
+  return (
+    <div className={clsx("flex justify-between text-xs text-muted tabular-nums", className)}>
+      <span>{duration(position * 1000)}</span>
+      <span>{duration(dur * 1000)}</span>
+    </div>
+  );
+}
+
+function SeekRow() {
+  const position = usePlayer((s) => s.position);
+  const dur = usePlayer((s) => s.duration);
+  return (
+    <div className="flex w-full max-w-xl items-center gap-3 text-xs text-muted tabular-nums">
+      <span className="w-10 text-right">{duration(position * 1000)}</span>
+      <Seek />
+      <span className="w-10">{duration(dur * 1000)}</span>
+    </div>
+  );
+}
+
+function Controls({ big }: { big?: boolean }) {
+  const { t } = useTranslation();
+  const playing = usePlayer((s) => s.playing);
+  const shuffle = usePlayer((s) => s.shuffle);
+  const repeat = usePlayer((s) => s.repeat);
+  const p = usePlayer.getState;
+  const RepeatIcon = repeat === "one" ? Repeat1 : Repeat;
+  return (
+    <div className={clsx("flex items-center", big ? "justify-between" : "gap-2")}>
+      <button
+        className={clsx("icon-btn", shuffle && "text-amber hover:text-amber")}
+        aria-pressed={shuffle}
+        aria-label={t("player.shuffle")}
+        onClick={() => p().toggleShuffle()}
+      >
+        <Shuffle className="size-4" />
+      </button>
+      <button className="icon-btn text-ink" aria-label={t("player.previous")} onClick={() => p().prev()}>
+        <SkipBack className={clsx(big ? "size-7" : "size-5", "fill-current")} />
+      </button>
+      <button
+        className={clsx(
+          "flex items-center justify-center rounded-full bg-amber text-night transition-transform hover:scale-105 active:scale-95",
+          big ? "size-16" : "size-10",
+        )}
+        aria-label={playing ? t("player.pause") : t("player.play")}
+        onClick={() => p().toggle()}
+      >
+        {playing ? (
+          <Pause className={clsx(big ? "size-7" : "size-5", "fill-current")} />
+        ) : (
+          <Play className={clsx(big ? "size-7" : "size-5", "translate-x-px fill-current")} />
+        )}
+      </button>
+      <button className="icon-btn text-ink" aria-label={t("player.next")} onClick={() => p().next()}>
+        <SkipForward className={clsx(big ? "size-7" : "size-5", "fill-current")} />
+      </button>
+      <button
+        className={clsx("icon-btn", repeat !== "off" && "text-amber hover:text-amber")}
+        aria-label={t(`player.repeat.${repeat}`)}
+        onClick={() => p().cycleRepeat()}
+      >
+        <RepeatIcon className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function Volume() {
+  const { t } = useTranslation();
+  const volume = usePlayer((s) => s.volume);
+  const muted = usePlayer((s) => s.muted);
+  const Icon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
+  const v = muted ? 0 : volume;
+  return (
+    <div className="flex items-center gap-1">
+      <button className="icon-btn" aria-label={muted ? t("player.unmute") : t("player.mute")} onClick={() => usePlayer.getState().toggleMute()}>
+        <Icon className="size-4" />
+      </button>
+      <input
+        type="range"
+        aria-label={t("player.volume")}
+        min={0}
+        max={1}
+        step={0.01}
+        value={v}
+        className="seek quiet w-24"
+        style={{ ["--p" as string]: `${v * 100}%` }}
+        onChange={(e) => usePlayer.getState().setVolume(Number(e.target.value))}
+      />
+    </div>
+  );
+}
+
+/** Bottom bar: full on desktop, mini player on mobile. */
+export function PlayerBar() {
+  const { t } = useTranslation();
+  const track = usePlayer(currentTrack);
+  const playing = usePlayer((s) => s.playing);
+  const open = usePlayer((s) => s.setNowPlaying);
+  const [queueOpen, setQueueOpen] = useState(false);
+  if (!track) return null;
+  return (
+    <>
+      {/* desktop */}
+      <div className="hidden h-22 shrink-0 items-center gap-4 border-t border-line/60 bg-night px-4 md:flex">
+        <div className="flex w-[30%] min-w-0 items-center gap-3">
+          <button onClick={() => open(true)} aria-label={t("player.open")} className="shrink-0">
+            <Cover trackId={track.hasCover ? track.id : null} className="size-14 rounded-md" />
+          </button>
+          <div className="min-w-0">
+            <div className="truncate font-semibold">{track.title}</div>
+            <div className="truncate text-sm text-muted">
+              {track.artist ? (
+                <Link to={`/artist?name=${encodeURIComponent(track.artist)}`} className="hover:text-ink hover:underline">
+                  {track.artist}
+                </Link>
+              ) : (
+                "—"
+              )}
+            </div>
+          </div>
+          <LikeButton track={track} big />
+        </div>
+        <div className="flex flex-1 flex-col items-center">
+          <Controls />
+          <SeekRow />
+        </div>
+        <div className="flex w-[30%] items-center justify-end gap-1">
+          <button
+            className={clsx("icon-btn", queueOpen && "text-amber hover:text-amber")}
+            aria-label={t("queue.title")}
+            aria-pressed={queueOpen}
+            onClick={() => setQueueOpen(!queueOpen)}
+          >
+            <ListMusic className="size-4" />
+          </button>
+          <Volume />
+        </div>
+      </div>
+      {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} />}
+
+      {/* mobile mini player */}
+      <div className="relative mx-2 mb-1 overflow-hidden rounded-xl bg-raised md:hidden">
+        <div className="flex items-center gap-3 p-2">
+          <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => open(true)}>
+            <Cover trackId={track.hasCover ? track.id : null} className="size-10 rounded-md" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{track.title}</span>
+              <span className="block truncate text-xs text-muted">{track.artist}</span>
+            </span>
+          </button>
+          <button
+            className="icon-btn text-ink"
+            aria-label={playing ? t("player.pause") : t("player.play")}
+            onClick={() => usePlayer.getState().toggle()}
+          >
+            {playing ? <Pause className="size-6 fill-current" /> : <Play className="size-6 fill-current" />}
+          </button>
+        </div>
+        <MiniProgress />
+      </div>
+    </>
+  );
+}
+
+function MiniProgress() {
+  const position = usePlayer((s) => s.position);
+  const dur = usePlayer((s) => s.duration);
+  return (
+    <div className="absolute inset-x-2 bottom-0 h-0.5 rounded bg-line">
+      <div className="h-full rounded bg-amber" style={{ width: `${dur ? (position / dur) * 100 : 0}%` }} />
+    </div>
+  );
+}
+
+function QueueList({ onPick }: { onPick?: () => void }) {
+  const { t } = useTranslation();
+  const queue = usePlayer((s) => s.queue);
+  const index = usePlayer((s) => s.index);
+  const upcoming = queue.slice(index + 1, index + 101);
+  return (
+    <ol className="space-y-0.5">
+      {upcoming.length === 0 && <li className="px-2 py-4 text-sm text-muted">{t("queue.empty")}</li>}
+      {upcoming.map((tr, i) => (
+        <li key={`${tr.id}-${i}`} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-raised">
+          <button
+            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            onClick={() => {
+              usePlayer.getState().jump(index + 1 + i);
+              onPick?.();
+            }}
+          >
+            <Cover trackId={tr.hasCover ? tr.id : null} className="size-9 rounded" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{tr.title}</span>
+              <span className="block truncate text-xs text-muted">{tr.artist}</span>
+            </span>
+          </button>
+          <button
+            className="icon-btn size-7 opacity-0 group-hover:opacity-100 focus:opacity-100"
+            aria-label={t("queue.remove")}
+            onClick={() => usePlayer.getState().removeAt(index + 1 + i)}
+          >
+            <X className="size-4" />
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function QueuePanel({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <aside className="fixed right-3 bottom-26 z-40 hidden max-h-[70dvh] w-96 flex-col rounded-2xl border border-line bg-surface shadow-2xl shadow-black/40 md:flex">
+      <div className="flex items-center justify-between px-4 pt-4 pb-2">
+        <h2 className="text-lg font-bold">{t("queue.upNext")}</h2>
+        <button className="icon-btn" aria-label={t("common.close")} onClick={onClose}>
+          <X className="size-4" />
+        </button>
+      </div>
+      <div className="overflow-y-auto px-2 pb-3 scroll-thin">
+        <QueueList />
+      </div>
+    </aside>
+  );
+}
+
+/** Full-screen player: the one loud moment of the app. */
+export function NowPlaying() {
+  const { t } = useTranslation();
+  const track = usePlayer(currentTrack);
+  const open = usePlayer((s) => s.nowPlayingOpen);
+  const setOpen = usePlayer((s) => s.setNowPlaying);
+  const context = usePlayer((s) => s.context);
+  const [showQueue, setShowQueue] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, setOpen]);
+  if (!open || !track) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("player.nowPlaying")}
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-night"
+    >
+      {/* blurred cover as light, not as decoration */}
+      {track.hasCover && (
+        <img
+          src={`/api/v1/tracks/${track.id}/cover`}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-25 blur-3xl"
+        />
+      )}
+      <div className="relative flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <button className="icon-btn text-ink" aria-label={t("common.close")} onClick={() => setOpen(false)}>
+          <ChevronDown className="size-6" />
+        </button>
+        <div className="min-w-0 text-center text-xs text-muted">
+          {context ? (
+            <Link to={context.href} onClick={() => setOpen(false)} className="font-semibold text-ink hover:underline">
+              {context.label}
+            </Link>
+          ) : (
+            t("player.nowPlaying")
+          )}
+        </div>
+        <button
+          className={clsx("icon-btn", showQueue && "text-amber")}
+          aria-label={t("queue.title")}
+          aria-pressed={showQueue}
+          onClick={() => setShowQueue(!showQueue)}
+        >
+          <ListMusic className="size-5" />
+        </button>
+      </div>
+
+      <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 overflow-hidden px-6 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] md:flex-row md:items-end md:gap-12 md:px-10 md:pb-14">
+        {showQueue ? (
+          <div className="min-h-0 flex-1 overflow-y-auto scroll-thin md:max-w-md">
+            <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
+            <QueueList onPick={() => setShowQueue(false)} />
+          </div>
+        ) : (
+          <Cover
+            trackId={track.hasCover ? track.id : null}
+            className="mx-auto aspect-square w-full max-w-[min(80vw,46dvh)] rounded-2xl shadow-2xl shadow-black/50 md:mx-0 md:w-[42%] md:max-w-none"
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col justify-end">
+          <h2
+            className="line-clamp-3 font-display text-[clamp(2rem,6vw,4.75rem)] leading-[0.95] font-extrabold tracking-[-0.035em]"
+            title={track.title}
+          >
+            {track.title}
+          </h2>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="min-w-0 text-lg text-muted">
+              <span className="block truncate">{track.artist}</span>
+              {track.album && <span className="block truncate text-sm text-faint">{track.album}</span>}
+            </div>
+            <LikeButton track={track} big />
+          </div>
+          <div className="mt-6">
+            <Seek />
+            <Times className="-mt-0.5" />
+          </div>
+          <div className="mt-4">
+            <Controls big />
+          </div>
+          <div className="mt-4 hidden justify-end md:flex">
+            <Volume />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

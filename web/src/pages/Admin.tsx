@@ -1,0 +1,291 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { KeyRound, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api } from "../api/client";
+import type { Settings, User } from "../api/types";
+import { CookiesForm } from "../components/CookiesForm";
+import { Confirm, Dialog, PageTitle, Spinner } from "../components/ui";
+import { errorText } from "../i18n";
+import { dateTime } from "../lib/format";
+import { useUser } from "../lib/session";
+import { toast, toastError } from "../lib/toast";
+import { Section } from "./Settings";
+
+export function Admin() {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-5">
+      <PageTitle sub={t("admin.sub")}>{t("nav.admin")}</PageTitle>
+      <Users />
+      <MatchSettings />
+      <Section title={t("cookies.globalTitle")} text={t("cookies.globalText")}>
+        <CookiesForm scope="global" load={api.globalCookies} save={api.setGlobalCookies} remove={api.deleteGlobalCookies} />
+      </Section>
+      <YtDlp />
+    </div>
+  );
+}
+
+function Users() {
+  const { t, i18n } = useTranslation();
+  const me = useUser();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["users"], queryFn: api.users });
+  const [create, setCreate] = useState(false);
+  const [pw, setPw] = useState<User | null>(null);
+  const [del, setDel] = useState<User | null>(null);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["users"] });
+  const toggleAdmin = useMutation({
+    mutationFn: (u: User) => api.updateUser(u.id, { isAdmin: !u.isAdmin }),
+    onSuccess: refresh,
+    onError: (e) => toastError(errorText(e)),
+  });
+  return (
+    <Section title={t("admin.users")} text={t("admin.usersText")}>
+      <ul className="mb-4 divide-y divide-line/50 rounded-xl bg-night">
+        {data?.map((u) => (
+          <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 font-medium">
+                {u.username}
+                {u.isAdmin && <ShieldCheck className="size-4 text-amber" aria-label={t("admin.isAdmin")} />}
+              </div>
+              <div className="text-xs text-muted">{t("admin.since", { when: dateTime(u.createdAt, i18n.language) })}</div>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input
+                type="checkbox"
+                className="size-4 accent-amber"
+                checked={u.isAdmin}
+                disabled={u.id === me?.id || toggleAdmin.isPending}
+                onChange={() => toggleAdmin.mutate(u)}
+              />
+              {t("admin.isAdmin")}
+            </label>
+            <button className="icon-btn" aria-label={t("admin.setPassword")} onClick={() => setPw(u)}>
+              <KeyRound className="size-4" />
+            </button>
+            <button className="icon-btn hover:text-coral" aria-label={t("admin.deleteUser")} disabled={u.id === me?.id} onClick={() => setDel(u)}>
+              <Trash2 className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn btn-primary" onClick={() => setCreate(true)}>
+        <UserPlus className="size-4" /> {t("admin.newUser")}
+      </button>
+      <CreateUser open={create} onOpenChange={setCreate} onDone={refresh} />
+      <SetPassword user={pw} onClose={() => setPw(null)} />
+      <Confirm
+        open={!!del}
+        onOpenChange={(o) => !o && setDel(null)}
+        title={t("admin.deleteUser")}
+        text={t("admin.deleteUserText", { name: del?.username ?? "" })}
+        confirm={t("admin.deleteUser")}
+        onConfirm={() => api.deleteUser(del!.id).then(refresh, (e) => toastError(errorText(e)))}
+      />
+    </Section>
+  );
+}
+
+function CreateUser({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({ username: "", password: "", isAdmin: false });
+  useEffect(() => {
+    if (open) setForm({ username: "", password: "", isAdmin: false });
+  }, [open]);
+  const run = useMutation({
+    mutationFn: () => api.createUser(form.username.trim(), form.password, form.isAdmin),
+    onSuccess: (u) => {
+      toast(t("admin.userCreated", { name: u.username }));
+      onDone();
+      onOpenChange(false);
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t("admin.newUser")}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate();
+        }}
+      >
+        <div>
+          <label className="label" htmlFor="nu-name">
+            {t("login.username")}
+          </label>
+          <input
+            id="nu-name"
+            className="field"
+            autoComplete="off"
+            value={form.username}
+            onChange={(e) => setForm({ ...form, username: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="nu-pw">
+            {t("login.password")}
+          </label>
+          <input
+            id="nu-pw"
+            type="password"
+            className="field"
+            autoComplete="new-password"
+            minLength={8}
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
+          <p className="mt-1 text-xs text-muted">{t("admin.passwordRule")}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4 accent-amber" checked={form.isAdmin} onChange={(e) => setForm({ ...form, isAdmin: e.target.checked })} />
+          {t("admin.isAdmin")}
+        </label>
+        {run.isError && <p className="text-sm text-coral">{errorText(run.error)}</p>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className="btn btn-ghost" onClick={() => onOpenChange(false)}>
+            {t("common.cancel")}
+          </button>
+          <button className="btn btn-primary" disabled={!form.username.trim() || form.password.length < 8 || run.isPending}>
+            {t("admin.create")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function SetPassword({ user, onClose }: { user: User | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [pw, setPw] = useState("");
+  useEffect(() => {
+    setPw("");
+  }, [user]);
+  const run = useMutation({
+    mutationFn: () => api.updateUser(user!.id, { password: pw }),
+    onSuccess: () => {
+      toast(t("admin.passwordSet", { name: user!.username }));
+      onClose();
+    },
+  });
+  return (
+    <Dialog open={!!user} onOpenChange={(o) => !o && onClose()} title={t("admin.setPassword")} description={user?.username}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate();
+        }}
+      >
+        <input
+          type="password"
+          className="field"
+          autoComplete="new-password"
+          minLength={8}
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+          aria-label={t("settings.newPassword")}
+          placeholder={t("settings.newPassword")}
+        />
+        <p className="text-xs text-muted">{t("admin.setPasswordHint")}</p>
+        {run.isError && <p className="text-sm text-coral">{errorText(run.error)}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+          <button className="btn btn-primary" disabled={pw.length < 8 || run.isPending}>
+            {t("common.save")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function MatchSettings() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const [form, setForm] = useState<Settings | null>(null);
+  useEffect(() => {
+    if (data) setForm(data);
+  }, [data]);
+  const save = useMutation({
+    mutationFn: (s: Settings) => api.saveSettings(s),
+    onSuccess: (s) => {
+      qc.setQueryData(["settings"], s);
+      toast(t("common.saved"));
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  if (!form) return null;
+  const field = (key: keyof Settings, step: number, min: number, max: number) => (
+    <div>
+      <label className="label" htmlFor={`st-${key}`}>
+        {t(`admin.settings.${key}`)}
+      </label>
+      <input
+        id={`st-${key}`}
+        type="number"
+        className="field"
+        step={step}
+        min={min}
+        max={max}
+        value={form[key]}
+        onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
+      />
+      <p className="mt-1 text-xs text-muted">{t(`admin.settings.${key}Hint`)}</p>
+    </div>
+  );
+  return (
+    <Section title={t("admin.matching")} text={t("admin.matchingText")}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(form);
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {field("tolerancePercent", 0.5, 0, 50)}
+          {field("toleranceMinSeconds", 0.5, 0, 60)}
+          {field("minMatchScore", 1, 0, 100)}
+          {field("silenceThresholdDb", 1, -90, -20)}
+          {field("silenceMinSeconds", 0.1, 0.1, 10)}
+          {field("syncIntervalHours", 1, 1, 168)}
+        </div>
+        <button className="btn btn-primary mt-5" disabled={save.isPending}>
+          {t("common.save")}
+        </button>
+      </form>
+    </Section>
+  );
+}
+
+function YtDlp() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data, error } = useQuery({ queryKey: ["ytdlp"], queryFn: api.ytdlpVersion });
+  const update = useMutation({
+    mutationFn: api.ytdlpUpdate,
+    onSuccess: (r) => {
+      qc.setQueryData(["ytdlp"], { version: r.version });
+      toast(t("admin.ytdlpUpdated", { version: r.version }));
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  return (
+    <Section title="yt-dlp" text={t("admin.ytdlpText")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm">
+          {t("admin.ytdlpVersion")}: <strong className="tabular-nums">{data?.version ?? (error ? errorText(error) : "…")}</strong>
+        </span>
+        <button className="btn btn-outline" disabled={update.isPending} onClick={() => update.mutate()}>
+          {update.isPending && <Spinner />}
+          {t("admin.ytdlpUpdate")}
+        </button>
+      </div>
+    </Section>
+  );
+}

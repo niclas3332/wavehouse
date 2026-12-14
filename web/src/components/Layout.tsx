@@ -1,0 +1,233 @@
+import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
+import {
+  CloudDownload,
+  Heart,
+  Home,
+  Import,
+  Library,
+  ListPlus,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Upload,
+  WifiOff,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { NavLink, Outlet, useLocation } from "react-router";
+import { api } from "../api/client";
+import { useServerEvents } from "../lib/events";
+import { useOffline } from "../lib/offline";
+import { useUser } from "../lib/session";
+import { AudioEngine } from "../player/AudioEngine";
+import { NowPlaying, PlayerBar } from "../player/Player";
+import { GlobalDialogs, useDialogs } from "./dialogs";
+import { Toaster, UpdatePrompt } from "./Toaster";
+import { ScrollContext } from "./TrackList";
+import { Cover } from "./ui";
+
+function Brand() {
+  return (
+    <NavLink to="/" className="flex items-center gap-2.5 px-3 py-1">
+      <img src="/icons/icon.svg" alt="" className="size-8" />
+      <span className="font-display text-xl font-extrabold tracking-tight">wavehouse</span>
+    </NavLink>
+  );
+}
+
+export function Layout() {
+  const { t } = useTranslation();
+  const user = useUser();
+  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
+  const loc = useLocation();
+  useServerEvents(!!user);
+  const loadOffline = useOffline((s) => s.load);
+  useEffect(() => {
+    void loadOffline();
+  }, [loadOffline]);
+  useEffect(() => {
+    scrollEl?.scrollTo({ top: 0 });
+  }, [loc.pathname, scrollEl]);
+  const { data: stats } = useQuery({ queryKey: ["stats"], queryFn: api.stats, enabled: !!user });
+  const attention = (stats?.needsReview ?? 0) + (stats?.failed ?? 0);
+
+  const nav = [
+    { to: "/", label: t("nav.home"), icon: Home, end: true },
+    { to: "/library", label: t("nav.library"), icon: Library },
+    { to: "/liked", label: t("nav.liked"), icon: Heart },
+    { to: "/import", label: t("nav.import"), icon: Import },
+    { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge: attention },
+    { to: "/upload", label: t("nav.upload"), icon: Upload },
+    { to: "/offline", label: t("nav.offline"), icon: WifiOff },
+  ];
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <UpdatePrompt />
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r border-line/60 py-4 md:flex lg:w-72">
+          <Brand />
+          <nav className="flex flex-col gap-0.5 px-2">
+            {nav.map((n) => (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.end}
+                className={({ isActive }) =>
+                  clsx(
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition-colors",
+                    isActive ? "bg-surface text-ink" : "text-muted hover:text-ink",
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <n.icon className={clsx("size-5", isActive && "text-amber")} />
+                    <span className="flex-1">{n.label}</span>
+                    {!!n.badge && (
+                      <span className="rounded-full bg-amber px-1.5 text-xs font-bold text-night tabular-nums">{n.badge}</span>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </nav>
+          <SidebarPlaylists />
+          <div className="flex flex-col gap-0.5 px-2">
+            {user?.isAdmin && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  clsx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium", isActive ? "bg-surface" : "text-muted hover:text-ink")
+                }
+              >
+                <ShieldCheck className="size-4" /> {t("nav.admin")}
+              </NavLink>
+            )}
+            <NavLink
+              to="/settings"
+              className={({ isActive }) =>
+                clsx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium", isActive ? "bg-surface" : "text-muted hover:text-ink")
+              }
+            >
+              <Settings className="size-4" /> {t("nav.settings")}
+            </NavLink>
+          </div>
+        </aside>
+
+        <main ref={setScrollEl} className="min-w-0 flex-1 overflow-y-auto scroll-thin">
+          <MobileHeader />
+          <ScrollContext.Provider value={scrollEl}>
+            <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 md:px-8 md:pt-8">
+              <Outlet />
+            </div>
+          </ScrollContext.Provider>
+        </main>
+      </div>
+      <div className="pb-safe shrink-0 bg-night">
+        <PlayerBar />
+        <MobileNav badge={attention} />
+      </div>
+      <AudioEngine />
+      <NowPlaying />
+      <GlobalDialogs />
+      <Toaster />
+    </div>
+  );
+}
+
+function SidebarPlaylists() {
+  const { t } = useTranslation();
+  const { data } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
+  const dialogs = useDialogs((s) => s.set);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col border-t border-line/60 pt-3">
+      <div className="flex items-center justify-between px-5 pb-1">
+        <h2 className="text-sm font-semibold text-muted">{t("nav.playlists")}</h2>
+        <button className="icon-btn size-7" aria-label={t("playlist.new")} onClick={() => dialogs({ newPlaylist: { tracks: [] } })}>
+          <Plus className="size-4" />
+        </button>
+      </div>
+      <ul className="min-h-0 flex-1 overflow-y-auto px-2 scroll-thin">
+        {data?.length === 0 && (
+          <li className="px-3 py-2 text-sm text-faint">
+            <button className="flex items-center gap-2 hover:text-ink" onClick={() => dialogs({ newPlaylist: { tracks: [] } })}>
+              <ListPlus className="size-4" /> {t("playlist.createFirst")}
+            </button>
+          </li>
+        )}
+        {data?.map((p) => (
+          <li key={p.id}>
+            <NavLink
+              to={`/playlist/${p.id}`}
+              className={({ isActive }) =>
+                clsx("flex items-center gap-3 rounded-lg px-3 py-1.5", isActive ? "bg-surface" : "hover:bg-surface/60")
+              }
+            >
+              <Cover trackId={p.coverTrackId} src={p.coverTrackId ? null : p.imageUrl} className="size-9 rounded" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{p.name}</span>
+                <span className="block truncate text-xs text-faint">{t(`source.${p.source}`)}</span>
+              </span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function MobileHeader() {
+  const { t } = useTranslation();
+  return (
+    <div className="sticky top-0 z-30 flex items-center justify-between bg-night/90 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur md:hidden">
+      <Brand />
+      <div className="flex">
+        <NavLink to="/upload" className="icon-btn" aria-label={t("nav.upload")}>
+          <Upload className="size-5" />
+        </NavLink>
+        <NavLink to="/offline" className="icon-btn" aria-label={t("nav.offline")}>
+          <WifiOff className="size-5" />
+        </NavLink>
+        <NavLink to="/settings" className="icon-btn" aria-label={t("nav.settings")}>
+          <Settings className="size-5" />
+        </NavLink>
+      </div>
+    </div>
+  );
+}
+
+function MobileNav({ badge }: { badge: number }) {
+  const { t } = useTranslation();
+  const items = [
+    { to: "/", label: t("nav.home"), icon: Home, end: true },
+    { to: "/library", label: t("nav.search"), icon: Search },
+    { to: "/playlists", label: t("nav.playlists"), icon: Library },
+    { to: "/import", label: t("nav.import"), icon: Import },
+    { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge },
+  ];
+  return (
+    <nav className="grid grid-cols-5 border-t border-line/60 md:hidden">
+      {items.map((n) => (
+        <NavLink
+          key={n.to}
+          to={n.to}
+          end={n.end}
+          className={({ isActive }) =>
+            clsx("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium", isActive ? "text-ink" : "text-faint")
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <n.icon className={clsx("size-5", isActive && "text-amber")} />
+              {n.label}
+              {!!n.badge && <span className="absolute top-1.5 left-[calc(50%+6px)] size-2 rounded-full bg-amber" />}
+            </>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}

@@ -1,0 +1,360 @@
+// Package ytdlp runs the yt-dlp program: search on YouTube Music, read video
+// and playlist metadata, download audio, update the binary.
+package ytdlp
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+// Runner runs yt-dlp.
+type Runner struct {
+	bin    string
+	tmpDir string
+	mu     sync.RWMutex // write lock while the binary updates itself
+}
+
+// New creates a runner. bin is the yt-dlp binary; tmpDir holds temporary
+// cookie files.
+func New(bin, tmpDir string) *Runner {
+	if bin == "" {
+		bin = "yt-dlp"
+	}
+	return &Runner{bin: bin, tmpDir: tmpDir}
+}
+
+// Info is the metadata of a video (only the fields used here).
+type Info struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Duration    float64  `json:"duration"`
+	Channel     string   `json:"channel"`
+	Uploader    string   `json:"uploader"`
+	Artists     []string `json:"artists"`
+	Track       string   `json:"track"`
+	Album       string   `json:"album"`
+	Thumbnail   string   `json:"thumbnail"`
+	ReleaseYear int      `json:"release_year"`
+	WebpageURL  string   `json:"webpage_url"`
+}
+
+// DurationMs returns the duration in milliseconds.
+func (i *Info) DurationMs() int { return int(i.Duration * 1000) }
+
+// ArtistName returns the artists joined, or the channel without " - Topic".
+func (i *Info) ArtistName() string {
+	if len(i.Artists) > 0 {
+		return strings.Join(i.Artists, ", ")
+	}
+	name := i.Channel
+	if name == "" {
+		name = i.Uploader
+	}
+	return strings.TrimSuffix(name, " - Topic")
+}
+
+// TrackTitle returns the track name, or the video title.
+func (i *Info) TrackTitle() string {
+	if i.Track != "" {
+		return i.Track
+	}
+	return i.Title
+}
+
+// Entry is an item of a flat playlist.
+type Entry struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	Duration float64 `json:"duration"`
+	Channel  string  `json:"channel"`
+	Uploader string  `json:"uploader"`
+}
+
+// Playlist is the flat content of a playlist.
+type Playlist struct {
+	ID      string  `json:"id"`
+	Title   string  `json:"title"`
+	Entries []Entry `json:"entries"`
+}
+
+// Error is a failed yt-dlp run with the last lines of its output.
+type Error struct {
+	Args   []string
+	Output string
+	Err    error
+}
+
+func (e *Error) Error() string {
+	msg := strings.TrimSpace(e.Output)
+	if i := strings.LastIndex(msg, "ERROR:"); i >= 0 {
+		msg = msg[i:]
+	}
+	if len(msg) > 500 {
+		msg = msg[len(msg)-500:]
+	}
+	if msg == "" {
+		msg = e.Err.Error()
+	}
+	return "yt-dlp: " + msg
+}
+
+// cookieFile writes cookies to a temporary file (yt-dlp also writes to it,
+// so every run gets its own copy). Returns the args and a cleanup.
+func (r *Runner) cookieFile(cookies []byte) ([]string, func(), error) {
+	if len(cookies) == 0 {
+		return nil, func() {}, nil
+	}
+	if err := os.MkdirAll(r.tmpDir, 0o700); err != nil {
+		return nil, nil, err
+	}
+	f, err := os.CreateTemp(r.tmpDir, "cookies-*.txt")
+	if err != nil {
+		return nil, nil, err
+	}
+	_, werr := f.Write(cookies)
+	cerr := f.Close()
+	if err := errors.Join(werr, cerr); err != nil {
+		os.Remove(f.Name())
+		return nil, nil, err
+	}
+	return []string{"--cookies", f.Name()}, func() { os.Remove(f.Name()) }, nil
+}
+
+// run executes yt-dlp and returns stdout. line, when set, gets every stdout line.
+func (r *Runner) run(ctx context.Context, cookies []byte, args []string, line func(string)) ([]byte, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	cargs, cleanup, err := r.cookieFile(cookies)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	all := []string{"--no-update", "--no-warnings", "--ignore-config"}
+	if line == nil {
+		all = append(all, "--no-progress")
+	} else {
+		all = append(all, "--newline") // one progress line per update
+	}
+	all = append(append(all, cargs...), args...)
+	cmd := exec.CommandContext(ctx, r.bin, all...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	var stdout bytes.Buffer
+	if line == nil {
+		cmd.Stdout = &stdout
+		err = cmd.Run()
+	} else {
+		pipe, perr := cmd.StdoutPipe()
+		if perr != nil {
+			return nil, perr
+		}
+		if err := cmd.Start(); err != nil {
+			return nil, err
+		}
+		sc := bufio.NewScanner(pipe)
+		sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+		for sc.Scan() {
+			t := sc.Text()
+			stdout.WriteString(t + "\n")
+			line(t)
+		}
+		_, _ = io.Copy(io.Discard, pipe)
+		err = cmd.Wait()
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &Error{Args: args, Output: stderr.String(), Err: err}
+	}
+	return stdout.Bytes(), nil
+}
+
+// Search searches songs on YouTube Music and returns up to n results with
+// full metadata. Falls back to a normal YouTube search when YouTube Music
+// returns nothing.
+func (r *Runner) Search(ctx context.Context, query string, n int, cookies []byte) ([]Info, error) {
+	u := "https://music.youtube.com/search?q=" + url.QueryEscape(query) + "#songs"
+	list, err := r.searchURL(ctx, u, n, cookies)
+	if err == nil && len(list) > 0 {
+		return list, nil
+	}
+	list2, err2 := r.searchURL(ctx, fmt.Sprintf("ytsearch%d:%s", n, query), n, cookies)
+	if err2 != nil {
+		return nil, errors.Join(err, err2)
+	}
+	return list2, nil
+}
+
+func (r *Runner) searchURL(ctx context.Context, u string, n int, cookies []byte) ([]Info, error) {
+	out, err := r.run(ctx, cookies, []string{"-J", "--skip-download", "--ignore-errors",
+		"--playlist-end", strconv.Itoa(n), u}, nil)
+	if err != nil {
+		return nil, err
+	}
+	var res struct {
+		Entries []*Info `json:"entries"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		return nil, fmt.Errorf("yt-dlp: parse search result: %w", err)
+	}
+	list := make([]Info, 0, len(res.Entries))
+	for _, e := range res.Entries {
+		if e != nil && e.ID != "" && e.Duration > 0 {
+			list = append(list, *e)
+		}
+	}
+	return list, nil
+}
+
+// Video returns the metadata of one video (id or URL).
+func (r *Runner) Video(ctx context.Context, idOrURL string, cookies []byte) (*Info, error) {
+	out, err := r.run(ctx, cookies, []string{"-J", "--skip-download", "--no-playlist", VideoURL(idOrURL)}, nil)
+	if err != nil {
+		return nil, err
+	}
+	var info Info
+	if err := json.Unmarshal(out, &info); err != nil {
+		return nil, fmt.Errorf("yt-dlp: parse video: %w", err)
+	}
+	return &info, nil
+}
+
+// Playlist returns the flat entries of a playlist URL.
+func (r *Runner) Playlist(ctx context.Context, playlistURL string, cookies []byte) (*Playlist, error) {
+	out, err := r.run(ctx, cookies, []string{"-J", "--flat-playlist", "--yes-playlist", playlistURL}, nil)
+	if err != nil {
+		return nil, err
+	}
+	var p Playlist
+	if err := json.Unmarshal(out, &p); err != nil {
+		return nil, fmt.Errorf("yt-dlp: parse playlist: %w", err)
+	}
+	entries := p.Entries[:0]
+	for _, e := range p.Entries {
+		if e.ID != "" {
+			entries = append(entries, e)
+		}
+	}
+	p.Entries = entries
+	return &p, nil
+}
+
+var percentRe = regexp.MustCompile(`([0-9.]+)%`)
+
+// Download loads the best audio stream of a video into dir and returns the
+// file path. progress gets values 0..100.
+func (r *Runner) Download(ctx context.Context, id, dir string, cookies []byte, progress func(float64)) (string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	var path string
+	out, err := r.run(ctx, cookies, []string{"-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist",
+		"--no-part", "--progress-template", "download:wh-progress %(progress._percent_str)s",
+		"--print", "after_move:wh-file %(filepath)s", "-o", filepath.Join(dir, "%(id)s.%(ext)s"), VideoURL(id)},
+		func(l string) {
+			switch {
+			case strings.HasPrefix(l, "wh-progress"):
+				if m := percentRe.FindStringSubmatch(l); m != nil && progress != nil {
+					if v, err := strconv.ParseFloat(m[1], 64); err == nil {
+						progress(v)
+					}
+				}
+			case strings.HasPrefix(l, "wh-file "):
+				path = strings.TrimSpace(strings.TrimPrefix(l, "wh-file "))
+			}
+		})
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		return "", fmt.Errorf("yt-dlp: no file reported: %s", strings.TrimSpace(string(out)))
+	}
+	return path, nil
+}
+
+// Version returns the version of yt-dlp.
+func (r *Runner) Version(ctx context.Context) (string, error) {
+	out, err := r.run(ctx, nil, []string{"--version"}, nil)
+	return strings.TrimSpace(string(out)), err
+}
+
+// Update runs "yt-dlp -U" (only works for the standalone binary).
+func (r *Runner) Update(ctx context.Context) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out, err := exec.CommandContext(ctx, r.bin, "-U").CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+// VideoURL turns a video id into a watch URL; URLs stay unchanged.
+func VideoURL(idOrURL string) string {
+	if strings.Contains(idOrURL, "://") {
+		return idOrURL
+	}
+	return "https://www.youtube.com/watch?v=" + idOrURL
+}
+
+var videoIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
+
+// ParseVideoID returns the video id of a YouTube / YouTube Music URL or a
+// bare id ("" when none).
+func ParseVideoID(s string) string {
+	s = strings.TrimSpace(s)
+	if videoIDRe.MatchString(s) {
+		return s
+	}
+	u, err := url.Parse(s)
+	if err != nil {
+		return ""
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	switch {
+	case host == "youtu.be":
+		id := strings.Trim(u.Path, "/")
+		if videoIDRe.MatchString(id) {
+			return id
+		}
+	case strings.HasSuffix(host, "youtube.com"):
+		if id := u.Query().Get("v"); videoIDRe.MatchString(id) {
+			return id
+		}
+		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+		if len(parts) == 2 && (parts[0] == "shorts" || parts[0] == "embed" || parts[0] == "live") && videoIDRe.MatchString(parts[1]) {
+			return parts[1]
+		}
+	}
+	return ""
+}
+
+// IsPlaylistURL reports whether s is a YouTube / YouTube Music playlist URL.
+func IsPlaylistURL(s string) bool {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || u.Host == "" {
+		return false
+	}
+	host := strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	return strings.HasSuffix(host, "youtube.com") && u.Query().Get("list") != ""
+}
+
+// PlaylistID returns the list= id of a playlist URL.
+func PlaylistID(s string) string {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil {
+		return ""
+	}
+	return u.Query().Get("list")
+}

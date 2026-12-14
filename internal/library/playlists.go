@@ -1,0 +1,244 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/niclas3332/wavehouse/internal/db"
+)
+
+// Playlist is a playlist of a user.
+type Playlist struct {
+	ID           string     `json:"id"`
+	Name         string     `json:"name"`
+	Description  string     `json:"description"`
+	ImageURL     *string    `json:"imageUrl"`
+	Source       string     `json:"source"`
+	SourceRef    string     `json:"sourceRef"`
+	SyncEnabled  bool       `json:"syncEnabled"`
+	LastSyncedAt *time.Time `json:"lastSyncedAt"`
+	SyncError    string     `json:"syncError"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	ItemCount    int        `json:"itemCount"`
+	ReadyCount   int        `json:"readyCount"`   // items with an audio file
+	DurationMs   int64      `json:"durationMs"`   // of the ready items
+	CoverTrackID *string    `json:"coverTrackId"` // first ready track with a cover
+	OwnerID      string     `json:"-"`
+}
+
+const playlistCols = `p.id, p.name, p.description, p.image_url, p.source, p.source_ref, p.sync_enabled, p.last_synced_at,
+	p.sync_error, p.created_at, p.owner_id,
+	(SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id),
+	(SELECT count(*) FROM playlist_items i LEFT JOIN external_items e ON e.id = i.external_item_id
+		WHERE i.playlist_id = p.id AND coalesce(i.track_id, e.track_id) IS NOT NULL),
+	(SELECT coalesce(sum(t.duration_ms), 0) FROM playlist_items i LEFT JOIN external_items e ON e.id = i.external_item_id
+		JOIN tracks t ON t.id = coalesce(i.track_id, e.track_id) WHERE i.playlist_id = p.id),
+	(SELECT t.id FROM playlist_items i LEFT JOIN external_items e ON e.id = i.external_item_id
+		JOIN tracks t ON t.id = coalesce(i.track_id, e.track_id) WHERE i.playlist_id = p.id AND t.cover_path IS NOT NULL
+		ORDER BY i.position LIMIT 1)`
+
+func scanPlaylist(row pgx.Row) (Playlist, error) {
+	var p Playlist
+	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.ImageURL, &p.Source, &p.SourceRef, &p.SyncEnabled, &p.LastSyncedAt,
+		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemCount, &p.ReadyCount, &p.DurationMs, &p.CoverTrackID)
+	return p, err
+}
+
+// Playlists lists the playlists of a user.
+func (s *Service) Playlists(ctx context.Context, userID string) ([]Playlist, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT `+playlistCols+` FROM playlists p WHERE p.owner_id = $1
+		ORDER BY lower(p.name), p.id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Playlist, error) { return scanPlaylist(r) })
+	if list == nil {
+		list = []Playlist{}
+	}
+	return list, err
+}
+
+// Playlist loads a playlist of the user.
+func (s *Service) Playlist(ctx context.Context, userID, id string) (*Playlist, error) {
+	p, err := scanPlaylist(s.Pool.QueryRow(ctx, `SELECT `+playlistCols+` FROM playlists p WHERE p.id = $1`, id))
+	if err != nil {
+		return nil, db.NotFound(err)
+	}
+	if p.OwnerID != userID {
+		return nil, ErrNotFound
+	}
+	return &p, nil
+}
+
+// PendingItem is a playlist entry without audio file yet.
+type PendingItem struct {
+	ItemID     int64  `json:"itemId"`
+	Title      string `json:"title"`
+	Artist     string `json:"artist"`
+	DurationMs int    `json:"durationMs"`
+	Status     string `json:"status"`
+	Error      string `json:"error"`
+}
+
+// Item is an entry of a playlist.
+type Item struct {
+	Position int          `json:"position"`
+	AddedAt  time.Time    `json:"addedAt"`
+	Track    *Track       `json:"track"`
+	Pending  *PendingItem `json:"pending"`
+}
+
+// Items returns the entries of a playlist in order.
+func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT i.position, i.added_at, t.id IS NOT NULL,
+		coalesce(t.id, ''), coalesce(t.title, ''), coalesce(t.artist, ''), coalesce(t.album, ''), coalesce(t.duration_ms, 0),
+		coalesce(t.source, ''), t.youtube_id, t.cover_path IS NOT NULL, coalesce(t.size_bytes, 0), coalesce(t.created_at, now()),
+		EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id),
+		coalesce(e.id, 0), coalesce(e.title, ''), coalesce(e.artist, ''), coalesce(e.duration_ms, 0), coalesce(e.status, ''),
+		coalesce(e.error, '')
+		FROM playlist_items i
+		LEFT JOIN external_items e ON e.id = i.external_item_id
+		LEFT JOIN tracks t ON t.id = coalesce(i.track_id, e.track_id)
+		WHERE i.playlist_id = $2 ORDER BY i.position`, userID, playlistID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Item, error) {
+		var it Item
+		var hasTrack bool
+		var t Track
+		var p PendingItem
+		err := r.Scan(&it.Position, &it.AddedAt, &hasTrack, &t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs,
+			&t.Source, &t.YoutubeID, &t.HasCover, &t.SizeBytes, &t.CreatedAt, &t.Liked,
+			&p.ItemID, &p.Title, &p.Artist, &p.DurationMs, &p.Status, &p.Error)
+		if hasTrack {
+			it.Track = &t
+		} else {
+			it.Pending = &p
+		}
+		return it, err
+	})
+	if list == nil {
+		list = []Item{}
+	}
+	return list, err
+}
+
+// CreatePlaylist adds a manual playlist.
+func (s *Service) CreatePlaylist(ctx context.Context, userID, name, description string) (*Playlist, error) {
+	id := db.NewID()
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO playlists (id, owner_id, name, description) VALUES ($1, $2, $3, $4)`,
+		id, userID, name, description); err != nil {
+		return nil, err
+	}
+	return s.Playlist(ctx, userID, id)
+}
+
+// UpdatePlaylist changes name, description and the sync flag.
+func (s *Service) UpdatePlaylist(ctx context.Context, userID, id string, name, description *string, sync *bool) error {
+	if _, err := s.Playlist(ctx, userID, id); err != nil {
+		return err
+	}
+	_, err := s.Pool.Exec(ctx, `UPDATE playlists SET name = coalesce($2, name), description = coalesce($3, description),
+		sync_enabled = coalesce($4, sync_enabled), updated_at = now() WHERE id = $1`, id, name, description, sync)
+	return err
+}
+
+// DeletePlaylist removes a playlist (the tracks stay in the library).
+func (s *Service) DeletePlaylist(ctx context.Context, userID, id string) error {
+	tag, err := s.Pool.Exec(ctx, `DELETE FROM playlists WHERE id = $1 AND owner_id = $2`, id, userID)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// errNotManual: tracks can only be added to or removed from manual playlists.
+var errNotManual = errors.New("only manual playlists can be changed; imported playlists follow their source")
+
+// IsNotManual reports the error of changing an imported playlist.
+func IsNotManual(err error) bool { return errors.Is(err, errNotManual) }
+
+// AddTracks appends library tracks to a manual playlist.
+func (s *Service) AddTracks(ctx context.Context, userID, id string, trackIDs []string) error {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if p.Source != "manual" {
+		return errNotManual
+	}
+	return db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM playlists WHERE id = $1 FOR UPDATE`, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO playlist_items (playlist_id, position, track_id)
+			SELECT $1, (SELECT coalesce(max(position), -1) FROM playlist_items WHERE playlist_id = $1) + n.ord, n.tid
+			FROM unnest($2::text[]) WITH ORDINALITY AS n(tid, ord) JOIN tracks t ON t.id = n.tid`, id, trackIDs)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE playlists SET updated_at = now() WHERE id = $1`, id)
+		return err
+	})
+}
+
+// RemoveItem removes the entry at a position of a manual playlist.
+func (s *Service) RemoveItem(ctx context.Context, userID, id string, position int) error {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if p.Source != "manual" {
+		return errNotManual
+	}
+	return db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `DELETE FROM playlist_items WHERE playlist_id = $1 AND position = $2`, id, position)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return renumber(ctx, tx, id)
+	})
+}
+
+// MoveItem moves the entry at from to the position to (manual playlists).
+func (s *Service) MoveItem(ctx context.Context, userID, id string, from, to int) error {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if p.Source != "manual" {
+		return errNotManual
+	}
+	return db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		// shift with an offset first: the primary key forbids duplicates in between
+		if _, err := tx.Exec(ctx, `UPDATE playlist_items SET position = CASE
+				WHEN position = $2 THEN $3
+				WHEN $2 < $3 AND position > $2 AND position <= $3 THEN position - 1
+				WHEN $2 > $3 AND position >= $3 AND position < $2 THEN position + 1
+				ELSE position END + 1000000
+			WHERE playlist_id = $1`, id, from, to); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE playlist_items SET position = position - 1000000 WHERE playlist_id = $1`, id)
+		return err
+	})
+}
+
+// renumber makes the positions 0..n-1 again.
+func renumber(ctx context.Context, tx pgx.Tx, playlistID string) error {
+	_, err := tx.Exec(ctx, `UPDATE playlist_items i SET position = n.rn + 1000000 FROM (
+			SELECT position, row_number() OVER (ORDER BY position) - 1 AS rn FROM playlist_items WHERE playlist_id = $1
+		) n WHERE i.playlist_id = $1 AND i.position = n.position`, playlistID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE playlist_items SET position = position - 1000000 WHERE playlist_id = $1`, playlistID)
+	return err
+}

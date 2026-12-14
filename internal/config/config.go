@@ -1,0 +1,119 @@
+// Package config reads the settings from environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// Config holds all settings of the server.
+type Config struct {
+	HTTPAddr    string // HTTP_ADDR, default :8080
+	DatabaseURL string // DATABASE_URL
+	// BaseURL is the public address (no trailing slash), used for OAuth
+	// redirects and to decide whether cookies are Secure.
+	BaseURL string
+	// AppSecret keys session hashes and encrypts stored secrets (cookies.txt,
+	// API keys of sources, Spotify tokens). At least 32 characters.
+	AppSecret string
+
+	AdminUsername string // ADMIN_USERNAME, creates the first admin
+	AdminPassword string // ADMIN_PASSWORD
+
+	SpotifyClientID     string // optional: direct Spotify login as playlist source
+	SpotifyClientSecret string
+
+	DataDir  string // DATA_DIR: covers, yt-dlp binary, temp files
+	MediaDir string // MEDIA_DIR: audio files
+
+	YtDlpPath      string // YTDLP_PATH: yt-dlp binary (default: DATA_DIR/bin/yt-dlp, else PATH)
+	FFmpegPath     string // FFMPEG_PATH, default ffmpeg
+	FFprobePath    string // FFPROBE_PATH, default ffprobe
+	YtDlpUpdate    bool   // YTDLP_AUTO_UPDATE: update yt-dlp on start (default true)
+	DownloadWorker int    // DOWNLOAD_WORKERS: parallel downloads (default 2)
+
+	MetricsToken string // METRICS_TOKEN: enables /metrics with bearer token
+	MaxUploadMB  int    // MAX_UPLOAD_MB per file (default 500)
+}
+
+// Load reads the environment.
+func Load() *Config {
+	c := &Config{
+		HTTPAddr:            env("HTTP_ADDR", ":8080"),
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		BaseURL:             strings.TrimRight(os.Getenv("BASE_URL"), "/"),
+		AppSecret:           os.Getenv("APP_SECRET"),
+		AdminUsername:       strings.TrimSpace(os.Getenv("ADMIN_USERNAME")),
+		AdminPassword:       os.Getenv("ADMIN_PASSWORD"),
+		SpotifyClientID:     os.Getenv("SPOTIFY_CLIENT_ID"),
+		SpotifyClientSecret: os.Getenv("SPOTIFY_CLIENT_SECRET"),
+		DataDir:             env("DATA_DIR", "./data"),
+		MediaDir:            env("MEDIA_DIR", ""),
+		YtDlpPath:           os.Getenv("YTDLP_PATH"),
+		FFmpegPath:          env("FFMPEG_PATH", "ffmpeg"),
+		FFprobePath:         env("FFPROBE_PATH", "ffprobe"),
+		YtDlpUpdate:         envBool("YTDLP_AUTO_UPDATE", true),
+		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 2),
+		MetricsToken:        os.Getenv("METRICS_TOKEN"),
+		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 500),
+	}
+	if c.MediaDir == "" {
+		c.MediaDir = filepath.Join(c.DataDir, "media")
+	}
+	if c.DownloadWorker < 1 {
+		c.DownloadWorker = 1
+	}
+	return c
+}
+
+// Validate checks the settings needed to serve.
+func (c *Config) Validate() error {
+	var errs []error
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+	if len(c.AppSecret) < 32 {
+		errs = append(errs, errors.New("APP_SECRET must have at least 32 characters (openssl rand -hex 32)"))
+	}
+	if c.BaseURL != "" {
+		if u, err := url.Parse(c.BaseURL); err != nil || u.Host == "" {
+			errs = append(errs, fmt.Errorf("BASE_URL %q is not a URL", c.BaseURL))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// SecureCookies is true when the app is served over HTTPS.
+func (c *Config) SecureCookies() bool { return strings.HasPrefix(c.BaseURL, "https://") }
+
+// SpotifyEnabled reports whether the direct Spotify source is configured.
+func (c *Config) SpotifyEnabled() bool { return c.SpotifyClientID != "" && c.SpotifyClientSecret != "" }
+
+// SpotifyRedirectURI is the OAuth callback of the Spotify source.
+func (c *Config) SpotifyRedirectURI() string { return c.BaseURL + "/api/v1/sources/spotify/callback" }
+
+func env(key, def string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+func envInt(key string, def int) int {
+	if v, err := strconv.Atoi(strings.TrimSpace(os.Getenv(key))); err == nil {
+		return v
+	}
+	return def
+}
+
+func envBool(key string, def bool) bool {
+	if v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(key))); err == nil {
+		return v
+	}
+	return def
+}

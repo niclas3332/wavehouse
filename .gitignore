@@ -1,0 +1,7 @@
+/data/
+/.playwright-mcp/
+.env
+.env.*
+!.env.example
+/wavehouse
+.DS_Store

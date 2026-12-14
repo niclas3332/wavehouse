@@ -1,0 +1,68 @@
+import { Navigate, Route, Routes } from "react-router";
+import { Layout } from "./components/Layout";
+import { Spinner } from "./components/ui";
+import { useMe } from "./lib/session";
+import { Admin } from "./pages/Admin";
+import { Collection } from "./pages/Collection";
+import { Downloads } from "./pages/Downloads";
+import { Home } from "./pages/Home";
+import { ImportPage } from "./pages/Import";
+import { LibraryPage } from "./pages/Library";
+import { Liked } from "./pages/Liked";
+import { Login } from "./pages/Login";
+import { NotFound } from "./pages/NotFound";
+import { OfflinePage } from "./pages/Offline";
+import { PlaylistPage } from "./pages/Playlist";
+import { Playlists } from "./pages/Playlists";
+import { SettingsPage } from "./pages/Settings";
+import { UploadPage } from "./pages/Upload";
+
+export function App() {
+  const me = useMe();
+  if (me.isPending) {
+    return (
+      <div className="flex h-dvh items-center justify-center text-amber">
+        <Spinner className="size-6" />
+      </div>
+    );
+  }
+  // offline without a cached answer: show the downloaded songs
+  if (me.isError) {
+    return (
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<OfflinePage standalone />} />
+        </Route>
+      </Routes>
+    );
+  }
+  if (!me.data) {
+    return (
+      <Routes>
+        <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
+  const admin = me.data.user.isAdmin;
+  return (
+    <Routes>
+      <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="library" element={<LibraryPage />} />
+        <Route path="liked" element={<Liked />} />
+        <Route path="playlists" element={<Playlists />} />
+        <Route path="playlist/:id" element={<PlaylistPage />} />
+        <Route path="album" element={<Collection kind="album" />} />
+        <Route path="artist" element={<Collection kind="artist" />} />
+        <Route path="import" element={<ImportPage />} />
+        <Route path="downloads" element={<Downloads />} />
+        <Route path="upload" element={<UploadPage />} />
+        <Route path="offline" element={<OfflinePage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        {admin && <Route path="admin" element={<Admin />} />}
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}
