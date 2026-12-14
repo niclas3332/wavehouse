@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Pencil, RefreshCw } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
@@ -65,46 +65,71 @@ export function LyricsView({ trackId, inner }: { trackId: string; inner: string 
 }
 
 function SyncedLines({ body, offsetMs, inner }: { body: string; offsetMs: number; inner: string }) {
+  const { t } = useTranslation();
   const lines = useMemo(() => parseLRC(body), [body]);
   const position = usePlayer((s) => s.position);
   const box = useRef<HTMLDivElement>(null);
-  const userScroll = useRef(0);
+  // the lyrics follow the song until the user scrolls; the button brings them back
+  const [follow, setFollow] = useState(true);
+    const [away, setAway] = useState<"up" | "down" | null>(null); // where the current line is when out of view
   const now = position * 1000 - offsetMs; // time in the original recording
   let current = -1;
   for (let i = 0; i < lines.length && lines[i].ms <= now; i++) current = i;
-  useEffect(() => {
-    // follow the song, unless the user scrolled in the last 3 s
-    if (current < 0 || Date.now() - userScroll.current < 3000) return;
-    const el = box.current?.querySelector<HTMLElement>(`[data-line="${current}"]`);
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [current]);
-  const mark = () => (userScroll.current = Date.now());
+  const lineEl = (i: number) => box.current?.querySelector<HTMLElement>(`[data-line="${i}"]`);
+    const measure = () => {
+      const el = lineEl(current);
+      const b = box.current;
+      if (!el || !b) return setAway(null);
+      const r = el.getBoundingClientRect();
+      const v = b.getBoundingClientRect();
+      // the outer 15 % fade out: count them as out of view
+      setAway(r.bottom < v.top + v.height * 0.15 ? "up" : r.top > v.bottom - v.height * 0.15 ? "down" : null);
+    };
+    useEffect(() => {
+      if (follow && current >= 0) lineEl(current)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      else measure();
+    }, [current, follow]);
+    const stop = () => setFollow(false);
+    const onScroll = () => !follow && measure();
+  const Arrow = away === "up" ? ArrowUp : ArrowDown;
   return (
-    <div
-      ref={box}
-      className="h-full overflow-y-auto py-[20dvh] scroll-thin [mask-image:linear-gradient(transparent,black_15%,black_85%,transparent)]"
-      onWheel={mark}
-      onTouchMove={mark}
-    >
-            <div className={inner}>
-            {lines.map((l, i) => (
-        // the line is a block, but only the text is the button: no click or hover beside it
-        <div key={i} data-line={i} className="py-1.5">
-          <button
-            className={clsx(
-              "text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-4xl xl:text-5xl",
-              i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
-            )}
-            onClick={() => {
-              userScroll.current = 0;
-              usePlayer.getState().seek(Math.max(0, (l.ms + offsetMs) / 1000));
-            }}
-          >
-            {l.text || "♪"}
-          </button>
+    <div className="relative h-full">
+      <div
+        ref={box}
+        className="h-full overflow-y-auto py-[20dvh] scroll-thin [mask-image:linear-gradient(transparent,black_15%,black_85%,transparent)]"
+        onWheel={stop}
+        onTouchMove={stop}
+        onKeyDown={(e) => ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key) && stop()}
+        onScroll={onScroll}
+      >
+        <div className={inner}>
+          {lines.map((l, i) => (
+            // the line is a block, but only the text is the button: no click or hover beside it
+            <div key={i} data-line={i} className="py-1.5">
+              <button
+                className={clsx(
+                  "text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-4xl xl:text-5xl",
+                  i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
+                )}
+                onClick={() => {
+                  setFollow(true);
+                  usePlayer.getState().seek(Math.max(0, (l.ms + offsetMs) / 1000));
+                }}
+              >
+                {l.text || "♪"}
+              </button>
+            </div>
+          ))}
         </div>
-      ))}
-                </div>
+      </div>
+            {!follow && away && (
+              <button
+                className="glass-strong absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-ink shadow-lg shadow-black/40 hover:bg-raised"
+          onClick={() => setFollow(true)}
+        >
+          <Arrow className="size-4" /> {t("lyrics.jumpToCurrent")}
+        </button>
+      )}
     </div>
   );
 }

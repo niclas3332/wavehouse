@@ -631,7 +631,8 @@
     "reload": "Neu suchen",
     "reloading": "Songtext wird neu gesucht …",
     "saved": "Songtext gespeichert",
-    "editHint": "Synchronisierte Songtexte haben eine Zeile pro Zeitpunkt: [01:23.45] Text. Ohne Zeiten erscheint der Text als normaler Text. Leer lassen für ein Instrumental."
+    "editHint": "Synchronisierte Songtexte haben eine Zeile pro Zeitpunkt: [01:23.45] Text. Ohne Zeiten erscheint der Text als normaler Text. Leer lassen für ein Instrumental.",
+    "jumpToCurrent": "Zur aktuellen Stelle"
   },
   "stats": {
     "title": "Deine Statistik",
