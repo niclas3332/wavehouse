@@ -121,6 +121,11 @@ func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bo
 			return err
 		}
 		name = pl.Title
+		if strings.HasPrefix(ytdlp.PlaylistID(t.SourceRef), "OLAK5uy_") { // album: "Album - Discovery"
+			for _, kind := range []string{"Album - ", "Single - ", "EP - "} {
+				name = strings.TrimPrefix(name, kind)
+			}
+		}
 		for _, e := range pl.Entries {
 			artist := e.Channel
 			if artist == "" {
@@ -290,7 +295,7 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 	var errs []error
 	// ISRC search finds the exact recording on YouTube Music most of the time
 	if it.ISRC != "" {
-		r, err := s.Yt.Search(ctx, it.ISRC, 2, cookies)
+		r, err := s.search(ctx, it.ISRC, 3, cookies, false)
 		if err != nil {
 			errs = append(errs, err)
 		}
@@ -299,7 +304,7 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 			return w.accept(ctx, it, matcher.Rank(target, results, ms), best, userID)
 		}
 	}
-	r, err := s.Yt.Search(ctx, matcher.Query(target), 5, cookies)
+	r, err := s.Search(ctx, matcher.Query(target), 8, cookies)
 	if err != nil {
 		errs = append(errs, err)
 	}

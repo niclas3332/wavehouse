@@ -15,6 +15,9 @@ import type {
   Upload,
   UploadResult,
   User,
+  VideoState,
+  YTMusicAlbum,
+  YTMusicSong,
 } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
@@ -91,6 +94,7 @@ export const api = {
     if (q.limit) p.set("limit", String(q.limit));
     return get<{ tracks: Track[]; total: number }>("/tracks?" + p.toString());
   },
+  track: (id: string) => get<Track>(`/tracks/${enc(id)}`),
   updateTrack: (id: string, t: { title: string; artist: string; album: string }) => patch<void>(`/tracks/${id}`, t),
   deleteTrack: (id: string) => del<void>(`/tracks/${id}`),
   like: (id: string, liked: boolean) => (liked ? put<void>(`/tracks/${id}/like`) : del<void>(`/tracks/${id}/like`)),
@@ -115,8 +119,13 @@ export const api = {
   sourcePlaylists: (kind: string) => get<SourcePlaylist[]>(`/sources/${kind}/playlists`),
   importSourcePlaylists: (kind: string, playlists: { id: string; name: string; image: string }[]) =>
     post<{ playlistIds: string[] }>(`/sources/${kind}/import`, { playlists }),
-  importYouTube: (url: string) =>
-    post<{ type: "playlist" | "video"; playlistId?: string; youtubeId?: string }>("/import/youtube", { url }),
+  importYouTube: (
+    url: string,
+    meta: { title?: string; artist?: string; durationMs?: number; name?: string; image?: string } = {},
+  ) => post<{ type: "playlist" | "video"; playlistId?: string; youtubeId?: string }>("/import/youtube", { url, ...meta }),
+  ytmusicSongs: (q: string) => get<YTMusicSong[]>(`/ytmusic/search?type=songs&q=${enc(q)}`),
+  ytmusicAlbums: (q: string) => get<YTMusicAlbum[]>(`/ytmusic/search?type=albums&q=${enc(q)}`),
+  videoStates: (ids: string[]) => get<Record<string, VideoState>>(`/videos/state?ids=${enc(ids.join(","))}`),
 
   downloads: () => get<Downloads>("/downloads"),
   review: () => get<ExternalItem[]>("/review"),

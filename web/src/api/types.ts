@@ -166,3 +166,28 @@ export interface UploadResult {
   id?: number;
   error?: string;
 }
+
+export interface YTMusicSong {
+  videoId: string;
+  title: string;
+  artists: string[];
+  album: string;
+  durationMs: number;
+  thumbnail: string;
+}
+
+export interface YTMusicAlbum {
+  browseId: string;
+  playlistId: string;
+  title: string;
+  kind: string;
+  artist: string;
+  year: string;
+  thumbnail: string;
+}
+
+/** State of a video in this library (missing: unknown). */
+export interface VideoState {
+  trackId?: string;
+  status?: ItemStatus;
+}

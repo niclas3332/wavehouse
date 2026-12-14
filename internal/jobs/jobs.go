@@ -25,6 +25,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/sources"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
+	"github.com/niclas3332/wavehouse/internal/ytmusic"
 )
 
 // Queues.
@@ -45,6 +46,7 @@ type Service struct {
 	Cfg    *config.Config
 	Lib    *library.Service
 	Yt     *ytdlp.Runner
+	Music  *ytmusic.Client
 	Audio  *audio.Tool
 	Events *events.Broker
 	Log    *slog.Logger
@@ -145,8 +147,8 @@ func (s *Service) Skip(ctx context.Context, itemID int64) error {
 }
 
 // AddVideo downloads a single YouTube video into the library.
-func (s *Service) AddVideo(ctx context.Context, userID, youtubeID string) error {
-	id, status, err := s.Lib.AddSingleVideo(ctx, userID, youtubeID)
+func (s *Service) AddVideo(ctx context.Context, userID, youtubeID string, meta library.VideoMeta) error {
+	id, status, err := s.Lib.AddSingleVideo(ctx, userID, youtubeID, meta)
 	if err != nil {
 		return err
 	}
@@ -158,6 +160,34 @@ func (s *Service) AddVideo(ctx context.Context, userID, youtubeID string) error 
 	}
 	s.publish("downloads", "")
 	return s.insert(ctx, DownloadArgs{ItemID: id, YoutubeID: youtubeID, UserID: userID})
+}
+
+// Search searches songs on YouTube Music: first directly through its web
+// API (one request), then with yt-dlp when that fails or finds nothing.
+func (s *Service) Search(ctx context.Context, query string, n int, cookies []byte) ([]ytdlp.Info, error) {
+	return s.search(ctx, query, n, cookies, true)
+}
+
+// search: fallbackOnEmpty=false skips yt-dlp when the web API answered
+// without results (used for ISRC searches, which often find nothing).
+func (s *Service) search(ctx context.Context, query string, n int, cookies []byte, fallbackOnEmpty bool) ([]ytdlp.Info, error) {
+	if s.Music != nil {
+		songs, err := s.Music.Songs(ctx, query, n)
+		switch {
+		case err == nil && (len(songs) > 0 || !fallbackOnEmpty):
+			out := make([]ytdlp.Info, len(songs))
+			for i, song := range songs {
+				out[i] = song.Info()
+			}
+			return out, nil
+		case err != nil:
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			s.Log.Warn("youtube music search failed, using yt-dlp", "err", err)
+		}
+	}
+	return s.Yt.Search(ctx, query, n, cookies)
 }
 
 // Upload queues the processing of an uploaded file.

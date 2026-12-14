@@ -370,13 +370,59 @@ func (s *Service) ExternalItems(ctx context.Context, f ItemFilter) ([]ExternalIt
 	return list, err
 }
 
+// VideoMeta is what is known about a video before it is downloaded (from a
+// YouTube Music search). Empty fields are filled in by the download.
+type VideoMeta struct {
+	Title      string
+	Artist     string
+	DurationMs int
+}
+
 // AddSingleVideo creates (or returns) the source item for a single YouTube video.
-func (s *Service) AddSingleVideo(ctx context.Context, userID, youtubeID string) (int64, string, error) {
+func (s *Service) AddSingleVideo(ctx context.Context, userID, youtubeID string, meta VideoMeta) (int64, string, error) {
 	var id int64
 	var status string
-	err := s.Pool.QueryRow(ctx, `INSERT INTO external_items (source, external_id, title, youtube_id, requested_by)
-		VALUES ('youtube', $1, $1, $1, $2)
-		ON CONFLICT (source, external_id) DO UPDATE SET requested_by = coalesce(external_items.requested_by, EXCLUDED.requested_by)
-		RETURNING id, status`, youtubeID, userID).Scan(&id, &status)
+	err := s.Pool.QueryRow(ctx, `INSERT INTO external_items (source, external_id, title, artist, duration_ms, youtube_id, requested_by)
+		VALUES ('youtube', $1, coalesce(nullif($3, ''), $1), $4, $5, $1, $2)
+		ON CONFLICT (source, external_id) DO UPDATE SET requested_by = coalesce(external_items.requested_by, EXCLUDED.requested_by),
+			title = CASE WHEN external_items.title = external_items.external_id THEN EXCLUDED.title ELSE external_items.title END,
+			artist = CASE WHEN external_items.artist = '' THEN EXCLUDED.artist ELSE external_items.artist END,
+			duration_ms = CASE WHEN external_items.duration_ms = 0 THEN EXCLUDED.duration_ms ELSE external_items.duration_ms END
+		RETURNING id, status`, youtubeID, userID, meta.Title, meta.Artist, meta.DurationMs).Scan(&id, &status)
 	return id, status, err
+}
+
+// VideoState says whether a video is in the library or on its way.
+type VideoState struct {
+	TrackID string `json:"trackId,omitempty"` // in the library
+	Status  string `json:"status,omitempty"`  // status of the newest source item, when not in the library
+}
+
+// VideoStates returns the state of each known video id (unknown ids are missing).
+func (s *Service) VideoStates(ctx context.Context, ids []string) (map[string]VideoState, error) {
+	out := map[string]VideoState{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.Pool.Query(ctx, `SELECT v.id, coalesce(t.id, ''),
+			coalesce((SELECT e.status FROM external_items e WHERE e.youtube_id = v.id ORDER BY e.updated_at DESC LIMIT 1), '')
+		FROM unnest($1::text[]) v(id) LEFT JOIN tracks t ON t.youtube_id = v.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var st VideoState
+		if err := rows.Scan(&id, &st.TrackID, &st.Status); err != nil {
+			return nil, err
+		}
+		if st.TrackID != "" {
+			st.Status = ""
+		}
+		if st.TrackID != "" || st.Status != "" {
+			out[id] = st
+		}
+	}
+	return out, rows.Err()
 }

@@ -20,6 +20,7 @@
     "library": "Bibliothek",
     "search": "Suche",
     "liked": "Lieblingssongs",
+    "ytmusic": "YouTube Music",
     "playlists": "Playlists",
     "import": "Import",
     "downloads": "Downloads",
@@ -210,6 +211,24 @@
       "connect": "Spotify verbinden"
     }
   },
+  "ytmusic": {
+    "sub": "Durchsuche YouTube Music und füge Songs oder ganze Alben zu deiner Bibliothek hinzu.",
+    "placeholder": "Songs oder Alben auf YouTube Music",
+    "songs": "Songs",
+    "albums": "Alben",
+    "startTitle": "Was möchtest du hinzufügen?",
+    "startText": "Ein Song wird heruntergeladen, zugeschnitten und auf diesem Server gespeichert. Ein Album wird zu einer Playlist, die mit YouTube Music synchron bleibt.",
+    "noResults": "Nichts gefunden für „{{q}}“",
+    "add": "Zur Bibliothek hinzufügen",
+    "added": "„{{title}}“ wird heruntergeladen",
+    "inLibrary": "In deiner Bibliothek",
+    "retry": "Download fehlgeschlagen. Klicken, um es erneut zu versuchen.",
+    "importAlbum": "Importieren",
+    "importAlbumLabel": "„{{title}}“ als Playlist importieren",
+    "albumStarted": "„{{title}}“ wird importiert",
+    "openPlaylist": "Playlist öffnen",
+    "searchThere": "Nicht in deiner Bibliothek? „{{q}}“ auf YouTube Music suchen"
+  },
   "downloads": {
     "sub": "Songs, die gesucht oder geladen werden oder deine Entscheidung brauchen. Die Liste aktualisiert sich live.",
     "active": "In Arbeit",
@@ -371,6 +390,7 @@
     "SPOTIFY_NOT_CONFIGURED": "Spotify ist auf diesem Server nicht eingerichtet.",
     "INVALID_YOUTUBE_URL": "Das ist kein Link zu einem YouTube-Video oder einer Playlist.",
     "YTDLP_FAILED": "yt-dlp ist fehlgeschlagen.",
+    "YTMUSIC_FAILED": "YouTube Music kann gerade nicht durchsucht werden. Versuche es gleich noch einmal.",
     "YTDLP_UPDATE_FAILED": "Das yt-dlp-Update ist fehlgeschlagen.",
     "UNSUPPORTED_FILE_TYPE": "Dieser Dateityp wird nicht unterstützt.",
     "FILE_TOO_LARGE": "Die Datei ist zu groß."

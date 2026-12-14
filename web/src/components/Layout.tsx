@@ -11,6 +11,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  SquarePlay,
   Upload,
   WifiOff,
 } from "lucide-react";
@@ -57,6 +58,7 @@ export function Layout() {
     { to: "/", label: t("nav.home"), icon: Home, end: true },
     { to: "/library", label: t("nav.library"), icon: Library },
     { to: "/liked", label: t("nav.liked"), icon: Heart },
+    { to: "/search", label: t("nav.ytmusic"), icon: SquarePlay },
     { to: "/import", label: t("nav.import"), icon: Import },
     { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge: attention },
     { to: "/upload", label: t("nav.upload"), icon: Upload },
@@ -185,6 +187,9 @@ function MobileHeader() {
     <div className="sticky top-0 z-30 flex items-center justify-between bg-night/90 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur md:hidden">
       <Brand />
       <div className="flex">
+        <NavLink to="/import" className="icon-btn" aria-label={t("nav.import")}>
+          <Import className="size-5" />
+        </NavLink>
         <NavLink to="/upload" className="icon-btn" aria-label={t("nav.upload")}>
           <Upload className="size-5" />
         </NavLink>
@@ -204,8 +209,8 @@ function MobileNav({ badge }: { badge: number }) {
   const items = [
     { to: "/", label: t("nav.home"), icon: Home, end: true },
     { to: "/library", label: t("nav.search"), icon: Search },
+    { to: "/search", label: t("nav.ytmusic"), icon: SquarePlay },
     { to: "/playlists", label: t("nav.playlists"), icon: Library },
-    { to: "/import", label: t("nav.import"), icon: Import },
     { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge },
   ];
   return (

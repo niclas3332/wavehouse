@@ -35,6 +35,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/secret"
 	"github.com/niclas3332/wavehouse/internal/sources"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
+	"github.com/niclas3332/wavehouse/internal/ytmusic"
 	"github.com/niclas3332/wavehouse/web"
 )
 
@@ -91,7 +92,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	yt := ytdlp.New(ytBin, filepath.Join(cfg.DataDir, "tmp"))
 	lib := &library.Service{Pool: pool, Box: box, DataDir: cfg.DataDir, MediaDir: cfg.MediaDir}
 	broker := events.New()
-	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
+	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: ytmusic.New(), Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
 		Events: broker, Log: log}
 	if cfg.SpotifyEnabled() && cfg.BaseURL != "" {
 		js.OAuth = &oauth2.Config{ClientID: cfg.SpotifyClientID, ClientSecret: cfg.SpotifyClientSecret,

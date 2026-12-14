@@ -37,6 +37,24 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+  /* Tailwind v4 sets buttons to cursor: default */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  select,
+  summary,
+  label[for],
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="range"],
+  input[type="file"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
   :focus-visible {
     outline: 2px solid var(--color-amber);
     outline-offset: 2px;

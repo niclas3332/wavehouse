@@ -20,6 +20,7 @@
     "library": "Library",
     "search": "Search",
     "liked": "Liked songs",
+    "ytmusic": "YouTube Music",
     "playlists": "Playlists",
     "import": "Import",
     "downloads": "Downloads",
@@ -210,6 +211,24 @@
       "connect": "Connect Spotify"
     }
   },
+  "ytmusic": {
+    "sub": "Search the YouTube Music catalog and add songs or whole albums to your library.",
+    "placeholder": "Songs or albums on YouTube Music",
+    "songs": "Songs",
+    "albums": "Albums",
+    "startTitle": "What do you want to add?",
+    "startText": "A song is downloaded, trimmed and stored on this server. An album becomes a playlist that stays in sync with YouTube Music.",
+    "noResults": "Nothing found for “{{q}}”",
+    "add": "Add to library",
+    "added": "“{{title}}” is downloading",
+    "inLibrary": "In your library",
+    "retry": "Download failed. Click to try again.",
+    "importAlbum": "Import",
+    "importAlbumLabel": "Import “{{title}}” as a playlist",
+    "albumStarted": "“{{title}}” is being imported",
+    "openPlaylist": "Open playlist",
+    "searchThere": "Not in your library? Search “{{q}}” on YouTube Music"
+  },
   "downloads": {
     "sub": "Songs that are searched, downloaded or need your decision. The list updates live.",
     "active": "In progress",
@@ -371,6 +390,7 @@
     "SPOTIFY_NOT_CONFIGURED": "Spotify is not set up on this server.",
     "INVALID_YOUTUBE_URL": "This is not a link to a YouTube video or playlist.",
     "YTDLP_FAILED": "yt-dlp failed.",
+    "YTMUSIC_FAILED": "YouTube Music cannot be searched right now. Try again in a moment.",
     "YTDLP_UPDATE_FAILED": "The yt-dlp update failed.",
     "UNSUPPORTED_FILE_TYPE": "This file type is not supported.",
     "FILE_TOO_LARGE": "The file is too large."

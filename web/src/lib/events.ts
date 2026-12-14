@@ -3,8 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Downloads } from "../api/types";
 
 const topics: Record<string, string[][]> = {
-  library: [["tracks"], ["artists"], ["albums"], ["stats"], ["playlist"], ["home"]],
-  downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"]],
+  library: [["tracks"], ["artists"], ["albums"], ["stats"], ["playlist"], ["home"], ["videoStates"]],
+  downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"], ["videoStates"]],
   review: [["review"], ["stats"]],
   playlists: [["playlists"], ["playlist"]],
   uploads: [["uploads"]],
