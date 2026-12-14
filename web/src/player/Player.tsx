@@ -1,8 +1,9 @@
 import clsx from "clsx";
 import {
   ChevronDown,
-  ListMusic,
-  Pause,
+    ListMusic,
+    MicVocal,
+    Pause,
   Play,
   Repeat,
   Repeat1,
@@ -20,6 +21,7 @@ import { Link } from "react-router";
 import { LikeButton } from "../components/TrackList";
 import { Cover } from "../components/ui";
 import { duration } from "../lib/format";
+import { LyricsView } from "./Lyrics";
 import { currentTrack, usePlayer } from "./store";
 
 function Seek({ quiet, className }: { quiet?: boolean; className?: string }) {
@@ -183,8 +185,19 @@ export function PlayerBar() {
           <Controls />
           <SeekRow />
         </div>
-        <div className="flex w-[30%] items-center justify-end gap-1">
-          <button
+                <div className="flex w-[30%] items-center justify-end gap-1">
+                  <button
+                    className="icon-btn"
+                    aria-label={t("lyrics.title")}
+                    title={t("lyrics.title")}
+                    onClick={() => {
+                      usePlayer.getState().setLyrics(true);
+                      open(true);
+                    }}
+                  >
+                    <MicVocal className="size-4" />
+                  </button>
+                  <button
             className={clsx("icon-btn", queueOpen && "text-accent hover:text-accent")}
             aria-label={t("queue.title")}
             aria-pressed={queueOpen}
@@ -291,9 +304,11 @@ export function NowPlaying() {
   const open = usePlayer((s) => s.nowPlayingOpen);
   const setOpen = usePlayer((s) => s.setNowPlaying);
   const context = usePlayer((s) => s.context);
-  const [showQueue, setShowQueue] = useState(false);
-  useEffect(() => {
-    if (!open) return;
+    const [showQueue, setShowQueue] = useState(false);
+    const showLyrics = usePlayer((s) => s.lyricsOpen);
+    const setLyrics = usePlayer((s) => s.setLyrics);
+    useEffect(() => {
+      if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -328,23 +343,40 @@ export function NowPlaying() {
             t("player.nowPlaying")
           )}
         </div>
-        <button
-          className={clsx("icon-btn", showQueue && "text-accent")}
-          aria-label={t("queue.title")}
-          aria-pressed={showQueue}
-          onClick={() => setShowQueue(!showQueue)}
-        >
-          <ListMusic className="size-5" />
-        </button>
-      </div>
+                <div className="flex gap-1">
+                  <button
+                    className={clsx("icon-btn", showLyrics && !showQueue && "text-accent")}
+                    aria-label={t("lyrics.title")}
+                    aria-pressed={showLyrics && !showQueue}
+                    onClick={() => {
+                      setLyrics(!showLyrics || showQueue);
+                      setShowQueue(false);
+                    }}
+                  >
+                    <MicVocal className="size-5" />
+                  </button>
+                  <button
+                    className={clsx("icon-btn", showQueue && "text-accent")}
+                    aria-label={t("queue.title")}
+                    aria-pressed={showQueue}
+                    onClick={() => setShowQueue(!showQueue)}
+                  >
+                    <ListMusic className="size-5" />
+                  </button>
+                </div>
+              </div>
 
       <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 overflow-hidden px-6 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] md:flex-row md:items-end md:gap-12 md:px-10 md:pb-14">
         {showQueue ? (
           <div className="min-h-0 flex-1 overflow-y-auto scroll-thin md:max-w-md">
             <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
-            <QueueList onPick={() => setShowQueue(false)} />
-          </div>
-        ) : (
+                        <QueueList onPick={() => setShowQueue(false)} />
+                      </div>
+                    ) : showLyrics ? (
+                      <div className="min-h-0 flex-1 md:max-w-xl md:self-stretch">
+                        <LyricsView key={track.id} trackId={track.id} />
+                      </div>
+                    ) : (
           <Cover
             trackId={track.hasCover ? track.id : null}
             className="mx-auto aspect-square w-full max-w-[min(80vw,46dvh)] rounded-2xl shadow-2xl shadow-black/50 md:mx-0 md:w-[42%] md:max-w-none"
@@ -352,7 +384,7 @@ export function NowPlaying() {
         )}
         <div className="flex min-w-0 flex-1 flex-col justify-end">
           <h2
-            className="line-clamp-3 font-display text-[clamp(2rem,6vw,4.75rem)] leading-[0.95] font-extrabold tracking-[-0.035em]"
+            className="line-clamp-3 font-display text-[clamp(2rem,6vw,4.75rem)] leading-[0.95] font-extrabold tracking-[-0.035em] [overflow-wrap:anywhere]"
             title={track.title}
           >
             {track.title}

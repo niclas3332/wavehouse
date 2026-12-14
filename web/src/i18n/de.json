@@ -506,5 +506,22 @@
     "CATALOG_FAILED": "Der Musikdienst hat nicht geantwortet. Versuche es gleich noch einmal.",
     "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an.",
     "IMAGE_FAILED": "Das Bild konnte nicht geladen werden."
+  },
+  "lyrics": {
+    "title": "Songtext",
+    "searching": "Songtext wird gesucht …",
+    "none": "Für diesen Song gibt es keinen Songtext.",
+    "instrumental": "Instrumental",
+    "source": {
+      "lrclib": "Songtext von LRCLIB",
+      "youtube": "Songtext aus den Untertiteln des YouTube-Videos",
+      "manual": "Songtext von einem Admin bearbeitet",
+      "none": ""
+    },
+    "edit": "Bearbeiten",
+    "reload": "Neu suchen",
+    "reloading": "Songtext wird neu gesucht …",
+    "saved": "Songtext gespeichert",
+    "editHint": "Synchronisierte Songtexte haben eine Zeile pro Zeitpunkt: [01:23.45] Text. Ohne Zeiten erscheint der Text als normaler Text. Leer lassen für ein Instrumental."
   }
 }

@@ -35,6 +35,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/images"
 	"github.com/niclas3332/wavehouse/internal/jobs"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/lyrics"
 	"github.com/niclas3332/wavehouse/internal/metrics"
 	"github.com/niclas3332/wavehouse/internal/secret"
 	"github.com/niclas3332/wavehouse/internal/soundcloud"
@@ -100,7 +101,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	music := ytmusic.New()
 	tracker := direct.New(log)
 	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: music, Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
-		Events: broker, Log: log, Direct: tracker}
+		Events: broker, Log: log, Direct: tracker, Lyrics: lyrics.New()}
 	if cfg.SpotifyEnabled() && cfg.BaseURL != "" {
 		js.OAuth = &oauth2.Config{ClientID: cfg.SpotifyClientID, ClientSecret: cfg.SpotifyClientSecret,
 			Endpoint: sources.SpotifyEndpoint, RedirectURL: cfg.SpotifyRedirectURI(), Scopes: sources.SpotifyScopes}

@@ -543,6 +543,9 @@ func (w *downloadWorker) done(ctx context.Context, ref media.Ref, trackID string
 	if err := w.s.Lib.LinkTrack(ctx, ref, trackID); err != nil {
 		return err
 	}
+	if err := w.s.FetchLyrics(ctx, trackID, false); err != nil {
+		w.s.Log.Warn("queue lyrics", "track", trackID, "err", err)
+	}
 	w.s.publish("library", "")
 	w.s.publish("downloads", "")
 	w.s.publish("playlists", "")
@@ -700,6 +703,9 @@ func (w *uploadWorker) Work(ctx context.Context, job *river.Job[UploadArgs]) err
 		s.Log.Warn("upload failed", "file", a.FileName, "err", err)
 	} else {
 		tid = &trackID
+		if err := s.FetchLyrics(ctx, trackID, false); err != nil {
+			s.Log.Warn("queue lyrics", "track", trackID, "err", err)
+		}
 	}
 	if _, uerr := s.Lib.Pool.Exec(ctx, `UPDATE uploads SET status = $2, error = $3, track_id = $4, updated_at = now() WHERE id = $1`,
 		a.UploadID, status, msg, tid); uerr != nil {

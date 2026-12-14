@@ -22,6 +22,7 @@ import type {
   CatalogKind,
   CatalogResults,
   DirectFailure,
+  Lyrics,
   Service,
 } from "./types";
 
@@ -100,7 +101,10 @@ export const api = {
     if (q.limit) p.set("limit", String(q.limit));
     return get<{ tracks: Track[]; total: number }>("/tracks?" + p.toString());
   },
-  track: (id: string) => get<Track>(`/tracks/${enc(id)}`),
+    track: (id: string) => get<Track>(`/tracks/${enc(id)}`),
+    lyrics: (id: string) => get<Lyrics>(`/tracks/${enc(id)}/lyrics`),
+    saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),
+    reloadLyrics: (id: string) => post<void>(`/tracks/${enc(id)}/lyrics/reload`),
   updateTrack: (id: string, t: { title: string; artist: string; album: string }) => patch<void>(`/tracks/${id}`, t),
   deleteTrack: (id: string) => del<void>(`/tracks/${id}`),
   like: (id: string, liked: boolean) => (liked ? put<void>(`/tracks/${id}/like`) : del<void>(`/tracks/${id}/like`)),

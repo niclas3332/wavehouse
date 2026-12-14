@@ -506,5 +506,22 @@
     "CATALOG_FAILED": "The music service did not answer. Try again in a moment.",
     "CATALOG_UNSUPPORTED": "This service does not offer that.",
     "IMAGE_FAILED": "The picture could not be loaded."
+  },
+  "lyrics": {
+    "title": "Lyrics",
+    "searching": "Searching lyrics …",
+    "none": "No lyrics found for this song.",
+    "instrumental": "Instrumental",
+    "source": {
+      "lrclib": "Lyrics from LRCLIB",
+      "youtube": "Lyrics from the subtitles of the YouTube video",
+      "manual": "Lyrics edited by an admin",
+      "none": ""
+    },
+    "edit": "Edit",
+    "reload": "Search again",
+    "reloading": "Searching the lyrics again …",
+    "saved": "Lyrics saved",
+    "editHint": "Synced lyrics use one line per time: [01:23.45] text. Without times they are shown as plain text. Leave it empty for an instrumental."
   }
 }

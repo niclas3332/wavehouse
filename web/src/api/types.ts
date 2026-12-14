@@ -282,3 +282,16 @@ export interface MediaState {
   trackId?: string;
   status?: ItemStatus;
 }
+
+/** Lyrics of a track. source "" = not searched yet (the search runs). */
+export interface Lyrics {
+  trackId: string;
+  synced: boolean;
+  instrumental: boolean;
+  /** LRC when synced, plain text otherwise */
+  body: string;
+  source: "" | "lrclib" | "youtube" | "manual" | "none";
+  fetchedAt: string;
+  /** added to the LRC times (silence cut from the start of the file) */
+  offsetMs: number;
+}

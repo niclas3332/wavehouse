@@ -8,7 +8,8 @@ const topics: Record<string, string[][]> = {
   review: [["review"], ["stats"]],
   playlists: [["playlists"], ["playlist"]],
   uploads: [["uploads"]],
-  pauses: [["pauses"]],
+    pauses: [["pauses"]],
+    lyrics: [["lyrics"]],
 };
 
 /** Live updates from the server (Server-Sent Events). */

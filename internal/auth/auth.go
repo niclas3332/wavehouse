@@ -42,7 +42,7 @@ type User struct {
 	// HideUnavailable hides songs at the services that cannot be downloaded,
 	// and albums without any other song.
 	HideUnavailable bool `json:"hideUnavailable"`
-	}
+}
 
 // Service bundles user and session handling.
 type Service struct {

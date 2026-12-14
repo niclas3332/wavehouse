@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -364,6 +365,30 @@ func (r *Runner) Download(ctx context.Context, pageURL, dir string, cookies []by
 		return "", fmt.Errorf("yt-dlp: no file reported: %s", strings.TrimSpace(string(out)))
 	}
 	return path, nil
+}
+
+// Subtitles returns the subtitles the uploader added to a video (WebVTT; no
+// automatic captions). "" when there are none.
+func (r *Runner) Subtitles(ctx context.Context, pageURL string, cookies []byte) (string, error) {
+	if err := os.MkdirAll(r.tmpDir, 0o700); err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(r.tmpDir, "subs-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	if _, err := r.run(ctx, cookies, []string{"--skip-download", "--write-subs", "--sub-langs", "all,-live_chat",
+		"--sub-format", "vtt", "--no-playlist", "-o", filepath.Join(dir, "subs.%(ext)s"), pageURL}, nil); err != nil {
+		return "", err
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*.vtt"))
+	if err != nil || len(files) == 0 {
+		return "", err
+	}
+	sort.Strings(files)
+	data, err := os.ReadFile(files[0])
+	return string(data), err
 }
 
 // Version returns the version of yt-dlp.

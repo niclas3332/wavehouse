@@ -1,0 +1,153 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import clsx from "clsx";
+import { Pencil, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api } from "../api/client";
+import type { Lyrics } from "../api/types";
+import { Spinner } from "../components/ui";
+import { errorText } from "../i18n";
+import { parseLRC } from "../lib/lrc";
+import { useMe } from "../lib/session";
+import { toast, toastError } from "../lib/toast";
+import { usePlayer } from "./store";
+
+/** Lyrics of a track; synced lyrics follow the song and seek on click. */
+export function LyricsView({ trackId }: { trackId: string }) {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const [editing, setEditing] = useState(false);
+  const { data, isPending, error } = useQuery({
+    queryKey: ["lyrics", trackId],
+    queryFn: () => api.lyrics(trackId),
+  });
+  if (isPending) return <Spinner className="text-accent" />;
+  if (error) return <p className="text-sm text-coral">{errorText(error)}</p>;
+  const admin = !!me?.user.isAdmin;
+  if (editing) return <LyricsEditor lyrics={data} onDone={() => setEditing(false)} />;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1">
+        {data.source === "" ? (
+          <p className="flex items-center gap-3 text-muted">
+            <Spinner className="text-accent" /> {t("lyrics.searching")}
+          </p>
+        ) : data.instrumental ? (
+          <p className="text-2xl font-bold text-muted">{t("lyrics.instrumental")}</p>
+        ) : !data.body ? (
+          <p className="text-muted">{t("lyrics.none")}</p>
+        ) : data.synced ? (
+          <SyncedLines body={data.body} offsetMs={data.offsetMs} />
+        ) : (
+          <div className="h-full overflow-y-auto pb-10 scroll-thin">
+            <p className="text-xl leading-relaxed font-bold whitespace-pre-line md:text-2xl">{data.body}</p>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 pt-3 text-xs text-faint">
+        {data.source && data.source !== "none" && <span>{t(`lyrics.source.${data.source}`)}</span>}
+        {admin && <AdminActions trackId={trackId} onEdit={() => setEditing(true)} />}
+      </div>
+    </div>
+  );
+}
+
+function SyncedLines({ body, offsetMs }: { body: string; offsetMs: number }) {
+  const lines = useMemo(() => parseLRC(body), [body]);
+  const position = usePlayer((s) => s.position);
+  const box = useRef<HTMLDivElement>(null);
+  const userScroll = useRef(0);
+  const now = position * 1000 - offsetMs; // time in the original recording
+  let current = -1;
+  for (let i = 0; i < lines.length && lines[i].ms <= now; i++) current = i;
+  useEffect(() => {
+    // follow the song, unless the user scrolled in the last 3 s
+    if (current < 0 || Date.now() - userScroll.current < 3000) return;
+    const el = box.current?.querySelector<HTMLElement>(`[data-line="${current}"]`);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [current]);
+  const mark = () => (userScroll.current = Date.now());
+  return (
+    <div
+      ref={box}
+      className="h-full overflow-y-auto py-[30%] scroll-thin [mask-image:linear-gradient(transparent,black_15%,black_85%,transparent)]"
+      onWheel={mark}
+      onTouchMove={mark}
+    >
+      {lines.map((l, i) => (
+        <button
+          key={i}
+          data-line={i}
+          className={clsx(
+            "block w-full py-1.5 text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] transition-colors md:text-3xl",
+            i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
+          )}
+          onClick={() => {
+            userScroll.current = 0;
+            usePlayer.getState().seek(Math.max(0, (l.ms + offsetMs) / 1000));
+          }}
+        >
+          {l.text || "♪"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AdminActions({ trackId, onEdit }: { trackId: string; onEdit: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const reload = useMutation({
+    mutationFn: () => api.reloadLyrics(trackId),
+    onSuccess: () => {
+      toast(t("lyrics.reloading"));
+      qc.setQueryData<Lyrics>(["lyrics", trackId], (l) => (l ? { ...l, source: "" } : l));
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  return (
+    <span className="ml-auto flex gap-1">
+      <button className="btn btn-ghost px-2 py-1 text-xs" onClick={onEdit}>
+        <Pencil className="size-3.5" /> {t("lyrics.edit")}
+      </button>
+      <button className="btn btn-ghost px-2 py-1 text-xs" disabled={reload.isPending} onClick={() => reload.mutate()}>
+        <RefreshCw className="size-3.5" /> {t("lyrics.reload")}
+      </button>
+    </span>
+  );
+}
+
+function LyricsEditor({ lyrics, onDone }: { lyrics: Lyrics; onDone: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [text, setText] = useState(lyrics.body);
+  const save = useMutation({
+    mutationFn: () => api.saveLyrics(lyrics.trackId, text),
+    onSuccess: (l) => {
+      qc.setQueryData(["lyrics", lyrics.trackId], l);
+      toast(t("lyrics.saved"));
+      onDone();
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <textarea
+        className="field min-h-0 flex-1 resize-none font-mono text-sm"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        aria-label={t("lyrics.edit")}
+        spellCheck={false}
+      />
+      <p className="text-xs text-muted">{t("lyrics.editHint")}</p>
+      <div className="flex gap-2">
+        <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
+          {save.isPending && <Spinner />} {t("common.save")}
+        </button>
+        <button className="btn btn-ghost" onClick={onDone}>
+          {t("common.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}

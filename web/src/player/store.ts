@@ -19,7 +19,9 @@ interface PlayerState {
   context: { label: string; href: string } | null;
   /** increases when the audio element must seek (user action) */
   seekTo: { at: number; n: number } | null;
-  nowPlayingOpen: boolean;
+    nowPlayingOpen: boolean;
+    /** the full-screen player shows the lyrics instead of the cover */
+    lyricsOpen: boolean;
 
   play: (tracks: Track[], start?: number, context?: PlayerState["context"]) => void;
   toggle: () => void;
@@ -37,8 +39,9 @@ interface PlayerState {
   enqueue: (tracks: Track[]) => void;
   removeAt: (i: number) => void;
   updateTrack: (t: Partial<Track> & { id: string }) => void;
-  setNowPlaying: (open: boolean) => void;
-}
+    setNowPlaying: (open: boolean) => void;
+    setLyrics: (open: boolean) => void;
+  }
 
 function shuffled<T>(list: T[]): T[] {
   const a = [...list];
@@ -72,7 +75,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   duration: 0,
   context: null,
   seekTo: null,
-  nowPlayingOpen: false,
+    nowPlayingOpen: false,
+    lyricsOpen: false,
 
   play: (tracks, start = 0, context = null) => {
     if (tracks.length === 0) return;
@@ -145,7 +149,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       queue: get().queue.map((q) => (q.id === t.id ? { ...q, ...t } : q)),
       original: get().original.map((q) => (q.id === t.id ? { ...q, ...t } : q)),
     }),
-  setNowPlaying: (nowPlayingOpen) => set({ nowPlayingOpen }),
+    setNowPlaying: (nowPlayingOpen) => set({ nowPlayingOpen }),
+    setLyrics: (lyricsOpen) => set({ lyricsOpen }),
 }));
 
 usePlayer.subscribe((s) => {

@@ -25,6 +25,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/direct"
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/lyrics"
 	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/sources"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
@@ -57,6 +58,7 @@ type Service struct {
 	Direct *direct.Tracker // failures of the web APIs (may be nil)
 	// Catalog searches SoundCloud and Bandcamp for the matcher (nil: YouTube only).
 	Catalog *catalog.Service
+	Lyrics  *lyrics.Client // nil: no lyrics search
 
 	client *river.Client[pgx.Tx]
 
@@ -74,6 +76,8 @@ func (s *Service) Start(ctx context.Context, pool *pgxpool.Pool) error {
 	river.AddWorker(workers, &matchWorker{s: s})
 	river.AddWorker(workers, &downloadWorker{s: s})
 	river.AddWorker(workers, &uploadWorker{s: s})
+	river.AddWorker(workers, &lyricsWorker{s: s})
+	river.AddWorker(workers, &lyricsBackfillWorker{s: s})
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Queues: map[string]river.QueueConfig{
 			queueSync:  {MaxWorkers: 2},
@@ -81,12 +85,16 @@ func (s *Service) Start(ctx context.Context, pool *pgxpool.Pool) error {
 			// per service the limiter allows up to DownloadWorker; jobs without a slot are snoozed
 			queueDownload: {MaxWorkers: s.Cfg.DownloadWorker * len(media.Services)},
 			queueUpload:   {MaxWorkers: 1},
+			queueLyrics:   {MaxWorkers: 1}, // LRCLIB allows about one request per second
 		},
 		Workers: workers,
 		PeriodicJobs: []*river.PeriodicJob{
 			river.NewPeriodicJob(river.PeriodicInterval(15*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
 				return SyncAllArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true, ID: "sync_all"}),
+			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+				return LyricsBackfillArgs{}, nil
+			}, &river.PeriodicJobOpts{RunOnStart: true, ID: "lyrics_backfill"}),
 		},
 		Logger: s.Log.With("component", "river"),
 	})

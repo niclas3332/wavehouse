@@ -6,7 +6,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/lyrics"
 )
 
 func (a *API) registerLibrary() {
@@ -41,6 +43,17 @@ func (a *API) registerLibrary() {
 	})
 	rt.Handle("DELETE /api/v1/tracks/{id}/like", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		return a.like(w, r, false)
+	})
+	rt.Handle("GET /api/v1/tracks/{id}/lyrics", Logged, a.lyrics)
+	rt.Handle("PUT /api/v1/tracks/{id}/lyrics", Admin, a.saveLyrics)
+	rt.Handle("POST /api/v1/tracks/{id}/lyrics/reload", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		if _, err := a.Lib.TrackLyrics(r.Context(), r.PathValue("id")); err != nil {
+			return err
+		}
+		if err := a.Jobs.FetchLyrics(r.Context(), r.PathValue("id"), true); err != nil {
+			return err
+		}
+		return NoContent(w)
 	})
 	rt.Handle("GET /api/v1/artists", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		list, err := a.Lib.Artists(r.Context())
@@ -330,4 +343,44 @@ func (a *API) syncPlaylist(w http.ResponseWriter, r *http.Request) error {
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"code": "SYNC_STARTED"})
 	return nil
+}
+
+// lyrics returns the lyrics of a track; when they were never searched, the
+// search is queued and Source stays "" (the UI waits for the "lyrics" event).
+func (a *API) lyrics(w http.ResponseWriter, r *http.Request) error {
+	l, err := a.Lib.TrackLyrics(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if l.Source == "" {
+		if err := a.Jobs.FetchLyrics(r.Context(), l.TrackID, false); err != nil {
+			return err
+		}
+	}
+	return OK(w, l)
+}
+
+// saveLyrics stores lyrics an admin wrote or corrected (LRC or plain text;
+// empty text marks the song as instrumental).
+func (a *API) saveLyrics(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Body string `json:"body"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	text := strings.TrimSpace(strings.ReplaceAll(body.Body, "\r\n", "\n"))
+	if len(text) > 100_000 {
+		return BadRequest("body: at most 100000 characters")
+	}
+	l, err := a.Lib.TrackLyrics(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	l.Body, l.Synced, l.Instrumental, l.Source = text, lyrics.IsLRC(text), text == "", library.LyricsManual
+	if err := a.Lib.SaveLyrics(r.Context(), l); err != nil {
+		return err
+	}
+	a.Events.Publish(events.Event{Topic: "lyrics"})
+	return a.lyrics(w, r)
 }
