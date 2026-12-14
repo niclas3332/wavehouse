@@ -105,7 +105,7 @@ export const api = {
   playlists: () => get<Playlist[]>("/playlists"),
   playlist: (id: string) => get<{ playlist: Playlist; items: PlaylistItem[] }>(`/playlists/${enc(id)}`),
   createPlaylist: (name: string, description = "") => post<Playlist>("/playlists", { name, description }),
-  updatePlaylist: (id: string, p: { name?: string; description?: string; syncEnabled?: boolean }) =>
+  updatePlaylist: (id: string, p: { name?: string; description?: string; syncEnabled?: boolean; itemLimit?: number }) =>
     patch<void>(`/playlists/${id}`, p),
   deletePlaylist: (id: string) => del<void>(`/playlists/${id}`),
   addToPlaylist: (id: string, trackIds: string[]) => post<void>(`/playlists/${id}/tracks`, { trackIds }),
@@ -118,12 +118,12 @@ export const api = {
     put<{ playlists: number }>("/sources/yourspotify", { baseUrl, apiKey }),
   disconnectSource: (kind: string) => del<void>(`/sources/${kind}`),
   sourcePlaylists: (kind: string) => get<SourcePlaylist[]>(`/sources/${kind}/playlists`),
-  importSourcePlaylists: (kind: string, playlists: { id: string; name: string; image: string }[]) =>
-    post<{ playlistIds: string[] }>(`/sources/${kind}/import`, { playlists }),
+  importSourcePlaylists: (kind: string, playlists: { id: string; name: string; image: string }[], limit = 0) =>
+    post<{ playlistIds: string[] }>(`/sources/${kind}/import`, { playlists, limit }),
   /** A YouTube playlist link (synced), or a song: link or media ref. */
   importUrl: (
     url: string,
-    meta: { title?: string; artist?: string; durationMs?: number; cover?: string; name?: string; image?: string } = {},
+    meta: { title?: string; artist?: string; durationMs?: number; cover?: string; name?: string; image?: string; limit?: number } = {},
   ) => post<{ type: "playlist" | "song"; playlistId?: string; ref?: string }>("/import/url", { url, ...meta }),
   ytmusicSongs: (q: string) => get<YTMusicSong[]>(`/ytmusic/search?type=songs&q=${enc(q)}`),
   ytmusicAlbums: (q: string) => get<YTMusicAlbum[]>(`/ytmusic/search?type=albums&q=${enc(q)}`),

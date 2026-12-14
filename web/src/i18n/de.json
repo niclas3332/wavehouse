@@ -9,7 +9,8 @@
     "retry": "Erneut versuchen",
     "refresh": "Aktualisieren",
     "on": "An",
-    "off": "Aus"
+    "off": "Aus",
+    "clear": "Leeren"
   },
   "app": {
     "updateReady": "Eine neue Version von wavehouse ist bereit.",
@@ -159,7 +160,7 @@
     "syncStarted": "Abgleich gestartet",
     "syncError": "Letzter Abgleich fehlgeschlagen",
     "autoSync": "Automatisch abgleichen",
-    "edit": "Name und Beschreibung bearbeiten",
+    "edit": "Playlist bearbeiten",
     "delete": "Playlist löschen",
     "deleteTitle": "Diese Playlist löschen?",
     "deleteText": "„{{name}}“ wird gelöscht. Die Songs bleiben in der Bibliothek.",
@@ -167,7 +168,31 @@
     "emptyManual": "Diese Playlist ist leer. Füge Songs über das Menü neben einem Song hinzu.",
     "emptyImported": "Noch keine Songs. Der erste Abgleich läuft.",
     "emptyTitle": "Noch keine Playlists",
-    "emptyText": "Importiere Playlists von YouTube oder YourSpotify oder erstelle eigene."
+    "emptyText": "Importiere Playlists von YouTube oder YourSpotify oder erstelle eigene.",
+    "searchIn": "In Playlist suchen",
+    "noMatch": "Kein Song in dieser Playlist passt zu „{{query}}“.",
+    "sort": {
+      "label": "Sortieren nach",
+      "custom": "Eigene Reihenfolge",
+      "title": "Titel",
+      "artist": "Künstler",
+      "album": "Album",
+      "added": "Hinzugefügt am",
+      "duration": "Länge",
+      "asc": "Aufsteigend",
+      "desc": "Absteigend"
+    },
+    "limit": {
+      "label": "Songs behalten",
+      "all": "Alle Songs",
+      "newest_one": "Neuester Song",
+      "newest_other": "Neueste {{count}} Songs",
+      "custom": "Eigene Anzahl",
+      "customLabel": "Anzahl Songs",
+      "hint": "Nur die neuesten Songs werden geladen und synchron gehalten. Ältere Songs verlassen die Playlist, nicht die Bibliothek.",
+      "active_one": "Behält den neuesten Song",
+      "active_other": "Behält die neuesten {{count}} Songs"
+    }
   },
   "status": {
     "pending": "Wartet",

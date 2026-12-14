@@ -221,9 +221,13 @@ func (a *API) updatePlaylist(w http.ResponseWriter, r *http.Request) error {
 		Name        *string `json:"name"`
 		Description *string `json:"description"`
 		SyncEnabled *bool   `json:"syncEnabled"`
+		ItemLimit   *int    `json:"itemLimit"` // 0: all songs
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
+	}
+	if body.ItemLimit != nil && (*body.ItemLimit < 0 || *body.ItemLimit > 100000) {
+		return BadRequest("itemLimit: 0-100000")
 	}
 	if body.Name != nil {
 		n := strings.TrimSpace(*body.Name)
@@ -232,8 +236,16 @@ func (a *API) updatePlaylist(w http.ResponseWriter, r *http.Request) error {
 		}
 		body.Name = &n
 	}
-	if err := a.Lib.UpdatePlaylist(r.Context(), Me(r).ID, r.PathValue("id"), body.Name, body.Description, body.SyncEnabled); err != nil {
+	id := r.PathValue("id")
+	changed, err := a.Lib.UpdatePlaylist(r.Context(), Me(r).ID, id, library.PlaylistChange{
+		Name: body.Name, Description: body.Description, SyncEnabled: body.SyncEnabled, ItemLimit: body.ItemLimit})
+	if err != nil {
 		return err
+	}
+	if changed {
+		if err := a.Jobs.SyncPlaylist(r.Context(), id, false); err != nil {
+			return err
+		}
 	}
 	return NoContent(w)
 }

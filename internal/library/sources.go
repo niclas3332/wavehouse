@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -81,16 +82,23 @@ func (s *Service) DeleteSourceAccount(ctx context.Context, userID, kind string) 
 // ---------- imported playlists ----------
 
 // ImportPlaylist creates (or returns) the playlist for a source playlist.
-func (s *Service) ImportPlaylist(ctx context.Context, userID, source, ref, name, image string) (*Playlist, error) {
+// limit > 0 keeps only the newest songs; on a new import of an existing
+// playlist the limit is replaced.
+func (s *Service) ImportPlaylist(ctx context.Context, userID, source, ref, name, image string, limit int) (*Playlist, error) {
 	var img *string
 	if image != "" {
 		img = &image
 	}
+	var lim *int
+	if limit > 0 {
+		lim = &limit
+	}
 	var id string
-	err := s.Pool.QueryRow(ctx, `INSERT INTO playlists (id, owner_id, name, image_url, source, source_ref, sync_enabled)
-		VALUES ($1, $2, $3, $4, $5, $6, true)
-		ON CONFLICT (owner_id, source, source_ref) WHERE source <> 'manual' DO UPDATE SET sync_enabled = true
-		RETURNING id`, db.NewID(), userID, name, img, source, ref).Scan(&id)
+	err := s.Pool.QueryRow(ctx, `INSERT INTO playlists (id, owner_id, name, image_url, source, source_ref, sync_enabled, item_limit)
+		VALUES ($1, $2, $3, $4, $5, $6, true, $7)
+		ON CONFLICT (owner_id, source, source_ref) WHERE source <> 'manual' DO UPDATE SET sync_enabled = true,
+			item_limit = EXCLUDED.item_limit
+		RETURNING id`, db.NewID(), userID, name, img, source, ref, lim).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -104,13 +112,15 @@ type SyncTarget struct {
 	Source        string
 	SourceRef     string
 	SourceVersion string
+	ItemLimit     int // 0: all
 }
 
 // SyncTarget loads the sync data of a playlist.
 func (s *Service) SyncTarget(ctx context.Context, id string) (*SyncTarget, error) {
 	var t SyncTarget
-	err := s.Pool.QueryRow(ctx, `SELECT id, owner_id, source, source_ref, source_version FROM playlists WHERE id = $1`, id).
-		Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion)
+	err := s.Pool.QueryRow(ctx, `SELECT id, owner_id, source, source_ref, source_version, coalesce(item_limit, 0)
+		FROM playlists WHERE id = $1`, id).
+		Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion, &t.ItemLimit)
 	if err != nil {
 		return nil, db.NotFound(err)
 	}
@@ -120,7 +130,7 @@ func (s *Service) SyncTarget(ctx context.Context, id string) (*SyncTarget, error
 // DueSyncTargets returns imported playlists with sync on whose last sync is
 // older than the interval.
 func (s *Service) DueSyncTargets(ctx context.Context, interval time.Duration) ([]SyncTarget, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, owner_id, source, source_ref, source_version FROM playlists
+	rows, err := s.Pool.Query(ctx, `SELECT id, owner_id, source, source_ref, source_version, coalesce(item_limit, 0) FROM playlists
 		WHERE sync_enabled AND source <> 'manual' AND (last_synced_at IS NULL OR last_synced_at < $1)
 		ORDER BY last_synced_at NULLS FIRST`, time.Now().Add(-interval))
 	if err != nil {
@@ -128,7 +138,7 @@ func (s *Service) DueSyncTargets(ctx context.Context, interval time.Duration) ([
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (SyncTarget, error) {
 		var t SyncTarget
-		return t, r.Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion)
+		return t, r.Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion, &t.ItemLimit)
 	})
 }
 
@@ -153,6 +163,47 @@ type SourceItem struct {
 	ISRC       string
 	CoverURL   string
 	AddedAt    *time.Time
+}
+
+// Newest keeps the n newest songs (n <= 0: all) in their order. Songs with an
+// added date are ranked by it (newest first, ties by later position); without
+// dates (YouTube playlists) the last n positions count as the newest.
+func Newest(items []SourceItem, n int) []SourceItem {
+	if n <= 0 || len(items) <= n {
+		return items
+	}
+	dated := true
+	for _, it := range items {
+		if it.AddedAt == nil {
+			dated = false
+			break
+		}
+	}
+	if !dated {
+		return items[len(items)-n:]
+	}
+	idx := make([]int, len(items))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool {
+		ta, tb := *items[idx[a]].AddedAt, *items[idx[b]].AddedAt
+		if !ta.Equal(tb) {
+			return ta.After(tb)
+		}
+		return idx[a] > idx[b]
+	})
+	keep := make([]bool, len(items))
+	for _, i := range idx[:n] {
+		keep[i] = true
+	}
+	out := make([]SourceItem, 0, n)
+	for i, it := range items {
+		if keep[i] {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // ReplaceItems stores the content of a synchronized playlist: upserts the

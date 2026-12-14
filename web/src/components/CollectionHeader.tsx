@@ -14,13 +14,16 @@ interface Props {
   title: string;
   cover: ReactNode;
   tracks: Track[];
+  /** order for play and shuffle when the list is sorted or filtered (default: tracks) */
+  playOrder?: Track[];
   context: { label: string; href: string };
   meta?: ReactNode;
   actions?: ReactNode;
 }
 
 /** Header of a playlist, album, artist or liked songs: big title, play, shuffle, offline. */
-export function CollectionHeader({ kind, title, cover, tracks, context, meta, actions }: Props) {
+export function CollectionHeader({ kind, title, cover, tracks, playOrder, context, meta, actions }: Props) {
+  const queue = playOrder ?? tracks;
   const { t } = useTranslation();
   const offline = useOffline();
   const ms = tracks.reduce((a, x) => a + x.durationMs, 0);
@@ -51,22 +54,22 @@ export function CollectionHeader({ kind, title, cover, tracks, context, meta, ac
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <button
             className="btn btn-primary px-6 py-2.5"
-            disabled={tracks.length === 0}
+            disabled={queue.length === 0}
             onClick={() => {
               const p = usePlayer.getState();
               if (p.shuffle) p.toggleShuffle();
-              p.play(tracks, 0, context);
+              p.play(queue, 0, context);
             }}
           >
             <Play className="size-4 fill-current" /> {t("player.play")}
           </button>
           <button
             className="btn btn-outline"
-            disabled={tracks.length === 0}
+            disabled={queue.length === 0}
             onClick={() => {
               const p = usePlayer.getState();
               if (!p.shuffle) p.toggleShuffle();
-              p.play(tracks, Math.floor(Math.random() * tracks.length), context);
+              p.play(queue, Math.floor(Math.random() * queue.length), context);
             }}
           >
             <Shuffle className="size-4" /> {t("player.shuffle")}

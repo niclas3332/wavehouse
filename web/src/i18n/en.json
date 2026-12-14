@@ -9,7 +9,8 @@
     "retry": "Try again",
     "refresh": "Refresh",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "clear": "Clear"
   },
   "app": {
     "updateReady": "A new version of wavehouse is ready.",
@@ -159,7 +160,7 @@
     "syncStarted": "Sync started",
     "syncError": "Last sync failed",
     "autoSync": "Sync automatically",
-    "edit": "Edit name and description",
+    "edit": "Edit playlist",
     "delete": "Delete playlist",
     "deleteTitle": "Delete this playlist?",
     "deleteText": "“{{name}}” is deleted. The songs stay in the library.",
@@ -167,7 +168,31 @@
     "emptyManual": "This playlist is empty. Add songs with the menu next to any song.",
     "emptyImported": "No songs yet. The first sync is running.",
     "emptyTitle": "No playlists yet",
-    "emptyText": "Import playlists from YouTube or YourSpotify, or create your own."
+    "emptyText": "Import playlists from YouTube or YourSpotify, or create your own.",
+    "searchIn": "Search in playlist",
+    "noMatch": "No song in this playlist matches “{{query}}”.",
+    "sort": {
+      "label": "Sort by",
+      "custom": "Custom order",
+      "title": "Title",
+      "artist": "Artist",
+      "album": "Album",
+      "added": "Date added",
+      "duration": "Length",
+      "asc": "Ascending",
+      "desc": "Descending"
+    },
+    "limit": {
+      "label": "Songs to keep",
+      "all": "All songs",
+      "newest_one": "Newest song",
+      "newest_other": "Newest {{count}} songs",
+      "custom": "Own number",
+      "customLabel": "Number of songs",
+      "hint": "Only the newest songs are downloaded and kept in sync. Older songs leave the playlist, not the library.",
+      "active_one": "Keeps the newest song",
+      "active_other": "Keeps the newest {{count}} songs"
+    }
   },
   "status": {
     "pending": "Waiting",

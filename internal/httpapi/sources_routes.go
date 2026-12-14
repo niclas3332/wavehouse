@@ -209,12 +209,16 @@ func (a *API) importSourcePlaylists(w http.ResponseWriter, r *http.Request) erro
 			Name  string `json:"name"`
 			Image string `json:"image"`
 		} `json:"playlists"`
+		Limit int `json:"limit"` // only the newest N songs (0: all)
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
 	}
 	if len(body.Playlists) == 0 || len(body.Playlists) > 500 {
 		return BadRequest("playlists: 1-500 entries")
+	}
+	if body.Limit < 0 || body.Limit > 100000 {
+		return BadRequest("limit: 0-100000")
 	}
 	if _, _, err := a.Lib.SourceSecret(r.Context(), Me(r).ID, kind); err != nil {
 		return Errorf(http.StatusBadRequest, "SOURCE_NOT_CONNECTED", "source not connected")
@@ -228,7 +232,7 @@ func (a *API) importSourcePlaylists(w http.ResponseWriter, r *http.Request) erro
 		if p.ID == sources.LikedID && (kind == "yourspotify" || kind == "spotify") {
 			name = "Liked Songs (Spotify)"
 		}
-		pl, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, kind, p.ID, name, p.Image)
+		pl, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, kind, p.ID, name, p.Image, body.Limit)
 		if err != nil {
 			return err
 		}
@@ -305,9 +309,13 @@ func (a *API) importURL(w http.ResponseWriter, r *http.Request) error {
 		Cover      string `json:"cover"` // song cover (https)
 		Name       string `json:"name"`  // playlist name
 		Image      string `json:"image"` // playlist cover (https)
+		Limit      int    `json:"limit"` // playlist: only the newest N songs (0: all)
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
+	}
+	if body.Limit < 0 || body.Limit > 100000 {
+		return BadRequest("limit: 0-100000")
 	}
 	in := strings.TrimSpace(body.URL)
 	if ytdlp.IsPlaylistURL(in) {
@@ -320,7 +328,7 @@ func (a *API) importURL(w http.ResponseWriter, r *http.Request) error {
 		if name == "" || len(name) > 300 {
 			name = "YouTube " + list
 		}
-		p, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, "youtube", ref, name, httpsURL(body.Image))
+		p, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, "youtube", ref, name, httpsURL(body.Image), body.Limit)
 		if err != nil {
 			return err
 		}

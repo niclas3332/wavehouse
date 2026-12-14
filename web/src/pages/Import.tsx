@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { SourceAccount } from "../api/types";
+import { LimitPicker } from "../components/LimitPicker";
 import { Confirm, Cover, PageTitle, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { toast, toastError } from "../lib/toast";
@@ -60,8 +61,9 @@ function YouTubeImport() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
+  const [limit, setLimit] = useState(0);
   const run = useMutation({
-    mutationFn: () => api.importUrl(url.trim()),
+    mutationFn: () => api.importUrl(url.trim(), { limit }),
     onSuccess: (r) => {
       setUrl("");
       void qc.invalidateQueries({ queryKey: ["playlists"] });
@@ -100,6 +102,11 @@ function YouTubeImport() {
           {t("import.youtube.submit")}
         </button>
       </form>
+      {/list=/i.test(url) && (
+        <div className="mt-3">
+          <LimitPicker id="yt-limit" value={limit} onChange={setLimit} />
+        </div>
+      )}
     </section>
   );
 }
@@ -202,11 +209,13 @@ function SourcePicker({ kind }: { kind: string }) {
     queryFn: () => api.sourcePlaylists(kind),
   });
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [limit, setLimit] = useState(0);
   const run = useMutation({
     mutationFn: () =>
       api.importSourcePlaylists(
         kind,
         (data ?? []).filter((p) => picked.has(p.id)).map((p) => ({ id: p.id, name: p.name, image: p.image })),
+        limit,
       ),
     onSuccess: (r) => {
       toast(t("import.started", { count: r.playlistIds.length }));
@@ -261,7 +270,7 @@ function SourcePicker({ kind }: { kind: string }) {
                   onChange={() => toggle(p.id)}
                 />
                 {p.isLiked ? (
-                  <span className="flex size-10 items-center justify-center rounded bg-accent text-night">
+                  <span className="flex size-10 items-center justify-center rounded bg-linear-135 from-rose to-accent text-night">
                     <Heart className="size-5 fill-current" />
                   </span>
                 ) : (
@@ -285,6 +294,11 @@ function SourcePicker({ kind }: { kind: string }) {
           );
         })}
       </ul>
+      {picked.size > 0 && (
+        <div className="mt-3">
+          <LimitPicker id={`${kind}-limit`} value={limit} onChange={setLimit} />
+        </div>
+      )}
       <div className="mt-3 flex items-center gap-3">
         <button className="btn btn-primary" disabled={picked.size === 0 || run.isPending} onClick={() => run.mutate()}>
           {run.isPending && <Spinner />}

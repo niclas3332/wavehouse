@@ -60,6 +60,8 @@ export interface Playlist {
   readyCount: number;
   durationMs: number;
   coverTrackId: string | null;
+  /** imported playlists: only the newest N songs (null: all) */
+  itemLimit: number | null;
 }
 
 export type ItemStatus = "pending" | "matching" | "downloading" | "done" | "needs_review" | "failed" | "skipped";

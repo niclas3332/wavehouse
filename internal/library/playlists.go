@@ -26,11 +26,12 @@ type Playlist struct {
 	ReadyCount   int        `json:"readyCount"`   // items with an audio file
 	DurationMs   int64      `json:"durationMs"`   // of the ready items
 	CoverTrackID *string    `json:"coverTrackId"` // first ready track with a cover
+	ItemLimit    *int       `json:"itemLimit"`    // imported playlists: only the newest N songs (nil: all)
 	OwnerID      string     `json:"-"`
 }
 
 const playlistCols = `p.id, p.name, p.description, p.image_url, p.source, p.source_ref, p.sync_enabled, p.last_synced_at,
-	p.sync_error, p.created_at, p.owner_id,
+	p.sync_error, p.created_at, p.owner_id, p.item_limit,
 	(SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id),
 	(SELECT count(*) FROM playlist_items i LEFT JOIN external_items e ON e.id = i.external_item_id
 		WHERE i.playlist_id = p.id AND coalesce(i.track_id, e.track_id) IS NOT NULL),
@@ -43,7 +44,7 @@ const playlistCols = `p.id, p.name, p.description, p.image_url, p.source, p.sour
 func scanPlaylist(row pgx.Row) (Playlist, error) {
 	var p Playlist
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.ImageURL, &p.Source, &p.SourceRef, &p.SyncEnabled, &p.LastSyncedAt,
-		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemCount, &p.ReadyCount, &p.DurationMs, &p.CoverTrackID)
+		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemLimit, &p.ItemCount, &p.ReadyCount, &p.DurationMs, &p.CoverTrackID)
 	return p, err
 }
 
@@ -137,14 +138,37 @@ func (s *Service) CreatePlaylist(ctx context.Context, userID, name, description 
 	return s.Playlist(ctx, userID, id)
 }
 
-// UpdatePlaylist changes name, description and the sync flag.
-func (s *Service) UpdatePlaylist(ctx context.Context, userID, id string, name, description *string, sync *bool) error {
-	if _, err := s.Playlist(ctx, userID, id); err != nil {
-		return err
+// PlaylistChange holds the fields to change; nil fields stay.
+type PlaylistChange struct {
+	Name        *string
+	Description *string
+	SyncEnabled *bool
+	ItemLimit   *int // 0: all songs
+}
+
+// UpdatePlaylist changes a playlist. limitChanged reports a new item limit of
+// an imported playlist (it needs a sync then).
+func (s *Service) UpdatePlaylist(ctx context.Context, userID, id string, c PlaylistChange) (limitChanged bool, err error) {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return false, err
 	}
-	_, err := s.Pool.Exec(ctx, `UPDATE playlists SET name = coalesce($2, name), description = coalesce($3, description),
-		sync_enabled = coalesce($4, sync_enabled), updated_at = now() WHERE id = $1`, id, name, description, sync)
-	return err
+	setLimit := c.ItemLimit != nil && p.Source != "manual"
+	var limit *int
+	if setLimit && *c.ItemLimit > 0 {
+		limit = c.ItemLimit
+	}
+	_, err = s.Pool.Exec(ctx, `UPDATE playlists SET name = coalesce($2, name), description = coalesce($3, description),
+		sync_enabled = coalesce($4, sync_enabled), item_limit = CASE WHEN $5 THEN $6 ELSE item_limit END, updated_at = now()
+		WHERE id = $1`, id, c.Name, c.Description, c.SyncEnabled, setLimit, limit)
+	if err != nil {
+		return false, err
+	}
+	old := 0
+	if p.ItemLimit != nil {
+		old = *p.ItemLimit
+	}
+	return setLimit && old != *c.ItemLimit, nil
 }
 
 // DeletePlaylist removes a playlist (the tracks stay in the library).

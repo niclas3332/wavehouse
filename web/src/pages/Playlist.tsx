@@ -1,18 +1,90 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowDownUp, Check, MoreHorizontal, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
-import type { PendingItem } from "../api/types";
+import type { PendingItem, PlaylistItem } from "../api/types";
 import { CollectionHeader, MosaicCover } from "../components/CollectionHeader";
+import { LimitPicker } from "../components/LimitPicker";
 import { TrackList, type Row } from "../components/TrackList";
 import { Confirm, Dialog, Spinner, StatusDot } from "../components/ui";
 import { errorText } from "../i18n";
 import { dateTime, duration } from "../lib/format";
 import { toast, toastError } from "../lib/toast";
 import { NotFound } from "./NotFound";
+
+type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration";
+type Sort = { key: SortKey; desc: boolean };
+const SORT_KEYS: SortKey[] = ["custom", "title", "artist", "album", "added", "duration"];
+const DEFAULT_SORT: Sort = { key: "custom", desc: false };
+
+function readSort(storeKey: string): Sort {
+  try {
+    const v = JSON.parse(localStorage.getItem(storeKey) ?? "null") as Sort | null;
+    return v && SORT_KEYS.includes(v.key) ? { key: v.key, desc: !!v.desc } : DEFAULT_SORT;
+  } catch {
+    return DEFAULT_SORT;
+  }
+}
+
+/** Sort of a playlist, remembered per playlist in this browser. */
+function useSort(id: string): [Sort, (s: Sort) => void] {
+  const storeKey = `wh.playlistSort.${id}`;
+  const [state, setState] = useState(() => ({ storeKey, sort: readSort(storeKey) }));
+  // another playlist opened: read its sort
+  const sort = state.storeKey === storeKey ? state.sort : readSort(storeKey);
+  return [
+    sort,
+    (s) => {
+      setState({ storeKey, sort: s });
+      if (s.key === DEFAULT_SORT.key && s.desc === DEFAULT_SORT.desc) localStorage.removeItem(storeKey);
+      else localStorage.setItem(storeKey, JSON.stringify(s));
+    },
+  ];
+}
+
+const fields = (it: PlaylistItem) => ({
+  title: it.track?.title ?? it.pending?.title ?? "",
+  artist: it.track?.artist ?? it.pending?.artist ?? "",
+  album: it.track?.album ?? "",
+  duration: it.track?.durationMs ?? it.pending?.durationMs ?? 0,
+});
+
+/** Applies search and sort to the playlist entries (the source order is "custom"). */
+function view(items: PlaylistItem[], query: string, sort: Sort, lang: string): PlaylistItem[] {
+  const q = query.trim().toLocaleLowerCase(lang);
+  let list = items;
+  if (q) {
+    list = list.filter((it) => {
+      const f = fields(it);
+      return `${f.title}\n${f.artist}\n${f.album}`.toLocaleLowerCase(lang).includes(q);
+    });
+  }
+  const coll = new Intl.Collator(lang, { sensitivity: "base", numeric: true });
+  const cmp = (a: PlaylistItem, b: PlaylistItem): number => {
+    const fa = fields(a);
+    const fb = fields(b);
+    switch (sort.key) {
+      case "title":
+        return coll.compare(fa.title, fb.title);
+      case "artist":
+        return coll.compare(fa.artist, fb.artist) || coll.compare(fa.album, fb.album) || coll.compare(fa.title, fb.title);
+      case "album":
+        // songs without album at the end
+        return (fa.album ? 0 : 1) - (fb.album ? 0 : 1) || coll.compare(fa.album, fb.album) || a.position - b.position;
+      case "added":
+        return a.addedAt.localeCompare(b.addedAt);
+      case "duration":
+        return fa.duration - fb.duration;
+      default:
+        return 0;
+    }
+  };
+  const sorted = [...list].sort((a, b) => cmp(a, b) || a.position - b.position);
+  return sort.desc ? sorted.reverse() : sorted;
+}
 
 export function PlaylistPage() {
   const { id = "" } = useParams();
@@ -22,6 +94,10 @@ export function PlaylistPage() {
   const { data, isPending, error } = useQuery({ queryKey: ["playlist", id], queryFn: () => api.playlist(id) });
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useSort(id);
+  useEffect(() => setQuery(""), [id]);
+  const shown = useMemo(() => view(data?.items ?? [], query, sort, i18n.language), [data, query, sort, i18n.language]);
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["playlist", id] });
     void qc.invalidateQueries({ queryKey: ["playlists"] });
@@ -32,7 +108,7 @@ export function PlaylistPage() {
     onError: (e) => toastError(errorText(e)),
   });
   const update = useMutation({
-    mutationFn: (p: { name?: string; description?: string; syncEnabled?: boolean }) => api.updatePlaylist(id, p),
+    mutationFn: (p: { name?: string; description?: string; syncEnabled?: boolean; itemLimit?: number }) => api.updatePlaylist(id, p),
     onSuccess: invalidate,
     onError: (e) => toastError(errorText(e)),
   });
@@ -50,8 +126,10 @@ export function PlaylistPage() {
   const covers = [...new Set(tracks.filter((x) => x.hasCover).map((x) => x.id))];
   const context = { label: p.name, href: `/playlist/${p.id}` };
   const pendingCount = items.length - tracks.length;
+  // play follows what is shown: sorted and filtered
+  const shownTracks = shown.filter((x) => x.track).map((x) => x.track!);
 
-  const rows: Row[] = items.map((it) => ({
+  const rows: Row[] = shown.map((it) => ({
     key: String(it.position),
     track: it.track,
     placeholder: it.pending ? <PendingRow item={it.pending} /> : null,
@@ -65,12 +143,14 @@ export function PlaylistPage() {
         title={p.name}
         cover={<MosaicCover ids={p.imageUrl && !manual ? [] : covers} src={p.imageUrl} />}
         tracks={tracks}
+        playOrder={shownTracks}
         context={context}
         meta={
           <>
             {p.description && <span className="w-full text-ink/80">{p.description}</span>}
             {!manual && p.lastSyncedAt && <span>{t("playlist.lastSync", { when: dateTime(p.lastSyncedAt, i18n.language) })}</span>}
             {pendingCount > 0 && <span className="text-accent">{t("playlist.pending", { count: pendingCount })}</span>}
+            {!manual && p.itemLimit && <span>{t("playlist.limit.active", { count: p.itemLimit })}</span>}
           </>
         }
         actions={
@@ -118,14 +198,52 @@ export function PlaylistPage() {
       {items.length === 0 ? (
         <p className="text-sm text-muted">{manual ? t("playlist.emptyManual") : t("playlist.emptyImported")}</p>
       ) : (
-        <TrackList rows={rows} context={context} onRemove={manual ? (i) => remove.mutate(items[i].position) : undefined} />
+        <>
+          <div className="mb-3 flex items-center gap-2">
+            <div className="relative max-w-xs flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+              <input
+                type="text"
+                role="searchbox"
+                enterKeyHint="search"
+                className="field rounded-full py-1.5 pr-8 pl-9"
+                placeholder={t("playlist.searchIn")}
+                aria-label={t("playlist.searchIn")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              />
+              {query && (
+                <button className="icon-btn absolute top-1/2 right-0.5 size-7 -translate-y-1/2" aria-label={t("common.clear")} onClick={() => setQuery("")}>
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <span className="flex-1" />
+            <SortMenu sort={sort} onChange={setSort} />
+          </div>
+          {shown.length === 0 ? (
+            <p className="py-6 text-sm text-muted">{t("playlist.noMatch", { query: query.trim() })}</p>
+          ) : (
+            <TrackList rows={rows} context={context} onRemove={manual ? (i) => remove.mutate(shown[i].position) : undefined} />
+          )}
+        </>
       )}
       <EditPlaylist
         open={editOpen}
         onOpenChange={setEditOpen}
         name={p.name}
         description={p.description}
-        onSave={(v) => update.mutate(v, { onSuccess: () => setEditOpen(false) })}
+        imported={!manual}
+        itemLimit={p.itemLimit ?? 0}
+        onSave={(v) =>
+          update.mutate(v, {
+            onSuccess: () => {
+              setEditOpen(false);
+              if (!manual && v.itemLimit !== (p.itemLimit ?? 0)) toast(t("playlist.syncStarted"));
+            },
+          })
+        }
       />
       <Confirm
         open={deleteOpen}
@@ -144,6 +262,50 @@ export function PlaylistPage() {
         }
       />
     </div>
+  );
+}
+
+function SortMenu({ sort, onChange }: { sort: Sort; onChange: (s: Sort) => void }) {
+  const { t } = useTranslation();
+  const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
+  const changed = sort.key !== DEFAULT_SORT.key || sort.desc !== DEFAULT_SORT.desc;
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger className={`btn btn-ghost py-1.5 text-sm ${changed ? "text-ink" : "text-muted"}`}>
+        {t(`playlist.sort.${sort.key}`)}
+        <ArrowDownUp className="size-4" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="end" sideOffset={4} className="glass-strong z-50 min-w-52 rounded-xl p-1">
+          <Menu.Label className="px-3 pt-2 pb-1 text-xs font-semibold text-faint">{t("playlist.sort.label")}</Menu.Label>
+          <Menu.RadioGroup
+            value={sort.key}
+            // a new key starts with the direction people expect: newest and longest first
+            onValueChange={(k) => onChange({ key: k as SortKey, desc: k === "added" || k === "duration" })}
+          >
+            {SORT_KEYS.map((k) => (
+              <Menu.RadioItem key={k} value={k} className={item}>
+                <span className="flex-1">{t(`playlist.sort.${k}`)}</span>
+                <Menu.ItemIndicator>
+                  <Check className="size-4 text-accent" />
+                </Menu.ItemIndicator>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+          <Menu.Separator className="my-1 h-px bg-line" />
+          <Menu.RadioGroup value={sort.desc ? "desc" : "asc"} onValueChange={(d) => onChange({ ...sort, desc: d === "desc" })}>
+            {(["asc", "desc"] as const).map((d) => (
+              <Menu.RadioItem key={d} value={d} className={item}>
+                <span className="flex-1">{t(`playlist.sort.${d}`)}</span>
+                <Menu.ItemIndicator>
+                  <Check className="size-4 text-accent" />
+                </Menu.ItemIndicator>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 
@@ -180,26 +342,35 @@ function EditPlaylist({
   onOpenChange,
   name,
   description,
+  imported,
+  itemLimit,
   onSave,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   name: string;
   description: string;
-  onSave: (v: { name: string; description: string }) => void;
+  imported: boolean;
+  itemLimit: number;
+  onSave: (v: { name: string; description: string; itemLimit?: number }) => void;
 }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState({ name, description });
+  const [form, setForm] = useState({ name, description, itemLimit });
   useEffect(() => {
-    if (open) setForm({ name, description });
-  }, [open, name, description]);
+    if (open) setForm({ name, description, itemLimit });
+  }, [open, name, description, itemLimit]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={t("playlist.edit")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (form.name.trim()) onSave({ name: form.name.trim(), description: form.description.trim() });
+          if (form.name.trim())
+            onSave({
+              name: form.name.trim(),
+              description: form.description.trim(),
+              ...(imported ? { itemLimit: form.itemLimit } : {}),
+            });
         }}
       >
         <div>
@@ -220,6 +391,7 @@ function EditPlaylist({
             onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
         </div>
+        {imported && open && <LimitPicker id="pl-limit" value={form.itemLimit} onChange={(v) => setForm({ ...form, itemLimit: v })} />}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn btn-ghost" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}

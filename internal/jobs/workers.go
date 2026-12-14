@@ -176,6 +176,7 @@ func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bo
 	default:
 		return nil
 	}
+	items = library.Newest(items, t.ItemLimit)
 	pending, err := s.Lib.ReplaceItems(ctx, t.ID, t.OwnerID, name, image, version, items)
 	if err != nil {
 		return err
