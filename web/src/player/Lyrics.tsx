@@ -12,8 +12,10 @@ import { useMe } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import { usePlayer } from "./store";
 
-/** Lyrics of a track; synced lyrics follow the song and seek on click. */
-export function LyricsView({ trackId }: { trackId: string }) {
+/** Lyrics of a track; synced lyrics follow the song and seek on click.
+ * inner: classes of the content inside the scroll area (width, padding), so
+ * the scrollbar sits at the edge of the screen. */
+export function LyricsView({ trackId, inner }: { trackId: string; inner: string }) {
   const { t } = useTranslation();
   const { data: me } = useMe();
   const [editing, setEditing] = useState(false);
@@ -21,30 +23,40 @@ export function LyricsView({ trackId }: { trackId: string }) {
     queryKey: ["lyrics", trackId],
     queryFn: () => api.lyrics(trackId),
   });
-  if (isPending) return <Spinner className="text-accent" />;
-  if (error) return <p className="text-sm text-coral">{errorText(error)}</p>;
+    if (isPending)
+      return (
+        <div className={inner}>
+          <Spinner className="text-accent" />
+        </div>
+      );
+    if (error) return <p className={clsx("text-sm text-coral", inner)}>{errorText(error)}</p>;
   const admin = !!me?.user.isAdmin;
-  if (editing) return <LyricsEditor lyrics={data} onDone={() => setEditing(false)} />;
+    if (editing)
+      return (
+        <div className={clsx("h-full", inner)}>
+          <LyricsEditor lyrics={data} onDone={() => setEditing(false)} />
+        </div>
+      );
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1">
         {data.source === "" ? (
-          <p className="flex items-center gap-3 text-muted">
+                    <p className={clsx("flex items-center gap-3 text-muted", inner)}>
             <Spinner className="text-accent" /> {t("lyrics.searching")}
           </p>
         ) : data.instrumental ? (
-          <p className="text-2xl font-bold text-muted">{t("lyrics.instrumental")}</p>
+                    <p className={clsx("text-2xl font-bold text-muted", inner)}>{t("lyrics.instrumental")}</p>
         ) : !data.body ? (
-          <p className="text-muted">{t("lyrics.none")}</p>
+                    <p className={clsx("text-muted", inner)}>{t("lyrics.none")}</p>
         ) : data.synced ? (
-          <SyncedLines body={data.body} offsetMs={data.offsetMs} />
+                    <SyncedLines body={data.body} offsetMs={data.offsetMs} inner={inner} />
         ) : (
-          <div className="h-full overflow-y-auto pb-10 scroll-thin">
-            <p className="text-xl leading-relaxed font-bold whitespace-pre-line md:text-2xl xl:text-3xl">{data.body}</p>
-          </div>
+                    <div className="h-full overflow-y-auto pb-10 scroll-thin">
+                      <p className={clsx("text-xl leading-relaxed font-bold whitespace-pre-line md:text-2xl xl:text-3xl", inner)}>{data.body}</p>
+                    </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2 pt-3 text-xs text-faint">
+            <div className={clsx("flex flex-wrap items-center gap-2 pt-3 text-xs text-faint", inner)}>
         {data.source && data.source !== "none" && <span>{t(`lyrics.source.${data.source}`)}</span>}
         {admin && <AdminActions trackId={trackId} onEdit={() => setEditing(true)} />}
       </div>
@@ -52,7 +64,7 @@ export function LyricsView({ trackId }: { trackId: string }) {
   );
 }
 
-function SyncedLines({ body, offsetMs }: { body: string; offsetMs: number }) {
+function SyncedLines({ body, offsetMs, inner }: { body: string; offsetMs: number; inner: string }) {
   const lines = useMemo(() => parseLRC(body), [body]);
   const position = usePlayer((s) => s.position);
   const box = useRef<HTMLDivElement>(null);
@@ -70,16 +82,17 @@ function SyncedLines({ body, offsetMs }: { body: string; offsetMs: number }) {
   return (
     <div
       ref={box}
-      className="h-full overflow-y-auto py-[30%] scroll-thin [mask-image:linear-gradient(transparent,black_15%,black_85%,transparent)]"
+      className="h-full overflow-y-auto py-[20dvh] scroll-thin [mask-image:linear-gradient(transparent,black_15%,black_85%,transparent)]"
       onWheel={mark}
       onTouchMove={mark}
     >
-      {lines.map((l, i) => (
+            <div className={inner}>
+            {lines.map((l, i) => (
         <button
           key={i}
           data-line={i}
           className={clsx(
-            "block w-full py-1.5 text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] transition-colors md:text-3xl xl:text-4xl",
+                        "block w-full py-1.5 text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-3xl xl:text-4xl",
             i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
           )}
           onClick={() => {
@@ -87,9 +100,10 @@ function SyncedLines({ body, offsetMs }: { body: string; offsetMs: number }) {
             usePlayer.getState().seek(Math.max(0, (l.ms + offsetMs) / 1000));
           }}
         >
-          {l.text || "♪"}
-        </button>
-      ))}
+                    {l.text || "♪"}
+                  </button>
+                ))}
+                </div>
     </div>
   );
 }

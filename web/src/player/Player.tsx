@@ -378,14 +378,19 @@ export function NowPlaying() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
   if (!open || !track) return null;
-  const panel = showQueue ? (
-    <div className="h-full overflow-y-auto scroll-thin">
-      <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
-      <QueueList onPick={() => setShowQueue(false)} />
-    </div>
-  ) : showLyrics ? (
-    <LyricsView key={track.id} trackId={track.id} />
-  ) : null;
+    // the scroll areas span the full width (scrollbar at the screen edge); inner sets the content width
+    const panelFor = (inner: string) =>
+      showQueue ? (
+        <div className="h-full overflow-y-auto scroll-thin">
+          <div className={inner}>
+            <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
+            <QueueList onPick={() => setShowQueue(false)} />
+          </div>
+        </div>
+      ) : showLyrics ? (
+        <LyricsView key={track.id} trackId={track.id} inner={inner} />
+      ) : null;
+    const panel = showQueue || showLyrics;
   return (
     <div
       role="dialog"
@@ -441,7 +446,7 @@ export function NowPlaying() {
       {/* phone: one column; with lyrics or queue the controls fold into one line */}
       <div className="relative flex min-h-0 flex-1 flex-col justify-center gap-6 px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:hidden">
         {panel ? (
-          <div className="min-h-0 flex-1">{panel}</div>
+                    <div className="-mx-6 min-h-0 flex-1">{panelFor("px-6")}</div>
         ) : (
           <Cover
             trackId={track.hasCover ? track.id : null}
@@ -484,11 +489,11 @@ export function NowPlaying() {
       </div>
 
       {/* desktop: the cover as large as the height allows; lyrics or queue take its place over the full width */}
-      <div className="relative hidden min-h-0 flex-1 px-10 pt-4 pb-3 md:flex">
-        {panel ? (
-          <div className="mx-auto min-h-0 w-full max-w-5xl">{panel}</div>
-        ) : (
-          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <div className="relative hidden min-h-0 flex-1 pt-4 pb-3 md:flex">
+              {panel ? (
+                <div className="min-h-0 w-full">{panelFor("mx-auto w-full max-w-5xl px-10")}</div>
+              ) : (
+                <div className="flex min-h-0 flex-1 items-center justify-center px-10">
             <Cover
               trackId={track.hasCover ? track.id : null}
               className="aspect-square max-h-full w-full max-w-[min(100%,calc(100dvh-12rem))] rounded-2xl shadow-2xl shadow-black/50"
