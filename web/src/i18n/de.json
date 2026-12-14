@@ -238,7 +238,7 @@
       "videoStarted": "Download gestartet"
     },
     "yourspotify": {
-      "text": "Nutze die Playlists und Lieblingssongs, die dein YourSpotify-MCP-Server sichert (ein eigenes Projekt, nicht die Statistik-App „Your Spotify“). wavehouse findet jeden Song auf YouTube Music, SoundCloud oder Bandcamp über Titel, Künstler und Länge.",
+      "text": "Nutze die Playlists und Lieblingssongs, die dein YourSpotify-MCP-Server sichert. wavehouse findet jeden Song auf YouTube Music, SoundCloud oder Bandcamp über Titel, Künstler und Länge.",
       "address": "Adresse deines YourSpotify-MCP-Servers",
       "apiKey": "API-Key",
       "keyHint": "Lege den Key in YourSpotify-MCP unter Einstellungen → API-Keys an. Er erlaubt nur das Lesen deiner Playlists.",
