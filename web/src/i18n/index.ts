@@ -27,7 +27,7 @@ document.documentElement.lang = i18n.resolvedLanguage ?? "en";
 /** Text for an error of the API (errors.<CODE>), else its message. */
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) {
-    return i18n.t(`errors.${err.code}`, { defaultValue: err.message || i18n.t("errors.UNKNOWN") });
+        return i18n.t(`errors.${err.code}`, { defaultValue: err.message || i18n.t("errors.UNKNOWN"), detail: err.message });
   }
   return i18n.t("errors.UNKNOWN");
 }

@@ -367,50 +367,66 @@ export function NowPlaying() {
                 </div>
               </div>
 
-      <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 overflow-hidden px-6 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] md:flex-row md:items-end md:gap-12 md:px-10 md:pb-14">
+      <div className="relative mx-auto flex min-h-0 w-full max-w-[min(30rem,calc(46dvh+3rem))] flex-1 flex-col justify-center gap-6 overflow-hidden px-6 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] md:pb-10">
         {showQueue ? (
-          <div className="min-h-0 flex-1 overflow-y-auto scroll-thin md:max-w-md">
+          <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
             <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
-                        <QueueList onPick={() => setShowQueue(false)} />
-                      </div>
-                    ) : showLyrics ? (
-                      <div className="min-h-0 flex-1 md:max-w-xl md:self-stretch">
-                        <LyricsView key={track.id} trackId={track.id} />
-                      </div>
-                    ) : (
+            <QueueList onPick={() => setShowQueue(false)} />
+          </div>
+        ) : showLyrics ? (
+          <div className="min-h-0 flex-1">
+            <LyricsView key={track.id} trackId={track.id} />
+          </div>
+        ) : (
           <Cover
             trackId={track.hasCover ? track.id : null}
-            className="mx-auto aspect-square w-full max-w-[min(80vw,46dvh)] rounded-2xl shadow-2xl shadow-black/50 md:mx-0 md:w-[42%] md:max-w-none"
+            className="mx-auto aspect-square w-full max-w-[min(100%,46dvh)] shrink-0 rounded-2xl shadow-2xl shadow-black/50"
           />
         )}
-        <div className="flex min-w-0 flex-1 flex-col justify-end">
-          <h2
-            className="line-clamp-3 font-display text-[clamp(2rem,6vw,4.75rem)] leading-[0.95] font-extrabold tracking-[-0.035em] [overflow-wrap:anywhere]"
-            title={track.title}
-          >
-            {track.title}
-          </h2>
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <div className="min-w-0 text-lg text-muted">
-              <span className="block truncate">{track.artist}</span>
-                            {track.album && <span className="block truncate text-sm text-faint">{track.album}</span>}
-                            <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
-                              <Origin track={track} />
-                              {quality(track) && <span>{quality(track)}</span>}
-                                                            {track.genre && <span>{track.genre}</span>}
-                                                            {bpmText(track) && <span>{bpmText(track)}</span>}
-                            </span>
-                          </div>
-                          <LikeButton track={track} big />
+        <div className="shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2
+                className="line-clamp-2 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.05] font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]"
+                title={track.title}
+              >
+                {track.title}
+              </h2>
+              {track.artist && (
+                <Link
+                  to={`/artist?name=${encodeURIComponent(track.artist)}`}
+                  onClick={() => setOpen(false)}
+                  className="mt-1 block truncate text-lg text-muted hover:text-ink hover:underline"
+                >
+                  {track.artist}
+                </Link>
+              )}
+              {track.album && (
+                <Link
+                  to={`/album?name=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artist)}`}
+                  onClick={() => setOpen(false)}
+                  className="block truncate text-sm text-faint hover:text-ink hover:underline"
+                >
+                  {track.album}
+                </Link>
+              )}
+            </div>
+            <LikeButton track={track} big />
           </div>
-          <div className="mt-6">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
+            <Origin track={track} />
+            {quality(track) && <span>{quality(track)}</span>}
+            {track.genre && <span>{track.genre}</span>}
+            {bpmText(track) && <span>{bpmText(track)}</span>}
+          </div>
+          <div className="mt-5">
             <Seek />
             <Times className="-mt-0.5" />
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <Controls big />
           </div>
-          <div className="mt-4 hidden justify-end md:flex">
+          <div className="mt-4 hidden justify-center md:flex">
             <Volume />
           </div>
         </div>

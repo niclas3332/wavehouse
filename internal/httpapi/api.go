@@ -341,7 +341,8 @@ func (a *API) setCookies(w http.ResponseWriter, r *http.Request, scope string) e
 	var body struct {
 		Content string `json:"content"`
 	}
-	if err := DecodeJSON(r, &body); err != nil {
+	// a cookies.txt exported from the whole browser easily has more than 1 MB
+	if err := DecodeJSONMax(r, &body, 20<<20); err != nil {
 		return err
 	}
 	c := strings.TrimSpace(body.Content)

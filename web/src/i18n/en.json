@@ -581,7 +581,7 @@
     "NOT_LOGGED_IN": "Please sign in again.",
     "NOT_ADMIN": "Only admins can do this.",
     "NOT_FOUND": "Not found.",
-    "MALFORMED": "The request was not valid.",
+    "MALFORMED": "The request was invalid: {{detail}}",
     "CROSS_ORIGIN": "Request from another website blocked.",
     "INVALID_LOGIN": "Wrong username or password.",
     "TOO_MANY_ATTEMPTS": "Too many attempts. Wait 15 minutes and try again.",
@@ -611,7 +611,8 @@
     "CATALOG_UNSUPPORTED": "This service does not offer that.",
     "IMAGE_FAILED": "The picture could not be loaded.",
     "ORDER_OUTDATED": "The list changed in the meantime and was reloaded. Please move the songs again.",
-    "JOB_DONE": "The job has finished already."
+    "JOB_DONE": "The job has finished already.",
+    "BODY_TOO_LARGE": "The data is too large for this action. A cookies.txt may have up to 20 MB."
   },
   "lyrics": {
     "title": "Lyrics",

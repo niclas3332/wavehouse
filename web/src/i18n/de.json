@@ -581,7 +581,7 @@
     "NOT_LOGGED_IN": "Bitte melde dich erneut an.",
     "NOT_ADMIN": "Das dürfen nur Admins.",
     "NOT_FOUND": "Nicht gefunden.",
-    "MALFORMED": "Die Anfrage war ungültig.",
+    "MALFORMED": "Die Anfrage war ungültig: {{detail}}",
     "CROSS_ORIGIN": "Anfrage von einer anderen Website blockiert.",
     "INVALID_LOGIN": "Benutzername oder Passwort falsch.",
     "TOO_MANY_ATTEMPTS": "Zu viele Versuche. Warte 15 Minuten und versuche es erneut.",
@@ -611,7 +611,8 @@
     "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an.",
     "IMAGE_FAILED": "Das Bild konnte nicht geladen werden.",
     "ORDER_OUTDATED": "Die Liste hat sich inzwischen geändert und wurde neu geladen. Bitte verschiebe die Songs noch einmal.",
-    "JOB_DONE": "Der Job ist schon fertig."
+    "JOB_DONE": "Der Job ist schon fertig.",
+    "BODY_TOO_LARGE": "Die Daten sind für diese Aktion zu groß. Eine cookies.txt darf bis zu 20 MB haben."
   },
   "lyrics": {
     "title": "Songtext",

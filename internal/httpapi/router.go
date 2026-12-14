@@ -161,9 +161,15 @@ func NoContent(w http.ResponseWriter) error {
 func Me(r *http.Request) *auth.User { return auth.FromContext(r.Context()) }
 
 // DecodeJSON reads a JSON body (max 1 MiB) into v.
-func DecodeJSON(r *http.Request, v any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+func DecodeJSON(r *http.Request, v any) error { return DecodeJSONMax(r, v, 1<<20) }
+
+// DecodeJSONMax reads a JSON body of at most max bytes.
+func DecodeJSONMax(r *http.Request, v any, max int64) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, max))
 	if err := dec.Decode(v); err != nil {
+		if errors.As(err, new(*http.MaxBytesError)) {
+			return Errorf(http.StatusRequestEntityTooLarge, "BODY_TOO_LARGE", "the request is larger than %d MB", max>>20)
+		}
 		return BadRequest("invalid JSON body: %v", err)
 	}
 	return nil
