@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { api } from "../api/client";
-import type { CatalogAlbum, CatalogArtist, CatalogSong, MediaState, Service } from "../api/types";
+import type { CatalogAlbum, CatalogArtist, CatalogSong, MediaState, Service, Track } from "../api/types";
 import { errorText } from "../i18n";
 import { duration } from "../lib/format";
 import { usePreview } from "../lib/preview";
@@ -35,6 +35,28 @@ export function ServiceBadge({ service, className }: { service: Service; classNa
     </span>
   );
 }
+
+/** Where a library song came from, linked to its page at the service
+ * (opens in a new tab). Uploads have no page. */
+export function Origin({ track, className }: { track: Track; className?: string }) {
+  const { t } = useTranslation();
+  if (track.source === "upload" || !track.mediaRef)
+    return <span className={clsx("text-xs text-muted", className)}>{t("track.uploaded")}</span>;
+  return (
+    <a
+      href={originURL(track.id)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={clsx("inline-flex items-center gap-1 hover:text-ink hover:underline", className)}
+      title={t("track.openAt", { service: t(`service.${track.source}`) })}
+    >
+      <ServiceBadge service={track.source} className="hover:text-ink" />
+      <ExternalLink className="size-3 text-faint" />
+    </a>
+  );
+}
+
+export const originURL = (id: string) => `/api/v1/tracks/${encodeURIComponent(id)}/origin`;
 
 export const artistHref = (service: Service, id: string) => `/catalog/artist/${service}/${encodeURIComponent(id)}`;
 export const albumHref = (service: Service, id: string) => `/catalog/album/${service}/${encodeURIComponent(id)}`;

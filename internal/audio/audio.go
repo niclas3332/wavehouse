@@ -25,8 +25,12 @@ type Probe struct {
 	Title      string
 	Artist     string
 	Album      string
+	Genre      string
 	HasCover   bool // attached picture stream
 	HasAudio   bool
+	Codec      string // of the audio stream: aac, opus, mp3, flac, …
+	Kbps       int    // bitrate of the audio stream (or the file), 0 when unknown
+	SampleRate int    // Hz
 }
 
 // Probe reads duration and tags of a file.
@@ -39,10 +43,14 @@ func (t *Tool) Probe(ctx context.Context, path string) (*Probe, error) {
 	var res struct {
 		Format struct {
 			Duration string            `json:"duration"`
+			BitRate  string            `json:"bit_rate"`
 			Tags     map[string]string `json:"tags"`
 		} `json:"format"`
 		Streams []struct {
 			CodecType   string         `json:"codec_type"`
+			CodecName   string         `json:"codec_name"`
+			BitRate     string         `json:"bit_rate"`
+			SampleRate  string         `json:"sample_rate"`
 			Disposition map[string]int `json:"disposition"`
 			Tags        map[string]string
 		} `json:"streams"`
@@ -70,16 +78,33 @@ func (t *Tool) Probe(ctx context.Context, path string) (*Probe, error) {
 		}
 		return ""
 	}
-	p.Title, p.Artist, p.Album = tag("title"), tag("artist"), tag("album")
+	p.Title, p.Artist, p.Album, p.Genre = tag("title"), tag("artist"), tag("album"), tag("genre")
 	for _, s := range res.Streams {
 		switch {
 		case s.CodecType == "audio":
+			if !p.HasAudio {
+				p.Codec = s.CodecName
+				p.Kbps = kbps(s.BitRate)
+				p.SampleRate, _ = strconv.Atoi(s.SampleRate)
+			}
 			p.HasAudio = true
 		case s.CodecType == "video" && s.Disposition["attached_pic"] == 1:
 			p.HasCover = true
 		}
 	}
+	if p.Kbps == 0 { // Opus/WebM streams name no bitrate: the file's
+		p.Kbps = kbps(res.Format.BitRate)
+	}
 	return p, nil
+}
+
+// kbps converts a bitrate in bit/s ("128000") to kbit/s.
+func kbps(s string) int {
+	v, err := strconv.Atoi(s)
+	if err != nil || v <= 0 {
+		return 0
+	}
+	return (v + 500) / 1000
 }
 
 var (

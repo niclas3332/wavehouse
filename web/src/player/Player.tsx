@@ -18,9 +18,10 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { Origin } from "../components/catalog";
 import { LikeButton } from "../components/TrackList";
 import { Cover } from "../components/ui";
-import { duration } from "../lib/format";
+import { duration, quality } from "../lib/format";
 import { LyricsView } from "./Lyrics";
 import { currentTrack, usePlayer } from "./store";
 
@@ -392,9 +393,14 @@ export function NowPlaying() {
           <div className="mt-3 flex items-center justify-between gap-3">
             <div className="min-w-0 text-lg text-muted">
               <span className="block truncate">{track.artist}</span>
-              {track.album && <span className="block truncate text-sm text-faint">{track.album}</span>}
-            </div>
-            <LikeButton track={track} big />
+                            {track.album && <span className="block truncate text-sm text-faint">{track.album}</span>}
+                            <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
+                              <Origin track={track} />
+                              {quality(track) && <span>{quality(track)}</span>}
+                              {track.genre && <span>{track.genre}</span>}
+                            </span>
+                          </div>
+                          <LikeButton track={track} big />
           </div>
           <div className="mt-6">
             <Seek />

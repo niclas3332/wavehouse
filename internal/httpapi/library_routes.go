@@ -9,6 +9,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/lyrics"
+	"github.com/niclas3332/wavehouse/internal/media"
 )
 
 func (a *API) registerLibrary() {
@@ -44,6 +45,7 @@ func (a *API) registerLibrary() {
 	rt.Handle("DELETE /api/v1/tracks/{id}/like", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		return a.like(w, r, false)
 	})
+	rt.Handle("GET /api/v1/tracks/{id}/origin", Logged, a.origin)
 	rt.Handle("GET /api/v1/tracks/{id}/lyrics", Logged, a.lyrics)
 	rt.Handle("PUT /api/v1/tracks/{id}/lyrics", Admin, a.saveLyrics)
 	rt.Handle("POST /api/v1/tracks/{id}/lyrics/reload", Admin, func(w http.ResponseWriter, r *http.Request) error {
@@ -383,4 +385,22 @@ func (a *API) saveLyrics(w http.ResponseWriter, r *http.Request) error {
 	}
 	a.Events.Publish(events.Event{Topic: "lyrics"})
 	return a.lyrics(w, r)
+}
+
+// origin redirects to the page of the song at the service it came from.
+func (a *API) origin(w http.ResponseWriter, r *http.Request) error {
+	t, err := a.Lib.Track(r.Context(), Me(r).ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if t.MediaRef == nil || !media.Ref(*t.MediaRef).Valid() {
+		return NotFound("page of an uploaded song")
+	}
+	page, err := a.Catalog.SongPage(r.Context(), media.Ref(*t.MediaRef))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	http.Redirect(w, r, page, http.StatusFound)
+	return nil
 }

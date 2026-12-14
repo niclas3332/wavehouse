@@ -25,11 +25,18 @@ export interface Track {
   mediaRef: string | null;
   hasCover: boolean;
   sizeBytes: number;
-  createdAt: string;
-  liked: boolean;
-}
+    createdAt: string;
+    liked: boolean;
+    /** quality of the downloaded or uploaded file before it was encoded to AAC
+     * 256 kbit/s (null: not known, songs added before it was recorded) */
+    sourceCodec: string | null;
+    sourceKbps: number | null;
+    sourceHz: number | null;
+    /** genre named by the service or the uploaded file ("" if none) */
+    genre: string;
+  }
 
-export interface Group {
+  export interface Group {
   name: string;
   artist?: string;
   tracks: number;

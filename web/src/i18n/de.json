@@ -83,7 +83,8 @@
       "title": "Titel",
       "artist": "Künstler",
       "album": "Album",
-      "plays": "Meistgespielt"
+      "plays": "Meistgespielt",
+      "liked": "Zuletzt geliked"
     },
     "noResults": "Nichts gefunden für „{{q}}“",
     "emptyTitle": "Noch keine Songs",
@@ -109,7 +110,9 @@
     "delete": "Aus der Bibliothek löschen",
     "deleteTitle": "Diesen Song löschen?",
     "deleteText": "„{{title}}“ und die Datei werden für alle Benutzer gelöscht. Importierte Playlists bieten den Song erneut zur Prüfung an.",
-    "deleted": "Song gelöscht"
+    "deleted": "Song gelöscht",
+    "uploaded": "Hochgeladen",
+    "openAt": "Bei {{service}} öffnen"
   },
   "queue": {
     "title": "Warteschlange",

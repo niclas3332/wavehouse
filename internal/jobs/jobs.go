@@ -78,6 +78,7 @@ func (s *Service) Start(ctx context.Context, pool *pgxpool.Pool) error {
 	river.AddWorker(workers, &uploadWorker{s: s})
 	river.AddWorker(workers, &lyricsWorker{s: s})
 	river.AddWorker(workers, &lyricsBackfillWorker{s: s})
+	river.AddWorker(workers, &genreBackfillWorker{s: s})
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Queues: map[string]river.QueueConfig{
 			queueSync:  {MaxWorkers: 2},
@@ -95,6 +96,9 @@ func (s *Service) Start(ctx context.Context, pool *pgxpool.Pool) error {
 			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
 				return LyricsBackfillArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true, ID: "lyrics_backfill"}),
+			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour), func() (river.JobArgs, *river.InsertOpts) {
+				return GenreBackfillArgs{}, nil
+			}, &river.PeriodicJobOpts{RunOnStart: true, ID: "genre_backfill"}),
 		},
 		Logger: s.Log.With("component", "river"),
 	})

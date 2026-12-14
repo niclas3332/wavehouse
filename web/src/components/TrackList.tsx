@@ -3,9 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import {
-  CircleCheck,
-  CircleArrowDown,
-  Disc3,
+    CircleCheck,
+    CircleArrowDown,
+    Disc3,
+    ExternalLink,
   Heart,
   ListEnd,
   ListPlus,
@@ -22,11 +23,12 @@ import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
 import type { Track } from "../api/types";
 import { errorText } from "../i18n";
-import { duration } from "../lib/format";
+import { duration, quality } from "../lib/format";
 import { useOffline } from "../lib/offline";
 import { useUser } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
 import { currentTrack, usePlayer } from "../player/store";
+import { originURL } from "./catalog";
 import { useDialogs } from "./dialogs";
 import { Cover } from "./ui";
 
@@ -148,8 +150,14 @@ export function TrackList({ rows, context, showAlbum = true, onRemove }: Props) 
                     )}
                   </span>
                 )}
-                <OfflineMark id={t.id} />
-                <LikeButton track={t} />
+                                <span className="hidden w-36 min-w-0 text-xs leading-5 text-muted xl:block">
+                                  <span className="block truncate">{t.genre}</span>
+                                  <span className="block truncate text-faint" title={t.sourceHz ? `${t.sourceHz / 1000} kHz` : undefined}>
+                                    {quality(t)}
+                                  </span>
+                                </span>
+                                <OfflineMark id={t.id} />
+                                <LikeButton track={t} />
                 <span className="w-11 text-right text-sm text-muted tabular-nums">{duration(t.durationMs)}</span>
                 <TrackMenu track={t} onRemove={onRemove ? () => onRemove(item.index) : undefined} />
               </>
@@ -247,10 +255,15 @@ export function TrackMenu({ track, onRemove }: { track: Track; onRemove?: () => 
               <Disc3 className="size-4 text-muted" /> {t("track.goAlbum")}
             </Menu.Item>
           )}
-          <Menu.Item
-            className={item}
-            onSelect={() =>
-              saved
+                    {track.mediaRef && track.source !== "upload" && (
+                      <Menu.Item className={item} onSelect={() => window.open(originURL(track.id), "_blank", "noopener,noreferrer")}>
+                        <ExternalLink className="size-4 text-muted" /> {t("track.openAt", { service: t(`service.${track.source}`) })}
+                      </Menu.Item>
+                    )}
+                    <Menu.Item
+                      className={item}
+                      onSelect={() =>
+                        saved
                 ? void offline.remove([track.id])
                 : void offline.save([track], () => toastError(t("offline.failed", { title: track.title })))
             }

@@ -141,6 +141,7 @@ func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item,
 		coalesce(t.id, ''), coalesce(t.title, ''), coalesce(t.artist, ''), coalesce(t.album, ''), coalesce(t.duration_ms, 0),
 		coalesce(t.source, ''), t.media_ref, t.cover_path IS NOT NULL, coalesce(t.size_bytes, 0), coalesce(t.created_at, now()),
 		EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id),
+		t.source_codec, t.source_kbps, t.source_hz, coalesce(t.genre, ''),
 		coalesce(e.id, 0), coalesce(e.title, ''), coalesce(e.artist, ''), coalesce(e.duration_ms, 0), coalesce(e.status, ''),
 		coalesce(e.error, '')
 		FROM playlist_items i
@@ -157,6 +158,7 @@ func (s *Service) Items(ctx context.Context, userID, playlistID string) ([]Item,
 		var p PendingItem
 		err := r.Scan(&it.Position, &it.AddedAt, &hasTrack, &t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs,
 			&t.Source, &t.MediaRef, &t.HasCover, &t.SizeBytes, &t.CreatedAt, &t.Liked,
+			&t.SourceCodec, &t.SourceKbps, &t.SourceHz, &t.Genre,
 			&p.ItemID, &p.Title, &p.Artist, &p.DurationMs, &p.Status, &p.Error)
 		if hasTrack {
 			it.Track = &t

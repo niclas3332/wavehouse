@@ -27,3 +27,12 @@ export function bytes(n: number, locale: string): string {
 export function dateTime(iso: string, locale: string): string {
   return new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
+
+const CODECS: Record<string, string> = { aac: "AAC", opus: "Opus", mp3: "MP3", flac: "FLAC", vorbis: "Vorbis", alac: "ALAC" };
+
+/** Codec and bitrate of the source file, e.g. "Opus 160 kbit/s" ("" if unknown). */
+export function quality(t: { sourceCodec: string | null; sourceKbps: number | null }): string {
+  if (!t.sourceCodec) return "";
+  const codec = CODECS[t.sourceCodec] ?? t.sourceCodec.toUpperCase();
+  return t.sourceKbps ? `${codec} ${t.sourceKbps} kbit/s` : codec;
+}

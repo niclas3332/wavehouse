@@ -526,7 +526,7 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs, ref media
 	coverURL := info.Thumbnail
 	var isrc string
 	if item != nil && item.Source == "spotify" { // Spotify metadata is cleaner
-		tags = audio.Tags{Title: item.Title, Artist: item.Artist, Album: item.Album}
+		tags = audio.Tags{Title: item.Title, Artist: item.Artist, Album: item.Album, Genre: tags.Genre}
 		isrc = item.ISRC
 		if item.CoverURL != "" {
 			coverURL = item.CoverURL
@@ -638,12 +638,23 @@ func (s *Service) process(ctx context.Context, raw, work, coverURL, coverFile st
 		userPtr = &userID
 	}
 	var got string
+	var codec *string
+	var kbps, hz *int
+	if probe.Codec != "" {
+		codec = &probe.Codec
+	}
+	if probe.Kbps > 0 {
+		kbps = &probe.Kbps
+	}
+	if probe.SampleRate > 0 {
+		hz = &probe.SampleRate
+	}
 	err = s.Lib.Pool.QueryRow(ctx, `INSERT INTO tracks (id, title, artist, album, duration_ms, isrc, source, media_ref,
-			file_path, size_bytes, cover_path, trim_start_ms, trim_end_ms, added_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			file_path, size_bytes, cover_path, trim_start_ms, trim_end_ms, added_by, source_codec, source_kbps, source_hz, genre)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 		ON CONFLICT (media_ref) DO NOTHING RETURNING id`,
 		id, tags.Title, tags.Artist, tags.Album, final.DurationMs, isrcPtr, source, refPtr, rel, fi.Size(),
-		coverPtr, trim.StartMs, trim.EndMs, userPtr).Scan(&got)
+		coverPtr, trim.StartMs, trim.EndMs, userPtr, codec, kbps, hz, strings.TrimSpace(tags.Genre)).Scan(&got)
 	if err != nil {
 		os.Remove(out)
 		if cover != "" {
@@ -727,7 +738,7 @@ func (w *uploadWorker) process(ctx context.Context, a UploadArgs) (string, error
 		return "", err
 	}
 	defer os.RemoveAll(work)
-	tags := audio.Tags{Title: probe.Title, Artist: probe.Artist, Album: probe.Album}
+	tags := audio.Tags{Title: probe.Title, Artist: probe.Artist, Album: probe.Album, Genre: probe.Genre}
 	if tags.Title == "" { // "Artist - Title.mp3"
 		base := strings.TrimSuffix(a.FileName, filepath.Ext(a.FileName))
 		if artist, title, ok := strings.Cut(base, " - "); ok && tags.Artist == "" {

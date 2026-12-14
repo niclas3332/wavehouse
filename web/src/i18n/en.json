@@ -83,7 +83,8 @@
       "title": "Title",
       "artist": "Artist",
       "album": "Album",
-      "plays": "Most played"
+      "plays": "Most played",
+      "liked": "Recently liked"
     },
     "noResults": "Nothing found for “{{q}}”",
     "emptyTitle": "No songs yet",
@@ -109,7 +110,9 @@
     "delete": "Delete from library",
     "deleteTitle": "Delete this song?",
     "deleteText": "“{{title}}” and its file are removed for all users. Imported playlists will offer it for review again.",
-    "deleted": "Song deleted"
+    "deleted": "Song deleted",
+    "uploaded": "Uploaded",
+    "openAt": "Open at {{service}}"
   },
   "queue": {
     "title": "Queue",

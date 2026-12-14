@@ -8,7 +8,7 @@ import { CookiesForm } from "../components/CookiesForm";
 import { Confirm, Dialog, PageTitle, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { Bars } from "../components/Bars";
-import { bytes, dateTime, longDuration } from "../lib/format";
+import { bytes, dateTime, longDuration, quality } from "../lib/format";
 import { Ranked } from "./Stats";
 import { useUser } from "../lib/session";
 import { toast, toastError } from "../lib/toast";
@@ -453,7 +453,8 @@ function ServerStatsSections() {
                   <span className="min-w-0 flex-1 truncate">
                     {tr.title} <span className="text-muted">· {tr.artist}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{size(tr.sizeBytes)}</span>
+                                    <span className="hidden shrink-0 text-xs text-faint sm:inline">{quality(tr)}</span>
+                                    <span className="shrink-0 tabular-nums">{size(tr.sizeBytes)}</span>
                 </li>
               ))}
             </ol>

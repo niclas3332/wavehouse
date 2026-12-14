@@ -611,6 +611,44 @@ func (s *Service) soundcloudAlbumYtDlp(ctx context.Context, id string) (*AlbumPa
 	return out, nil
 }
 
+// SongPage returns the page of a song at its service (for a browser).
+// SoundCloud refs carry only the track id: its page is read from the API, or
+// the embedded player is used when that fails.
+func (s *Service) SongPage(ctx context.Context, ref media.Ref) (string, error) {
+	if ref.Service() != media.SoundCloud {
+		return ref.PageURL(), nil
+	}
+	return remember(s, "scpage|"+ref.ID(), func() (string, error) {
+		id, err := strconv.ParseInt(ref.ID(), 10, 64)
+		if err != nil {
+			return "", ErrInvalidID
+		}
+		t, err := direct.Call(s.Direct, ctx, media.SoundCloud, "song page", "embedded player", func() (*soundcloud.Track, error) {
+			return s.SoundCloud.Track(ctx, id)
+		})
+		if err != nil || t.PermalinkURL == "" {
+			return "https://w.soundcloud.com/player/?url=" + url.QueryEscape(ref.URL()), nil
+		}
+		return t.PermalinkURL, nil
+	})
+}
+
+// SoundCloudGenre returns the genre the uploader set for a SoundCloud track
+// ("" if none).
+func (s *Service) SoundCloudGenre(ctx context.Context, ref media.Ref) (string, error) {
+	id, err := strconv.ParseInt(ref.ID(), 10, 64)
+	if ref.Service() != media.SoundCloud || err != nil {
+		return "", ErrInvalidID
+	}
+	t, err := direct.Call(s.Direct, ctx, media.SoundCloud, "genre", "none", func() (*soundcloud.Track, error) {
+		return s.SoundCloud.Track(ctx, id)
+	})
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(t.Genre), nil
+}
+
 // ---------- matching ----------
 
 // MatchCandidates searches songs of SoundCloud or Bandcamp for the matcher:

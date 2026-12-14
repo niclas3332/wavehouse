@@ -319,6 +319,18 @@ func (c *Client) Playlist(ctx context.Context, id int64) (*Playlist, error) {
 	return &p, nil
 }
 
+// Track loads one track by id.
+func (c *Client) Track(ctx context.Context, id int64) (*Track, error) {
+	var list []Track
+	if err := c.get(ctx, "/tracks", url.Values{"ids": {strconv.FormatInt(id, 10)}}, &list); err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, fmt.Errorf("soundcloud: track %d not found", id)
+	}
+	return &list[0], nil
+}
+
 // Playable reports for each set whether at least one of its tracks can be
 // downloaded (false for empty sets). Sets list most tracks only by id: those
 // are loaded (50 per request) only for sets not decided by their full tracks.
