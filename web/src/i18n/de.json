@@ -146,7 +146,9 @@
     "mute": "Stumm",
     "unmute": "Ton an",
     "open": "Player öffnen",
-    "nowPlaying": "Läuft gerade"
+    "nowPlaying": "Läuft gerade",
+    "showControls": "Steuerung einblenden",
+    "hideControls": "Steuerung ausblenden"
   },
   "playlist": {
     "kind": "Playlist",

@@ -146,7 +146,9 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "open": "Open player",
-    "nowPlaying": "Now playing"
+    "nowPlaying": "Now playing",
+    "showControls": "Show controls",
+    "hideControls": "Hide controls"
   },
   "playlist": {
     "kind": "Playlist",

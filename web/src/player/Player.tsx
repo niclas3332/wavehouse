@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import {
   ChevronDown,
+  ChevronUp,
     ListMusic,
     MicVocal,
     Pause,
@@ -23,6 +24,7 @@ import { LikeButton } from "../components/TrackList";
 import { Cover } from "../components/ui";
 import { duration, quality, bpmText } from "../lib/format";
 import { LyricsView } from "./Lyrics";
+import type { Track } from "../api/types";
 import { currentTrack, usePlayer } from "./store";
 
 function Seek({ quiet, className }: { quiet?: boolean; className?: string }) {
@@ -298,6 +300,66 @@ function QueuePanel({ onClose }: { onClose: () => void }) {
   );
 }
 
+function PlayButton() {
+  const { t } = useTranslation();
+  const playing = usePlayer((s) => s.playing);
+  return (
+    <button
+      className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-night"
+      aria-label={playing ? t("player.pause") : t("player.play")}
+      onClick={() => usePlayer.getState().toggle()}
+    >
+      {playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 translate-x-px fill-current" />}
+    </button>
+  );
+}
+
+/** Title, linked artist and album, source and quality; compact: for the desktop bar. */
+function TrackInfo({ track, onNavigate, compact }: { track: Track; onNavigate: () => void; compact?: boolean }) {
+  return (
+    <div className={clsx("flex min-w-0 flex-1 items-start gap-3", !compact && "justify-between")}>
+      <div className="min-w-0">
+        <h2
+          className={clsx(
+            "font-display font-extrabold [overflow-wrap:anywhere]",
+            compact
+              ? "truncate text-2xl leading-tight tracking-[-0.02em]"
+              : "line-clamp-2 text-[clamp(1.75rem,7vw,2.5rem)] leading-[1.05] tracking-[-0.03em]",
+          )}
+          title={track.title}
+        >
+          {track.title}
+        </h2>
+        {track.artist && (
+          <Link
+            to={`/artist?name=${encodeURIComponent(track.artist)}`}
+            onClick={onNavigate}
+            className={clsx("block truncate text-muted hover:text-ink hover:underline", compact ? "text-base" : "mt-1 text-lg")}
+          >
+            {track.artist}
+          </Link>
+        )}
+        {track.album && (
+          <Link
+            to={`/album?name=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artist)}`}
+            onClick={onNavigate}
+            className="block truncate text-sm text-faint hover:text-ink hover:underline"
+          >
+            {track.album}
+          </Link>
+        )}
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
+          <Origin track={track} />
+          {quality(track) && <span>{quality(track)}</span>}
+          {track.genre && <span>{track.genre}</span>}
+          {bpmText(track) && <span>{bpmText(track)}</span>}
+        </div>
+      </div>
+      <LikeButton track={track} big />
+    </div>
+  );
+}
+
 /** Full-screen player: the one loud moment of the app. */
 export function NowPlaying() {
   const { t } = useTranslation();
@@ -308,6 +370,7 @@ export function NowPlaying() {
     const [showQueue, setShowQueue] = useState(false);
     const showLyrics = usePlayer((s) => s.lyricsOpen);
     const setLyrics = usePlayer((s) => s.setLyrics);
+  const [controlsOpen, setControlsOpen] = useState(false);
     useEffect(() => {
       if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -315,6 +378,14 @@ export function NowPlaying() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
   if (!open || !track) return null;
+  const panel = showQueue ? (
+    <div className="h-full overflow-y-auto scroll-thin">
+      <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
+      <QueueList onPick={() => setShowQueue(false)} />
+    </div>
+  ) : showLyrics ? (
+    <LyricsView key={track.id} trackId={track.id} />
+  ) : null;
   return (
     <div
       role="dialog"
@@ -367,68 +438,71 @@ export function NowPlaying() {
                 </div>
               </div>
 
-      <div className="relative mx-auto flex min-h-0 w-full max-w-[min(30rem,calc(46dvh+3rem))] flex-1 flex-col justify-center gap-6 overflow-hidden px-6 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] md:pb-10">
-        {showQueue ? (
-          <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-            <h2 className="mb-2 text-lg font-bold">{t("queue.upNext")}</h2>
-            <QueueList onPick={() => setShowQueue(false)} />
-          </div>
-        ) : showLyrics ? (
-          <div className="min-h-0 flex-1">
-            <LyricsView key={track.id} trackId={track.id} />
-          </div>
+      {/* phone: one column; with lyrics or queue the controls fold into one line */}
+      <div className="relative flex min-h-0 flex-1 flex-col justify-center gap-6 px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:hidden">
+        {panel ? (
+          <div className="min-h-0 flex-1">{panel}</div>
         ) : (
           <Cover
             trackId={track.hasCover ? track.id : null}
-            className="mx-auto aspect-square w-full max-w-[min(100%,46dvh)] shrink-0 rounded-2xl shadow-2xl shadow-black/50"
+            className="mx-auto aspect-square w-full max-w-[46dvh] rounded-2xl shadow-2xl shadow-black/50"
           />
         )}
-        <div className="shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2
-                className="line-clamp-2 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.05] font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]"
-                title={track.title}
-              >
-                {track.title}
-              </h2>
-              {track.artist && (
-                <Link
-                  to={`/artist?name=${encodeURIComponent(track.artist)}`}
-                  onClick={() => setOpen(false)}
-                  className="mt-1 block truncate text-lg text-muted hover:text-ink hover:underline"
-                >
-                  {track.artist}
-                </Link>
-              )}
-              {track.album && (
-                <Link
-                  to={`/album?name=${encodeURIComponent(track.album)}&artist=${encodeURIComponent(track.artist)}`}
-                  onClick={() => setOpen(false)}
-                  className="block truncate text-sm text-faint hover:text-ink hover:underline"
-                >
-                  {track.album}
-                </Link>
-              )}
+        {panel && !controlsOpen ? (
+          <div className="shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{track.title}</div>
+                <div className="truncate text-sm text-muted">{track.artist}</div>
+              </div>
+              <PlayButton />
+              <button className="icon-btn" aria-label={t("player.showControls")} onClick={() => setControlsOpen(true)}>
+                <ChevronUp className="size-5" />
+              </button>
             </div>
-            <LikeButton track={track} big />
+            <Seek quiet className="mt-2" />
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
-            <Origin track={track} />
-            {quality(track) && <span>{quality(track)}</span>}
-            {track.genre && <span>{track.genre}</span>}
-            {bpmText(track) && <span>{bpmText(track)}</span>}
+        ) : (
+          <div className="shrink-0">
+            {panel && (
+              <div className="-mt-2 mb-1 flex justify-center">
+                <button className="icon-btn" aria-label={t("player.hideControls")} onClick={() => setControlsOpen(false)}>
+                  <ChevronDown className="size-5" />
+                </button>
+              </div>
+            )}
+            <TrackInfo track={track} onNavigate={() => setOpen(false)} />
+            <div className="mt-5">
+              <Seek />
+              <Times className="-mt-0.5" />
+            </div>
+            <div className="mt-3">
+              <Controls big />
+            </div>
           </div>
-          <div className="mt-5">
-            <Seek />
-            <Times className="-mt-0.5" />
-          </div>
-          <div className="mt-3">
-            <Controls big />
-          </div>
-          <div className="mt-4 hidden justify-center md:flex">
-            <Volume />
-          </div>
+        )}
+      </div>
+
+      {/* desktop: the cover as large as the height allows, lyrics or queue beside it, controls across the bottom */}
+      <div className="relative hidden min-h-0 flex-1 gap-12 px-10 pt-6 pb-8 md:flex">
+        <div className={clsx("flex min-h-0 min-w-0 items-center", panel ? "w-[45%] justify-end" : "flex-1 justify-center")}>
+          <Cover
+            trackId={track.hasCover ? track.id : null}
+            className="aspect-square max-h-full w-full max-w-[min(100%,calc(100dvh-16rem))] rounded-2xl shadow-2xl shadow-black/50"
+          />
+        </div>
+        {panel && <div className="min-h-0 min-w-0 flex-1 lg:pr-[5%]">{panel}</div>}
+      </div>
+      <div className="relative hidden grid-cols-[minmax(0,1fr)_minmax(0,40rem)_minmax(0,1fr)] items-center gap-8 px-10 pb-8 md:grid">
+        <div className="flex min-w-0 items-center gap-3">
+          <TrackInfo track={track} onNavigate={() => setOpen(false)} compact />
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <Controls />
+          <SeekRow />
+        </div>
+        <div className="flex justify-end">
+          <Volume />
         </div>
       </div>
     </div>
