@@ -54,6 +54,8 @@ type Info struct {
 	Extractor   string   `json:"extractor_key"` // Youtube, Soundcloud, Bandcamp
 	Genres      []string `json:"genres"`
 	UploaderURL string   `json:"uploader_url"`
+	ABR         float64  `json:"abr"`    // audio bitrate in kbit/s (0: unknown)
+	ACodec      string   `json:"acodec"` // audio codec
 	Thumbnails  []struct {
 		URL   string `json:"url"`
 		Width int    `json:"width"`

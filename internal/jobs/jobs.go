@@ -20,6 +20,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/niclas3332/wavehouse/internal/audio"
+	"github.com/niclas3332/wavehouse/internal/catalog"
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/direct"
 	"github.com/niclas3332/wavehouse/internal/events"
@@ -54,6 +55,8 @@ type Service struct {
 	Log    *slog.Logger
 	OAuth  *oauth2.Config  // Spotify source (nil when not configured)
 	Direct *direct.Tracker // failures of the web APIs (may be nil)
+	// Catalog searches SoundCloud and Bandcamp for the matcher (nil: YouTube only).
+	Catalog *catalog.Service
 
 	client *river.Client[pgx.Tx]
 

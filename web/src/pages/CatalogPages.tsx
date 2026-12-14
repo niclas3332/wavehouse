@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, ListPlus, Plus } from "lucide-react";
+import { Check, ExternalLink, ListPlus, Lock, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
@@ -39,12 +39,12 @@ function OpenAt({ service, url }: { service: Service; url: string }) {
   );
 }
 
-/** Adds every song of a list that is not in the library yet. */
+/** Adds every song of a list that is not in the library yet (and can be added). */
 function AddAll({ songs }: { songs: CatalogSong[] }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const states = useMediaStates(songs);
-  const missing = songs.filter((s) => !states?.[s.ref]);
+  const missing = songs.filter((s) => !states?.[s.ref] && !s.unavailable);
   const run = useMutation({
     mutationFn: () =>
       api.importSongs(missing.map((s) => ({ ref: s.ref, title: s.title, artist: s.artist, durationMs: s.durationMs, cover: s.cover }))),
@@ -54,8 +54,8 @@ function AddAll({ songs }: { songs: CatalogSong[] }) {
     },
     onError: (e) => toastError(errorText(e)),
   });
-  if (songs.length === 0) return null;
-  if (states && missing.length === 0)
+    if (songs.length === 0 || songs.every((s) => s.unavailable)) return null;
+    if (states && missing.length === 0)
     return (
       <span className="btn text-mint">
         <Check className="size-4" /> {t("catalog.allAdded")}
@@ -113,10 +113,11 @@ export function CatalogArtistPage() {
           </div>
         </div>
       </header>
-      {songs.length > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-3 text-2xl font-bold">{t("catalog.songs")}</h2>
-          <CatalogSongList songs={shown} />
+            {songs.length > 0 && (
+              <section className="mb-10">
+                <h2 className="mb-3 text-2xl font-bold">{t("catalog.songs")}</h2>
+                <Protected songs={songs} />
+                <CatalogSongList songs={shown} />
           {songs.length > 10 && (
             <button className="btn btn-ghost mt-2 text-sm text-muted" onClick={() => setAll(!all)}>
               {all ? t("catalog.showLess") : t("catalog.showAllSongs", { count: songs.length })}
@@ -213,7 +214,26 @@ export function CatalogAlbumPage() {
           </div>
         </div>
       </header>
-      <CatalogSongList songs={songs} showAlbum={false} />
-    </div>
-  );
-}
+            <Protected songs={songs} />
+            <CatalogSongList songs={songs} showAlbum={false} />
+          </div>
+        );
+      }
+
+      /** Explains songs that can be heard but not added (DRM, preview, blocked). */
+      function Protected({ songs }: { songs: CatalogSong[] }) {
+        const { t } = useTranslation();
+        const locked = songs.filter((s) => s.unavailable);
+        if (locked.length === 0) return null;
+        const all = locked.length === songs.length;
+        const drm = locked.some((s) => s.unavailable === "drm");
+        return (
+          <p className="mb-5 flex max-w-prose items-start gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+            <Lock className="mt-0.5 size-4 shrink-0 text-faint" />
+            <span>
+              {all ? t("catalog.protected.all") : t("catalog.protected.some", { count: locked.length, total: songs.length })}{" "}
+              {drm ? t("catalog.protected.drm") : t("catalog.protected.other")}
+            </span>
+          </p>
+        );
+      }

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
-import type { Candidate, ExternalItem } from "../api/types";
+import { SERVICES, type Candidate, type ExternalItem, type Service } from "../api/types";
+import { ServiceBadge } from "../components/catalog";
 import { PauseBanner } from "../components/PauseBanner";
 import { Cover, Empty, PageTitle, Spinner, StatusDot, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
@@ -198,6 +199,12 @@ function ReviewCard({ it }: { it: ExternalItem }) {
   );
 }
 
+/** The service of a media ref (youtube:…, soundcloud:…, bandcamp:…). */
+function service(ref: string): Service | null {
+  const s = ref.split(":")[0];
+  return (SERVICES as string[]).includes(s) ? (s as Service) : null;
+}
+
 function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => void; busy: boolean }) {
   const { t } = useTranslation();
   const diff = Math.round(c.diffMs / 1000);
@@ -206,10 +213,14 @@ function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => voi
       <Cover src={c.thumbnail || null} className="size-10 rounded" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium">{c.title}</div>
-        <div className="truncate text-xs text-muted">
-          {[c.artist, c.album].filter(Boolean).join(" · ")}
-        </div>
-      </div>
+                <div className="truncate text-xs text-muted">
+                  {[c.artist, c.album].filter(Boolean).join(" · ")}
+                </div>
+                <div className="mt-0.5 flex items-center gap-2 text-xs text-faint">
+                  {service(c.ref) && <ServiceBadge service={service(c.ref)!} />}
+                  {!!c.bitrate && <span title={t("downloads.quality")}>{`${(c.codec ?? "").toUpperCase()} ${c.bitrate} kbit/s`.trim()}</span>}
+                </div>
+              </div>
       <div className="hidden shrink-0 text-right text-xs sm:block">
         <div className="tabular-nums">{duration(c.durationMs)}</div>
         <div className={clsx("tabular-nums", c.withinTolerance ? "text-mint" : "text-coral")}>
@@ -230,7 +241,7 @@ function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => voi
         target="_blank"
         rel="noreferrer"
         className="icon-btn"
-        aria-label={t("downloads.openYoutube")}
+                aria-label={service(c.ref) ? t("catalog.openAt", { service: t(`service.${service(c.ref)}`) }) : t("downloads.openYoutube")}
       >
         <ExternalLink className="size-4" />
       </a>

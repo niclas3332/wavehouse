@@ -47,6 +47,18 @@ type Settings struct {
 	DownloadWaitMinSeconds int `json:"downloadWaitMinSeconds"` // random wait between two downloads ...
 	DownloadWaitMaxSeconds int `json:"downloadWaitMaxSeconds"` // ... of the same service
 	RateLimitPauseMinutes  int `json:"rateLimitPauseMinutes"`  // pause of a service after a rate limit
+
+	MatchServices []string `json:"matchServices"` // services the matcher searches (youtube, soundcloud, bandcamp)
+}
+
+// Matches reports whether the matcher searches a service.
+func (s *Settings) Matches(service string) bool {
+	for _, x := range s.MatchServices {
+		if x == service {
+			return true
+		}
+	}
+	return false
 }
 
 // Matcher returns the matcher settings.
@@ -60,10 +72,12 @@ func (s *Service) GetSettings(ctx context.Context) (*Settings, error) {
 	var st Settings
 	err := s.Pool.QueryRow(ctx, `SELECT tolerance_percent::float8, tolerance_min_seconds::float8, min_match_score,
 		silence_threshold_db::float8, silence_min_seconds::float8, sync_interval_hours,
-		parallel_downloads, download_wait_min_seconds, download_wait_max_seconds, rate_limit_pause_minutes FROM app_settings`).
+		parallel_downloads, download_wait_min_seconds, download_wait_max_seconds, rate_limit_pause_minutes, match_services
+		FROM app_settings`).
 		Scan(&st.TolerancePercent, &st.ToleranceMinSeconds, &st.MinMatchScore, &st.SilenceThresholdDB,
 			&st.SilenceMinSeconds, &st.SyncIntervalHours,
-			&st.ParallelDownloads, &st.DownloadWaitMinSeconds, &st.DownloadWaitMaxSeconds, &st.RateLimitPauseMinutes)
+			&st.ParallelDownloads, &st.DownloadWaitMinSeconds, &st.DownloadWaitMaxSeconds, &st.RateLimitPauseMinutes,
+			&st.MatchServices)
 	return &st, err
 }
 
@@ -71,9 +85,11 @@ func (s *Service) GetSettings(ctx context.Context) (*Settings, error) {
 func (s *Service) SaveSettings(ctx context.Context, st *Settings) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE app_settings SET tolerance_percent = $1, tolerance_min_seconds = $2,
 		min_match_score = $3, silence_threshold_db = $4, silence_min_seconds = $5, sync_interval_hours = $6,
-		parallel_downloads = $7, download_wait_min_seconds = $8, download_wait_max_seconds = $9, rate_limit_pause_minutes = $10`,
+		parallel_downloads = $7, download_wait_min_seconds = $8, download_wait_max_seconds = $9, rate_limit_pause_minutes = $10,
+		match_services = $11`,
 		st.TolerancePercent, st.ToleranceMinSeconds, st.MinMatchScore, st.SilenceThresholdDB, st.SilenceMinSeconds,
-		st.SyncIntervalHours, st.ParallelDownloads, st.DownloadWaitMinSeconds, st.DownloadWaitMaxSeconds, st.RateLimitPauseMinutes)
+		st.SyncIntervalHours, st.ParallelDownloads, st.DownloadWaitMinSeconds, st.DownloadWaitMaxSeconds, st.RateLimitPauseMinutes,
+		st.MatchServices)
 	return err
 }
 

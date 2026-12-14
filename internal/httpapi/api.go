@@ -16,6 +16,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/images"
 	"github.com/niclas3332/wavehouse/internal/jobs"
 	"github.com/niclas3332/wavehouse/internal/library"
+	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 )
 
@@ -289,6 +290,19 @@ func (a *API) saveSettings(w http.ResponseWriter, r *http.Request) error {
 	case st.RateLimitPauseMinutes < 1 || st.RateLimitPauseMinutes > 24*60:
 		return BadRequest("rateLimitPauseMinutes: 1-1440")
 	}
+	services := []string{}
+	for _, x := range media.Services { // known services, in search order, once
+		for _, y := range st.MatchServices {
+			if x == y {
+				services = append(services, x)
+				break
+			}
+		}
+	}
+	if len(services) == 0 || len(services) != len(st.MatchServices) {
+		return BadRequest("matchServices: at least one of youtube, soundcloud, bandcamp, each once")
+	}
+	st.MatchServices = services
 	if err := a.Lib.SaveSettings(r.Context(), &st); err != nil {
 		return err
 	}

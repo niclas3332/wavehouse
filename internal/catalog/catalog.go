@@ -40,6 +40,9 @@ type Song struct {
 	URL        string `json:"url"`              // page at the service
 	Preview    string `json:"preview"`          // embedded player of the service
 	Stream     string `json:"stream,omitempty"` // direct audio for the own preview player (Bandcamp)
+	// Unavailable says why the song cannot be added: drm, preview (30 s
+	// only), blocked (not in this country). It can still be previewed.
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // Album is an album, single or EP at a service.
@@ -326,9 +329,10 @@ func soundcloudPreview(id string) string {
 		"&auto_play=true&visual=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&color=%237f97ff"
 }
 
-// soundcloudTrack converts a track of the web API (ok=false: not loadable).
+// soundcloudTrack converts a track of the web API; tracks that cannot be
+// downloaded are kept and marked (ok=false only without duration).
 func soundcloudTrack(t soundcloud.Track) (Song, bool) {
-	if !t.Loadable() {
+	if t.ID <= 0 || t.Duration <= 0 {
 		return Song{}, false
 	}
 	id := strconv.FormatInt(t.ID, 10)
@@ -341,7 +345,8 @@ func soundcloudTrack(t soundcloud.Track) (Song, bool) {
 		album = t.Publisher.AlbumTitle
 	}
 	return Song{Ref: media.NewRef(media.SoundCloud, id).String(), Service: media.SoundCloud, Title: t.Title, Artist: t.Artist(),
-		ArtistID: artistID, Album: album, DurationMs: t.Duration, Cover: t.Cover(), URL: t.PermalinkURL, Preview: soundcloudPreview(id)}, true
+		ArtistID: artistID, Album: album, DurationMs: t.Duration, Cover: t.Cover(), URL: t.PermalinkURL, Preview: soundcloudPreview(id),
+		Unavailable: t.Restriction()}, true
 }
 
 func soundcloudArtist(u soundcloud.User) Artist {
@@ -585,6 +590,75 @@ func (s *Service) soundcloudAlbumYtDlp(ctx context.Context, id string) (*AlbumPa
 		out.Album.Title = "SoundCloud"
 	}
 	return out, nil
+}
+
+// ---------- matching ----------
+
+// MatchCandidates searches songs of SoundCloud or Bandcamp for the matcher:
+// only songs that can be downloaded, with duration and estimated quality
+// (ABR in kbit/s, ACodec). The web API is used first, for SoundCloud yt-dlp
+// when it fails.
+func (s *Service) MatchCandidates(ctx context.Context, service, q string, n int) ([]ytdlp.Info, error) {
+	switch service {
+	case media.SoundCloud:
+		list, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search songs (matching)", "yt-dlp", func() ([]soundcloud.Track, error) {
+			return s.SoundCloud.SearchTracks(ctx, q, n)
+		})
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			list, err := s.Yt.List(ctx, fmt.Sprintf("scsearch%d:%s", n, q), n, true, nil)
+			for i := range list {
+				list[i].Extractor = "Soundcloud"
+			}
+			return list, err
+		}
+		out := []ytdlp.Info{}
+		for _, t := range list {
+			if !t.Loadable() {
+				continue
+			}
+			kbps, codec := t.Quality()
+			info := ytdlp.Info{ID: strconv.FormatInt(t.ID, 10), Extractor: "Soundcloud", Title: t.Title, Uploader: t.User.Username,
+				Duration: float64(t.Duration) / 1000, Thumbnail: t.Cover(), WebpageURL: t.PermalinkURL, ABR: float64(kbps), ACodec: codec,
+				UploaderURL: "https://soundcloud.com/" + t.User.Permalink}
+			if t.Publisher != nil && strings.TrimSpace(t.Publisher.Artist) != "" {
+				info.Artists = []string{strings.TrimSpace(t.Publisher.Artist)}
+				info.Album = t.Publisher.AlbumTitle
+			}
+			out = append(out, info)
+		}
+		return out, nil
+	case media.Bandcamp:
+		list, err := direct.Call(s.Direct, ctx, media.Bandcamp, "search songs (matching)", "", func() ([]bandcamp.Result, error) {
+			return s.Bandcamp.Search(ctx, q, bandcamp.Tracks)
+		})
+		if err != nil {
+			return nil, err
+		}
+		out := []ytdlp.Info{}
+		for _, x := range list {
+			if len(out) == n {
+				break
+			}
+			ref, ok := media.ParseRef(x.URL)
+			if !ok {
+				continue
+			}
+			// the search has no durations: one request per result (cached)
+			t, err := s.bandcampTrack(ctx, x.BandID, x.ID)
+			if err != nil || len(t.Tracks) == 0 || t.Tracks[0].Duration <= 0 || !t.Tracks[0].Playable {
+				continue
+			}
+			// yt-dlp loads Bandcamp's free stream: MP3, 128 kbit/s
+			out = append(out, ytdlp.Info{ID: ref.ID(), Extractor: "Bandcamp", Title: x.Name, Artists: []string{x.BandName},
+				Album: x.Album, Duration: t.Tracks[0].Duration, Thumbnail: bandcamp.ArtURL(x.ArtID), WebpageURL: x.URL,
+				ABR: 128, ACodec: "mp3"})
+		}
+		return out, nil
+	}
+	return nil, ErrUnsupported
 }
 
 // ---------- Bandcamp ----------

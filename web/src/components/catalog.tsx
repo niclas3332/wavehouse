@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, ExternalLink, Pause, Play, Plus, RotateCw, UserRound, X } from "lucide-react";
+import { Check, ExternalLink, Lock, Pause, Play, Plus, RotateCw, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -78,9 +78,10 @@ function CatalogSongRow({
   const openPreview = usePreview((s) => s.open);
   return (
     <li className={clsx("group flex items-center gap-3 rounded-xl px-2 py-1.5", previewing ? "bg-raised" : "hover:bg-surface")}>
-      <button
-        className="relative size-12 shrink-0 overflow-hidden rounded-md"
-        aria-label={previewing ? t("catalog.stopPreview") : t("catalog.preview", { title: song.title })}
+            <button
+              className="relative size-12 shrink-0 overflow-hidden rounded-md disabled:cursor-not-allowed"
+              disabled={song.unavailable === "blocked"}
+              aria-label={previewing ? t("catalog.stopPreview") : t("catalog.preview", { title: song.title })}
         aria-pressed={previewing}
         title={previewing ? t("catalog.stopPreview") : t("catalog.previewHint")}
         onClick={() => openPreview(song)}
@@ -96,7 +97,9 @@ function CatalogSongRow({
         </span>
       </button>
       <div className="min-w-0 flex-1">
-        <div className={clsx("truncate font-medium", previewing && "text-accent")}>{song.title}</div>
+                <div className={clsx("truncate font-medium", previewing && "text-accent", song.unavailable && !previewing && "text-muted")}>
+                  {song.title}
+                </div>
         <div className="flex min-w-0 items-center gap-2 text-sm text-muted">
           {song.artistId ? (
             <Link to={artistHref(song.service, song.artistId)} className="truncate hover:text-ink hover:underline">
@@ -112,6 +115,21 @@ function CatalogSongRow({
       <span className="hidden w-11 text-right text-sm text-faint tabular-nums sm:block">{song.durationMs ? duration(song.durationMs) : ""}</span>
       <AddSong song={song} state={state} />
     </li>
+  );
+}
+
+/** Why a song cannot be added (DRM, preview only, blocked), in place of the add button. */
+export function Unavailable({ reason, compact }: { reason: NonNullable<CatalogSong["unavailable"]>; compact?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-faint"
+      title={t(`catalog.unavailable.${reason}Text`)}
+      aria-label={t(`catalog.unavailable.${reason}Text`)}
+    >
+      <Lock className="size-3.5" />
+      {!compact && <span>{t(`catalog.unavailable.${reason}`)}</span>}
+    </span>
   );
 }
 
@@ -150,7 +168,8 @@ export function AddSong({ song, state, compact }: { song: CatalogSong; state?: M
       </span>
     );
   }
-  if (busy(state) || add.isPending) {
+    if (song.unavailable && !state?.trackId) return <Unavailable reason={song.unavailable} compact={compact} />;
+    if (busy(state) || add.isPending) {
     return (
       <span className="flex size-9 items-center justify-center text-accent" title={t(`status.${state?.status ?? "downloading"}`)}>
         <Spinner />

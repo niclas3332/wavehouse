@@ -1,6 +1,8 @@
-// Package matcher picks the YouTube video that fits a Spotify track: the
-// duration must be within the tolerance; title, artists and unwanted
-// versions (live, remix, …) decide the score.
+// Package matcher picks the song of a music service (YouTube Music,
+// SoundCloud, Bandcamp) that fits a Spotify track: the duration must be
+// within the tolerance; title, artists and unwanted versions (live, remix, …)
+// decide the score. Among the songs that fit about as well as the best one,
+// the one with the best audio quality wins.
 package matcher
 
 import (
@@ -12,6 +14,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/niclas3332/wavehouse/internal/media"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 )
 
@@ -41,6 +44,9 @@ type Candidate struct {
 	Score           int    `json:"score"`
 	DiffMs          int    `json:"diffMs"`
 	WithinTolerance bool   `json:"withinTolerance"`
+	Bitrate         int    `json:"bitrate"` // estimated kbit/s of the download
+	Codec           string `json:"codec"`   // aac, mp3, opus
+	Quality         int    `json:"quality"` // bitrate weighted by codec (MP3 counts less than AAC)
 }
 
 // ToleranceMs is the allowed duration difference for a track.
@@ -83,6 +89,62 @@ func Best(ranked []Candidate, s Settings) *Candidate {
 	return &ranked[0]
 }
 
+// QualityWindow is how many points below the best score a candidate may be
+// and still win by better audio quality.
+const QualityWindow = 5
+
+// Pick returns the candidate to download: of the candidates that pass (see
+// Best) and score at most QualityWindow points below the best one, the one
+// with the best quality; on equal quality the better score.
+func Pick(ranked []Candidate, s Settings) *Candidate {
+	best := Best(ranked, s)
+	if best == nil {
+		return nil
+	}
+	pick := best
+	for i := range ranked {
+		c := &ranked[i]
+		if !c.WithinTolerance || c.Score < s.MinScore || c.Score < best.Score-QualityWindow {
+			continue
+		}
+		if c.Quality > pick.Quality {
+			pick = c
+		}
+	}
+	return pick
+}
+
+// estimate returns the expected bitrate and codec of a download. yt-dlp
+// loads "bestaudio[ext=m4a]": AAC 128 kbit/s on YouTube (256 with Premium
+// cookies, not known here), MP3 128 on Bandcamp; SoundCloud results carry
+// their best stream.
+func estimate(info *ytdlp.Info) (int, string) {
+	if info.ABR > 0 {
+		return int(math.Round(info.ABR)), info.ACodec
+	}
+	switch info.Ref().Service() {
+	case media.YouTube:
+		return 128, "aac"
+	case media.Bandcamp:
+		return 128, "mp3"
+	case media.SoundCloud:
+		return 128, "mp3" // unknown (yt-dlp search result): the common stream
+	}
+	return 0, ""
+}
+
+// weight turns bitrate and codec into one number: MP3 needs about 15 % more
+// bitrate than AAC for the same sound, Opus about 30 % less.
+func weight(kbps int, codec string) int {
+	switch codec {
+	case "mp3":
+		return int(math.Round(float64(kbps) * 0.85))
+	case "opus":
+		return int(math.Round(float64(kbps) * 1.3))
+	}
+	return kbps
+}
+
 // unwanted marks other versions of a song; they count only when the target
 // title does not contain the word itself.
 var unwanted = []string{"live", "cover", "remix", "karaoke", "instrumental", "sped up", "slowed", "nightcore",
@@ -92,6 +154,8 @@ var unwanted = []string{"live", "cover", "remix", "karaoke", "instrumental", "sp
 func score(t Target, info *ytdlp.Info, s Settings) Candidate {
 	c := Candidate{Ref: info.Ref().String(), URL: info.PageURL(), Title: info.TrackTitle(), Artist: info.ArtistName(), Album: info.Album,
 		DurationMs: info.DurationMs(), Thumbnail: info.Thumbnail}
+	c.Bitrate, c.Codec = estimate(info)
+	c.Quality = weight(c.Bitrate, c.Codec)
 	c.DiffMs = abs(c.DurationMs - t.DurationMs)
 	tol := s.ToleranceMs(t.DurationMs)
 	c.WithinTolerance = t.DurationMs > 0 && c.DiffMs <= tol

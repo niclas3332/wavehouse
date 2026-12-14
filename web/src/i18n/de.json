@@ -281,7 +281,22 @@
     "showLess": "Weniger zeigen",
     "artistEmpty": "Von diesem Künstler gibt es hier nichts zum Abspielen.",
     "searchThere": "Nicht in deiner Bibliothek? „{{q}}“ bei den Musikdiensten suchen",
-    "previewPosition": "Position in „{{title}}“"
+    "previewPosition": "Position in „{{title}}“",
+    "unavailable": {
+      "drm": "DRM",
+      "drmText": "SoundCloud schützt diesen Song mit DRM: Du kannst ihn hier anhören, aber er lässt sich nicht herunterladen.",
+      "preview": "Nur Vorschau",
+      "previewText": "SoundCloud gibt von diesem Song nur eine 30-Sekunden-Vorschau (SoundCloud Go+). Er lässt sich nicht herunterladen.",
+      "blocked": "Nicht verfügbar",
+      "blockedText": "Dieser Song ist in deinem Land nicht verfügbar."
+    },
+    "protected": {
+      "all": "Keinen dieser Songs kann wavehouse hinzufügen.",
+      "some_one": "{{count}} von {{total}} Songs kann wavehouse nicht hinzufügen.",
+      "some_other": "{{count}} von {{total}} Songs kann wavehouse nicht hinzufügen.",
+      "drm": "Der Künstler schützt sie auf SoundCloud mit DRM: Du kannst sie hier anhören, aber niemand kann sie herunterladen.",
+      "other": "SoundCloud bietet von ihnen nur eine Vorschau an oder sperrt sie in deinem Land."
+    }
   },
   "downloads": {
     "sub": "Songs, die gesucht oder geladen werden oder deine Entscheidung brauchen. Die Liste aktualisiert sich live.",
@@ -308,7 +323,8 @@
     "openYoutube": "Auf YouTube Music öffnen",
     "failedEmptyTitle": "Keine fehlgeschlagenen Downloads",
     "cookiesHint": "YouTube hat den Download blockiert. Eine aktuelle cookies.txt in den Einstellungen hilft meistens.",
-    "doneEmpty": "Noch nichts geladen."
+    "doneEmpty": "Noch nichts geladen.",
+    "quality": "Qualität"
   },
   "pause": {
     "text": "{{service}} begrenzt gerade die Anfragen. Wartende Songs laden um {{time}} automatisch weiter.",
@@ -418,7 +434,9 @@
       "downloadWaitMaxSeconds": "Pause zwischen Downloads, bis (s)",
       "downloadWaitMaxSecondsHint": "Längere Pausen wirken mehr wie ein Mensch, der Musik hört.",
       "rateLimitPauseMinutes": "Pause nach einem Rate-Limit (min)",
-      "rateLimitPauseMinutesHint": "YouTube sperrt meist bis zu einer Stunde."
+      "rateLimitPauseMinutesHint": "YouTube sperrt meist bis zu einer Stunde.",
+      "matchServices": "Songs suchen bei",
+      "matchServicesHint": "Songs aus YourSpotify- und Spotify-Playlists werden bei diesen Diensten gesucht. Von den Treffern, die etwa gleich gut passen, wird der mit der besten Tonqualität geladen (SoundCloud AAC 160 kbit/s, dann YouTube AAC 128, dann MP3 128)."
     },
     "ytdlpText": "Lädt das Audio von YouTube. YouTube ändert sich oft, deshalb aktualisiert wavehouse yt-dlp bei jedem Start.",
     "ytdlpVersion": "Installierte Version",

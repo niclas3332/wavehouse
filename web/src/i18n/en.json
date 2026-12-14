@@ -281,7 +281,22 @@
     "showLess": "Show less",
     "artistEmpty": "This artist has nothing to play here.",
     "searchThere": "Not in your library? Search “{{q}}” on the music services",
-    "previewPosition": "Position in “{{title}}”"
+    "previewPosition": "Position in “{{title}}”",
+    "unavailable": {
+      "drm": "DRM",
+      "drmText": "SoundCloud protects this song with DRM: you can listen to it here, but it cannot be downloaded.",
+      "preview": "Preview only",
+      "previewText": "SoundCloud only gives a 30 second preview of this song (SoundCloud Go+). It cannot be downloaded.",
+      "blocked": "Not available",
+      "blockedText": "This song is not available in your country."
+    },
+    "protected": {
+      "all": "None of these songs can be added.",
+      "some_one": "{{count}} of {{total}} songs cannot be added.",
+      "some_other": "{{count}} of {{total}} songs cannot be added.",
+      "drm": "The artist protects them with DRM on SoundCloud: you can listen to them here, but nobody can download them.",
+      "other": "SoundCloud only offers a preview of them or blocks them in your country."
+    }
   },
   "downloads": {
     "sub": "Songs that are searched, downloaded or need your decision. The list updates live.",
@@ -308,7 +323,8 @@
     "openYoutube": "Open on YouTube Music",
     "failedEmptyTitle": "No failed downloads",
     "cookiesHint": "YouTube blocked the download. A current cookies.txt in the settings usually helps.",
-    "doneEmpty": "Nothing downloaded yet."
+    "doneEmpty": "Nothing downloaded yet.",
+    "quality": "Quality"
   },
   "pause": {
     "text": "{{service}} limits requests right now. Waiting songs continue automatically at {{time}}.",
@@ -418,7 +434,9 @@
       "downloadWaitMaxSeconds": "Wait between downloads, to (s)",
       "downloadWaitMaxSecondsHint": "Longer waits look more like a person listening.",
       "rateLimitPauseMinutes": "Pause after a rate limit (min)",
-      "rateLimitPauseMinutesHint": "YouTube usually blocks for up to an hour."
+      "rateLimitPauseMinutesHint": "YouTube usually blocks for up to an hour.",
+      "matchServices": "Search songs on",
+      "matchServicesHint": "Songs of YourSpotify and Spotify playlists are searched on these services. Of the results that fit about equally well, the one with the best audio quality is downloaded (SoundCloud AAC 160 kbit/s, then YouTube AAC 128, then MP3 128)."
     },
     "ytdlpText": "Downloads YouTube audio. YouTube changes often; wavehouse updates yt-dlp at every start.",
     "ytdlpVersion": "Installed version",

@@ -3,7 +3,7 @@ import { CircleCheck, KeyRound, ShieldCheck, Trash2, TriangleAlert, UserPlus } f
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
-import type { Settings, User } from "../api/types";
+import { SERVICES, type Settings, type User } from "../api/types";
 import { CookiesForm } from "../components/CookiesForm";
 import { Confirm, Dialog, PageTitle, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
@@ -298,8 +298,31 @@ function MatchSettings() {
           {field("minMatchScore", 1, 0, 100)}
           {field("silenceThresholdDb", 1, -90, -20)}
           {field("silenceMinSeconds", 0.1, 0.1, 10)}
-          {field("syncIntervalHours", 1, 1, 168)}
-        </div>
+                    {field("syncIntervalHours", 1, 1, 168)}
+                  </div>
+                  <fieldset className="mt-5">
+                    <legend className="label">{t("admin.settings.matchServices")}</legend>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      {SERVICES.map((s) => {
+                        const on = form.matchServices.includes(s);
+                        return (
+                          <label key={s} className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              className="size-4 accent-accent"
+                              checked={on}
+                              disabled={on && form.matchServices.length === 1}
+                              onChange={() =>
+                                setForm({ ...form, matchServices: on ? form.matchServices.filter((x) => x !== s) : SERVICES.filter((x) => x === s || form.matchServices.includes(x)) })
+                              }
+                            />
+                            {t(`service.${s}`)}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1 max-w-prose text-xs text-muted">{t("admin.settings.matchServicesHint")}</p>
+                  </fieldset>
         <h3 className="mt-6 font-semibold">{t("admin.downloads")}</h3>
         <p className="mt-1 mb-4 max-w-prose text-sm text-muted">{t("admin.downloadsText")}</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

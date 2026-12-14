@@ -92,10 +92,14 @@ export interface Candidate {
   album: string;
   durationMs: number;
   thumbnail: string;
-  score: number;
-  diffMs: number;
-  withinTolerance: boolean;
-}
+    score: number;
+    diffMs: number;
+    withinTolerance: boolean;
+    /** estimated kbit/s of the download (0: unknown) */
+    bitrate?: number;
+    /** aac, mp3, opus */
+    codec?: string;
+  }
 
 export interface ExternalItem {
   id: number;
@@ -133,8 +137,10 @@ export interface Settings {
   parallelDownloads: number;
   downloadWaitMinSeconds: number;
   downloadWaitMaxSeconds: number;
-  rateLimitPauseMinutes: number;
-}
+    rateLimitPauseMinutes: number;
+    /** services the matcher searches */
+    matchServices: Service[];
+  }
 
 /** A service that waits after a rate limit. */
 export interface Pause {
@@ -203,9 +209,11 @@ export interface CatalogSong {
   url: string;
     /** embedded player of the service (preview without download) */
     preview: string;
-    /** direct audio for the own preview player (Bandcamp) */
-    stream?: string;
-  }
+      /** direct audio for the own preview player (Bandcamp) */
+      stream?: string;
+      /** why it cannot be added: protected by DRM, 30 s preview only, blocked in this country */
+      unavailable?: "drm" | "preview" | "blocked";
+    }
 
   /** A failure of a service's own web API (yt-dlp may be used instead). */
   export interface DirectFailure {

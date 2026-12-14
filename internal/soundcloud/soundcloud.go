@@ -85,12 +85,81 @@ type Track struct {
 		AlbumTitle string `json:"album_title"`
 	} `json:"publisher_metadata"`
 	Media struct {
-		Transcodings []struct {
-			Format struct {
-				Protocol string `json:"protocol"` // progressive, hls, ctr-encrypted-hls, …
-			} `json:"format"`
-		} `json:"transcodings"`
+		Transcodings []Transcoding `json:"transcodings"`
 	} `json:"media"`
+}
+
+// Transcoding is one stream of a track.
+type Transcoding struct {
+	Preset  string `json:"preset"` // aac_160k, mp3_1_0, opus_0_0, …
+	Snipped bool   `json:"snipped"`
+	Format  struct {
+		Protocol string `json:"protocol"`  // progressive, hls, ctr-encrypted-hls, cbc-encrypted-hls
+		MimeType string `json:"mime_type"` // audio/mp4; codecs="mp4a.40.2", audio/mpeg, audio/ogg; codecs="opus"
+	} `json:"format"`
+}
+
+// plain reports a stream without encryption (yt-dlp can load it).
+func (tc Transcoding) plain() bool {
+	return tc.Format.Protocol == "progressive" || tc.Format.Protocol == "hls"
+}
+
+// Restrictions of a track.
+const (
+	DRM     = "drm"     // only encrypted streams: SoundCloud plays it, nobody can download it
+	Preview = "preview" // 30 s preview only (SoundCloud Go+)
+	Blocked = "blocked" // not available in this country
+)
+
+// Restriction returns why the track cannot be downloaded ("" when it can).
+func (t *Track) Restriction() string {
+	switch t.Policy {
+	case "BLOCK":
+		return Blocked
+	case "SNIP":
+		return Preview
+	}
+	plain, some := false, false
+	for _, tc := range t.Media.Transcodings {
+		some = true
+		if tc.plain() && !tc.Snipped {
+			plain = true
+		}
+	}
+	switch {
+	case plain:
+		return ""
+	case some:
+		return DRM
+	}
+	return Blocked
+}
+
+// Quality estimates the best downloadable stream: bitrate in kbit/s and codec
+// (aac, mp3, opus). 0 when there is none.
+func (t *Track) Quality() (int, string) {
+	kbps, codec := 0, ""
+	for _, tc := range t.Media.Transcodings {
+		if !tc.plain() || tc.Snipped {
+			continue
+		}
+		k, c := 0, ""
+		mime := strings.ToLower(tc.Format.MimeType)
+		switch {
+		case strings.Contains(tc.Preset, "aac_160"):
+			k, c = 160, "aac"
+		case strings.Contains(mime, "mp4"):
+			k, c = 128, "aac"
+		case strings.Contains(mime, "mpeg"):
+			k, c = 128, "mp3"
+		case strings.Contains(mime, "opus"):
+			k, c = 64, "opus"
+		}
+		if k > kbps || (k == kbps && c == "aac") {
+			kbps, codec = k, c
+		}
+	}
+	return kbps, codec
 }
 
 // Full reports whether the track came with its data (album track lists only
@@ -99,17 +168,7 @@ func (t *Track) Full() bool { return t.Title != "" }
 
 // Loadable reports whether yt-dlp can download the full track: not blocked,
 // not a 30 s preview, and at least one stream without encryption.
-func (t *Track) Loadable() bool {
-	if t.Policy == "BLOCK" || t.Policy == "SNIP" || t.Duration <= 0 {
-		return false
-	}
-	for _, tc := range t.Media.Transcodings {
-		if p := tc.Format.Protocol; p == "progressive" || p == "hls" {
-			return true
-		}
-	}
-	return false
-}
+func (t *Track) Loadable() bool { return t.Duration > 0 && t.Restriction() == "" }
 
 // Artist returns the credited artist (publisher data) or the uploader.
 func (t *Track) Artist() string {

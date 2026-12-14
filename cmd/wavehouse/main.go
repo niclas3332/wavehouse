@@ -105,13 +105,15 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		js.OAuth = &oauth2.Config{ClientID: cfg.SpotifyClientID, ClientSecret: cfg.SpotifyClientSecret,
 			Endpoint: sources.SpotifyEndpoint, RedirectURL: cfg.SpotifyRedirectURI(), Scopes: sources.SpotifyScopes}
 	}
+	cat := &catalog.Service{Music: music, Bandcamp: bandcamp.New(), SoundCloud: soundcloud.New(), Yt: yt, Direct: tracker}
+	js.Catalog = cat
 	if err := js.Start(ctx, pool); err != nil {
 		return fmt.Errorf("start jobs: %w", err)
 	}
 
 	mux := http.NewServeMux()
 	api := &httpapi.API{Router: &httpapi.Router{Mux: mux, Auth: authSvc, Log: log}, Cfg: cfg, Auth: authSvc, Lib: lib,
-		Jobs: js, Catalog: &catalog.Service{Music: music, Bandcamp: bandcamp.New(), SoundCloud: soundcloud.New(), Yt: yt, Direct: tracker},
+		Jobs: js, Catalog: cat,
 		Images: images.New(filepath.Join(cfg.DataDir, "cache", "images")), Direct: tracker,
 		Yt: yt, Events: broker, Log: log, Version: Version}
 	api.Register()

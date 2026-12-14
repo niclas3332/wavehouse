@@ -354,36 +354,45 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 			target.Artists = append(target.Artists, a)
 		}
 	}
+	// candidates of all services the admin chose; one failing service does
+	// not stop the others
 	var results []ytdlp.Info
 	var errs []error
-	// ISRC search finds the exact recording on YouTube Music most of the time
-	if it.ISRC != "" {
-		r, err := s.search(ctx, it.ISRC, 3, cookies, false)
+	collect := func(list []ytdlp.Info, err error) error {
 		if _, ok := snooze(err); ok {
 			return err
 		}
 		if err != nil {
 			errs = append(errs, err)
 		}
-		results = append(results, r...)
-		if best := matcher.Best(matcher.Rank(target, results, ms), ms); best != nil && best.Score >= 85 {
-			return w.accept(ctx, it, matcher.Rank(target, results, ms), best, userID)
+		results = append(results, list...)
+		return nil
+	}
+	query := matcher.Query(target)
+	if st.Matches(media.YouTube) {
+		// ISRC search finds the exact recording on YouTube Music most of the time
+		if it.ISRC != "" {
+			if err := collect(s.search(ctx, it.ISRC, 3, cookies, false)); err != nil {
+				return err
+			}
+		}
+		if err := collect(s.Search(ctx, query, 8, cookies)); err != nil {
+			return err
 		}
 	}
-	r, err := s.Search(ctx, matcher.Query(target), 8, cookies)
-	if _, ok := snooze(err); ok {
-		return err
+	if s.Catalog != nil {
+		for _, svc := range []string{media.SoundCloud, media.Bandcamp} {
+			if st.Matches(svc) {
+				_ = collect(s.Catalog.MatchCandidates(ctx, svc, query, 6))
+			}
+		}
 	}
-	if err != nil {
-		errs = append(errs, err)
-	}
-	results = append(results, r...)
 	if len(results) == 0 && len(errs) > 0 {
 		return errors.Join(errs...)
 	}
 	ranked := matcher.Rank(target, results, ms)
-	if best := matcher.Best(ranked, ms); best != nil {
-		return w.accept(ctx, it, ranked, best, userID)
+	if pick := matcher.Pick(ranked, ms); pick != nil {
+		return w.accept(ctx, it, ranked, pick, userID)
 	}
 	if len(ranked) > 5 {
 		ranked = ranked[:5]
@@ -398,9 +407,18 @@ func (w *matchWorker) match(ctx context.Context, it *library.ExternalItem, userI
 
 func (w *matchWorker) accept(ctx context.Context, it *library.ExternalItem, ranked []matcher.Candidate, best *matcher.Candidate, userID string) error {
 	s := w.s
+	pick := *best
 	if len(ranked) > 5 {
 		ranked = ranked[:5]
 	}
+	found := false
+	for _, c := range ranked {
+		found = found || c.Ref == pick.Ref
+	}
+	if !found { // chosen for its quality: keep it in the stored list
+		ranked = append(ranked, pick)
+	}
+	best = &pick
 	if err := s.Lib.SetItemMatch(ctx, it.ID, ranked, media.Ref(best.Ref)); err != nil {
 		return err
 	}
