@@ -501,7 +501,7 @@ export function NowPlaying() {
           </div>
         )}
       </div>
-      <div className="relative hidden grid-cols-[minmax(0,1fr)_minmax(0,40rem)_minmax(0,1fr)] items-center gap-8 px-10 pb-4 md:grid">
+      <div className="relative hidden grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,1fr)] items-center gap-6 px-10 pb-4 md:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,40rem)_minmax(0,1fr)] xl:gap-8">
         <div className="flex min-w-0 items-center gap-3">
           <TrackInfo track={track} onNavigate={() => setOpen(false)} compact />
         </div>

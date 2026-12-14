@@ -52,7 +52,7 @@ export function LyricsView({ trackId, inner }: { trackId: string; inner: string 
                     <SyncedLines body={data.body} offsetMs={data.offsetMs} inner={inner} />
         ) : (
                     <div className="h-full overflow-y-auto pb-10 scroll-thin">
-                      <p className={clsx("text-xl leading-relaxed font-bold whitespace-pre-line md:text-2xl xl:text-3xl", inner)}>{data.body}</p>
+                      <p className={clsx("text-xl leading-relaxed font-bold whitespace-pre-line md:text-3xl xl:text-4xl", inner)}>{data.body}</p>
                     </div>
         )}
       </div>
@@ -92,7 +92,7 @@ function SyncedLines({ body, offsetMs, inner }: { body: string; offsetMs: number
         <div key={i} data-line={i} className="py-1.5">
           <button
             className={clsx(
-              "text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-3xl xl:text-4xl",
+              "text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-4xl xl:text-5xl",
               i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
             )}
             onClick={() => {
