@@ -20,6 +20,11 @@ var (
 		Name: "wavehouse_http_request_duration_seconds", Help: "API request duration by route and method.",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"route", "method"})
+	// DirectAPIFailures counts failed calls of the services' own web APIs
+	// (a rising number means a changed API; yt-dlp is used meanwhile).
+	DirectAPIFailures = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "wavehouse_direct_api_failures_total", Help: "Failed calls of the services' web APIs by service and call.",
+	}, []string{"service", "call"})
 )
 
 // Handler serves the metrics when token is set and the request carries it.

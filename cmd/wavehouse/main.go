@@ -29,12 +29,15 @@ import (
 	"github.com/niclas3332/wavehouse/internal/catalog"
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/db"
+	"github.com/niclas3332/wavehouse/internal/direct"
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/httpapi"
+	"github.com/niclas3332/wavehouse/internal/images"
 	"github.com/niclas3332/wavehouse/internal/jobs"
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/metrics"
 	"github.com/niclas3332/wavehouse/internal/secret"
+	"github.com/niclas3332/wavehouse/internal/soundcloud"
 	"github.com/niclas3332/wavehouse/internal/sources"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 	"github.com/niclas3332/wavehouse/internal/ytmusic"
@@ -95,8 +98,9 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	lib := &library.Service{Pool: pool, Box: box, DataDir: cfg.DataDir, MediaDir: cfg.MediaDir}
 	broker := events.New()
 	music := ytmusic.New()
+	tracker := direct.New(log)
 	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: music, Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
-		Events: broker, Log: log}
+		Events: broker, Log: log, Direct: tracker}
 	if cfg.SpotifyEnabled() && cfg.BaseURL != "" {
 		js.OAuth = &oauth2.Config{ClientID: cfg.SpotifyClientID, ClientSecret: cfg.SpotifyClientSecret,
 			Endpoint: sources.SpotifyEndpoint, RedirectURL: cfg.SpotifyRedirectURI(), Scopes: sources.SpotifyScopes}
@@ -107,7 +111,8 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	mux := http.NewServeMux()
 	api := &httpapi.API{Router: &httpapi.Router{Mux: mux, Auth: authSvc, Log: log}, Cfg: cfg, Auth: authSvc, Lib: lib,
-		Jobs: js, Catalog: &catalog.Service{Music: music, Bandcamp: bandcamp.New(), Yt: yt},
+		Jobs: js, Catalog: &catalog.Service{Music: music, Bandcamp: bandcamp.New(), SoundCloud: soundcloud.New(), Yt: yt, Direct: tracker},
+		Images: images.New(filepath.Join(cfg.DataDir, "cache", "images")), Direct: tracker,
 		Yt: yt, Events: broker, Log: log, Version: Version}
 	api.Register()
 	mux.Handle("GET /metrics", metrics.Handler(cfg.MetricsToken))

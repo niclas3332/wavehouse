@@ -201,9 +201,25 @@ export interface CatalogSong {
   cover: string;
   /** page at the service */
   url: string;
-  /** embedded player of the service (preview without download) */
-  preview: string;
-}
+    /** embedded player of the service (preview without download) */
+    preview: string;
+    /** direct audio for the own preview player (Bandcamp) */
+    stream?: string;
+  }
+
+  /** A failure of a service's own web API (yt-dlp may be used instead). */
+  export interface DirectFailure {
+    service: Service;
+    call: string;
+    error: string;
+    count: number;
+    first: string;
+    last: string;
+    /** what was used instead: "yt-dlp" or "" (nothing) */
+    fallback: string;
+    /** newest success after the failure */
+    okAt: string | null;
+  }
 
 export interface CatalogAlbum {
   service: Service;

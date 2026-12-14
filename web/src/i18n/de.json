@@ -258,7 +258,7 @@
     "startText": "Tippe auf ein Cover, um den Song im Player des Dienstes anzuhören. Geladen wird erst, wenn du ihn hinzufügst.",
     "noResults": "Nichts gefunden für „{{q}}“",
     "inYourLibrary": "In deiner Bibliothek",
-    "slowService": "SoundCloud braucht ein paar Sekunden …",
+    "slowService": "Das dauert ein paar Sekunden …",
     "preview": "„{{title}}“ anhören",
     "previewHint": "Beim Dienst reinhören",
     "stopPreview": "Vorschau beenden",
@@ -280,7 +280,8 @@
     "showAllSongs": "Alle {{count}} Songs zeigen",
     "showLess": "Weniger zeigen",
     "artistEmpty": "Von diesem Künstler gibt es hier nichts zum Abspielen.",
-    "searchThere": "Nicht in deiner Bibliothek? „{{q}}“ bei den Musikdiensten suchen"
+    "searchThere": "Nicht in deiner Bibliothek? „{{q}}“ bei den Musikdiensten suchen",
+    "previewPosition": "Position in „{{title}}“"
   },
   "downloads": {
     "sub": "Songs, die gesucht oder geladen werden oder deine Entscheidung brauchen. Die Liste aktualisiert sich live.",
@@ -422,7 +423,17 @@
     "ytdlpText": "Lädt das Audio von YouTube. YouTube ändert sich oft, deshalb aktualisiert wavehouse yt-dlp bei jedem Start.",
     "ytdlpVersion": "Installierte Version",
     "ytdlpUpdate": "Jetzt aktualisieren",
-    "ytdlpUpdated": "yt-dlp ist jetzt auf {{version}}"
+    "ytdlpUpdated": "yt-dlp ist jetzt auf {{version}}",
+    "direct": {
+      "title": "Verbindungen zu den Diensten",
+      "text": "Suche, Künstlerseiten und Vorschau nutzen die eigenen Web-Schnittstellen von YouTube Music, SoundCloud und Bandcamp. Diese Schnittstellen sind nicht offiziell und können sich ändern. Schlägt ein Aufruf fehl, nutzt wavehouse wo möglich yt-dlp und zeigt den Fehler hier. Viele Fehler bei einem Aufruf heißen: Der Dienst hat etwas geändert. Dann yt-dlp oder wavehouse aktualisieren.",
+      "none": "Alle Verbindungen funktionieren.",
+      "fallback": "Nutzt solange {{fallback}}",
+      "noFallback": "Kein Ersatz: dieser Teil geht gerade nicht",
+      "works": "Geht wieder seit {{when}}",
+      "count_one": "{{count}} Fehler, zuletzt am {{when}}",
+      "count_other": "{{count}} Fehler, zuletzt am {{when}}"
+    }
   },
   "notFound": {
     "title": "Seite nicht gefunden",
@@ -462,6 +473,7 @@
     "SOURCE_PAUSED": "Dieser Dienst pausiert nach einem Rate-Limit. Versuche es später noch einmal.",
     "INVALID_MEDIA_URL": "Das ist kein Link zu einem Song (YouTube, SoundCloud, Bandcamp) oder einer YouTube-Playlist.",
     "CATALOG_FAILED": "Der Musikdienst hat nicht geantwortet. Versuche es gleich noch einmal.",
-    "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an."
+    "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an.",
+    "IMAGE_FAILED": "Das Bild konnte nicht geladen werden."
   }
 }

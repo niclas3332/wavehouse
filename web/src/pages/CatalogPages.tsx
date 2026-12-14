@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type CatalogSong, type Service } from "../api/types";
-import { AlbumCard, ArtistAvatar, CatalogSongList, ServiceBadge, artistHref, useMediaStates } from "../components/catalog";
+import { AlbumCard, ArtistAvatar, CatalogSongList, ServiceBadge, SlowHint, artistHref, useMediaStates } from "../components/catalog";
 import { Cover, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
+import { imgSrc } from "../lib/img";
 import { toast, toastError } from "../lib/toast";
 import { NotFound } from "./NotFound";
 
@@ -83,7 +84,7 @@ export function CatalogArtistPage() {
   if (isPending)
     return (
       <div className="flex items-center gap-3 text-sm text-muted">
-        <Spinner className="text-accent" /> {p.service === "soundcloud" && t("catalog.slowService")}
+        <Spinner className="text-accent" /> <SlowHint />
       </div>
     );
   if (error) return <LoadError error={error} retry={() => void refetch()} />;
@@ -95,7 +96,7 @@ export function CatalogArtistPage() {
       <header className="relative mb-8 overflow-hidden rounded-3xl">
         {wide && (
           <>
-            <img src={artist.cover} alt="" onError={() => setBannerFailed(true)} className="absolute inset-0 size-full object-cover opacity-60" />
+            <img src={imgSrc(artist.cover) ?? undefined} alt="" onError={() => setBannerFailed(true)} className="absolute inset-0 size-full object-cover opacity-60" />
             <div className="absolute inset-0 bg-linear-to-t from-night via-night/60 to-transparent" />
           </>
         )}

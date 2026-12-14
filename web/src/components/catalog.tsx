@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, ExternalLink, Pause, Play, Plus, RotateCw, UserRound, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { api } from "../api/client";
@@ -251,15 +251,96 @@ export function PreviewDock() {
           <X className="size-4" />
         </button>
       </div>
-      <iframe
-        key={song.ref}
-        title={t("catalog.previewOf", { title: song.title })}
-        src={song.preview}
-        className={clsx("block w-full border-0 bg-night", PLAYER_HEIGHT[song.service])}
-        allow="autoplay; encrypted-media; picture-in-picture"
-        referrerPolicy="strict-origin-when-cross-origin"
-        loading="eager"
-      />
-    </section>
-  );
-}
+            <PreviewPlayer key={song.ref} song={song} />
+          </section>
+        );
+      }
+
+      /** Own player for a direct stream (Bandcamp); the service's embedded player
+       * when there is none or the stream fails. */
+      function PreviewPlayer({ song }: { song: CatalogSong }) {
+        const { t } = useTranslation();
+        const [embed, setEmbed] = useState(!song.stream);
+        if (embed || !song.stream) {
+          return (
+            <iframe
+              title={t("catalog.previewOf", { title: song.title })}
+              src={song.preview}
+              className={clsx("block w-full border-0 bg-night", PLAYER_HEIGHT[song.service])}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              loading="eager"
+            />
+          );
+        }
+        return <StreamPlayer src={song.stream} title={song.title} onFail={() => setEmbed(true)} />;
+      }
+
+      function StreamPlayer({ src, title, onFail }: { src: string; title: string; onFail: () => void }) {
+        const { t } = useTranslation();
+        const audio = useRef<HTMLAudioElement>(null);
+        const [playing, setPlaying] = useState(false);
+        const [loading, setLoading] = useState(true);
+        const [pos, setPos] = useState(0);
+        const [len, setLen] = useState(0);
+        const toggle = () => {
+          const a = audio.current;
+          if (!a) return;
+          if (a.paused) void a.play().catch(() => setPlaying(false));
+          else a.pause();
+        };
+        return (
+          <div className="flex items-center gap-3 px-3 pt-1 pb-3">
+            <audio
+              ref={audio}
+              src={src}
+              autoPlay
+              preload="auto"
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setPlaying(false)}
+              onCanPlay={() => setLoading(false)}
+              onWaiting={() => setLoading(true)}
+              onPlaying={() => setLoading(false)}
+              onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)}
+              onDurationChange={(e) => setLen(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+              onError={onFail}
+            />
+            <button
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-night transition-transform hover:scale-105"
+              aria-label={playing ? t("player.pause") : t("player.play")}
+              onClick={toggle}
+            >
+              {loading && playing ? <Spinner /> : playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 translate-x-px fill-current" />}
+            </button>
+            <span className="w-9 text-right text-xs text-muted tabular-nums">{duration(pos * 1000)}</span>
+            <input
+              type="range"
+              className="seek min-w-0 flex-1"
+              min={0}
+              max={len || 1}
+              step={0.1}
+              value={pos}
+              aria-label={t("catalog.previewPosition", { title })}
+              onChange={(e) => {
+                const a = audio.current;
+                if (a) a.currentTime = Number(e.target.value);
+                setPos(Number(e.target.value));
+              }}
+                      style={{ ["--p" as string]: `${len ? (pos / len) * 100 : 0}%` }}
+            />
+            <span className="w-9 text-xs text-muted tabular-nums">{len ? duration(len * 1000) : ""}</span>
+          </div>
+        );
+      }
+
+      /** Shows its text only when loading takes longer than usual. */
+      export function SlowHint() {
+        const { t } = useTranslation();
+        const [show, setShow] = useState(false);
+        useEffect(() => {
+          const id = setTimeout(() => setShow(true), 2500);
+          return () => clearTimeout(id);
+        }, []);
+        return show ? <span>{t("catalog.slowService")}</span> : null;
+      }

@@ -21,6 +21,7 @@ import (
 
 	"github.com/niclas3332/wavehouse/internal/audio"
 	"github.com/niclas3332/wavehouse/internal/config"
+	"github.com/niclas3332/wavehouse/internal/direct"
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/media"
@@ -51,7 +52,8 @@ type Service struct {
 	Audio  *audio.Tool
 	Events *events.Broker
 	Log    *slog.Logger
-	OAuth  *oauth2.Config // Spotify source (nil when not configured)
+	OAuth  *oauth2.Config  // Spotify source (nil when not configured)
+	Direct *direct.Tracker // failures of the web APIs (may be nil)
 
 	client *river.Client[pgx.Tx]
 
@@ -177,7 +179,9 @@ func (s *Service) Search(ctx context.Context, query string, n int, cookies []byt
 // PausedError is returned instead.
 func (s *Service) search(ctx context.Context, query string, n int, cookies []byte, fallbackOnEmpty bool) ([]ytdlp.Info, error) {
 	if s.Music != nil {
-		songs, err := s.Music.Songs(ctx, query, n)
+		songs, err := direct.Call(s.Direct, ctx, media.YouTube, "search songs (matching)", "yt-dlp", func() ([]ytmusic.Song, error) {
+			return s.Music.Songs(ctx, query, n)
+		})
 		switch {
 		case err == nil && (len(songs) > 0 || !fallbackOnEmpty):
 			out := make([]ytdlp.Info, len(songs))
@@ -189,7 +193,7 @@ func (s *Service) search(ctx context.Context, query string, n int, cookies []byt
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			s.Log.Warn("youtube music search failed, using yt-dlp", "err", err)
+
 		}
 	}
 	if err := s.checkPause(ctx, media.YouTube); err != nil {

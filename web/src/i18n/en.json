@@ -258,7 +258,7 @@
     "startText": "Press play on a cover to hear the song in the service’s own player. Nothing is downloaded until you add it.",
     "noResults": "Nothing found for “{{q}}”",
     "inYourLibrary": "In your library",
-    "slowService": "SoundCloud takes a few seconds …",
+    "slowService": "This takes a few seconds …",
     "preview": "Preview “{{title}}”",
     "previewHint": "Listen to a preview at the service",
     "stopPreview": "Stop preview",
@@ -280,7 +280,8 @@
     "showAllSongs": "Show all {{count}} songs",
     "showLess": "Show less",
     "artistEmpty": "This artist has nothing to play here.",
-    "searchThere": "Not in your library? Search “{{q}}” on the music services"
+    "searchThere": "Not in your library? Search “{{q}}” on the music services",
+    "previewPosition": "Position in “{{title}}”"
   },
   "downloads": {
     "sub": "Songs that are searched, downloaded or need your decision. The list updates live.",
@@ -422,7 +423,17 @@
     "ytdlpText": "Downloads YouTube audio. YouTube changes often; wavehouse updates yt-dlp at every start.",
     "ytdlpVersion": "Installed version",
     "ytdlpUpdate": "Update now",
-    "ytdlpUpdated": "yt-dlp is now at {{version}}"
+    "ytdlpUpdated": "yt-dlp is now at {{version}}",
+    "direct": {
+      "title": "Service connections",
+      "text": "Search, artist pages and previews use the own web APIs of YouTube Music, SoundCloud and Bandcamp. These APIs are not official and can change. When a call fails, wavehouse uses yt-dlp where it can, and lists the failure here. Many failures of one call mean the service changed something: update yt-dlp or wavehouse.",
+      "none": "All connections work.",
+      "fallback": "Uses {{fallback}} meanwhile",
+      "noFallback": "No replacement: this part does not work right now",
+      "works": "Works again since {{when}}",
+      "count_one": "{{count}} failure, last at {{when}}",
+      "count_other": "{{count}} failures, last at {{when}}"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -462,6 +473,7 @@
     "SOURCE_PAUSED": "This service is paused after a rate limit. Try again later.",
     "INVALID_MEDIA_URL": "This is not a link to a song (YouTube, SoundCloud, Bandcamp) or a YouTube playlist.",
     "CATALOG_FAILED": "The music service did not answer. Try again in a moment.",
-    "CATALOG_UNSUPPORTED": "This service does not offer that."
+    "CATALOG_UNSUPPORTED": "This service does not offer that.",
+    "IMAGE_FAILED": "The picture could not be loaded."
   }
 }

@@ -1,6 +1,7 @@
 // Package bandcamp reads Bandcamp's public web APIs: the search of
 // bandcamp.com and the mobile API (artist discography, album and track
-// details with exact durations). Audio is not loaded here (yt-dlp does that).
+// details with exact durations and stream addresses). Downloads go through
+// yt-dlp.
 package bandcamp
 
 import (
@@ -83,6 +84,8 @@ type Track struct {
 	Artist   string  `json:"band_name"`
 	URL      string  `json:"track_url"`
 	Playable bool    `json:"is_streamable"`
+	// Streams holds the audio addresses ("mp3-128"); they expire after a day.
+	Streams map[string]string `json:"streaming_url"`
 }
 
 // Tralbum is an album or a single track with its tracks.

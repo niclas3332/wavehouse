@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/niclas3332/wavehouse/internal/catalog"
+	"github.com/niclas3332/wavehouse/internal/images"
 	"github.com/niclas3332/wavehouse/internal/library"
 	"github.com/niclas3332/wavehouse/internal/media"
 )
@@ -18,6 +21,67 @@ func (a *API) registerCatalog() {
 	rt.Handle("GET /api/v1/catalog/artist", Logged, a.catalogArtist)
 	rt.Handle("GET /api/v1/catalog/album", Logged, a.catalogAlbum)
 	rt.Handle("POST /api/v1/import/songs", Logged, a.importSongs)
+	rt.Handle("GET /api/v1/catalog/bandcamp/stream", Logged, a.bandcampStream)
+	rt.Handle("GET /api/v1/img", Logged, a.image)
+	rt.Handle("GET /api/v1/admin/direct-apis", Admin, func(w http.ResponseWriter, r *http.Request) error {
+		return OK(w, a.Direct.Failures())
+	})
+}
+
+// bandcampStream redirects to the current MP3 of a Bandcamp track (for the
+// preview player; Bandcamp's addresses expire).
+func (a *API) bandcampStream(w http.ResponseWriter, r *http.Request) error {
+	band, err1 := strconv.ParseInt(r.URL.Query().Get("band"), 10, 64)
+	track, err2 := strconv.ParseInt(r.URL.Query().Get("track"), 10, 64)
+	if err1 != nil || err2 != nil || band <= 0 || track <= 0 {
+		return BadRequest("band and track ids needed")
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	u, err := a.Catalog.BandcampStream(ctx, band, track)
+	if err != nil {
+		return catalogError(err)
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	http.Redirect(w, r, u, http.StatusFound)
+	return nil
+}
+
+// image serves a picture of a service from the disk cache: ?u=https://…
+func (a *API) image(w http.ResponseWriter, r *http.Request) error {
+	u := r.URL.Query().Get("u")
+	if !images.Valid(u) {
+		return BadRequest("u: https address of a picture")
+	}
+	path, err := a.Images.Get(r.Context(), u)
+	if err != nil {
+		if errors.Is(err, images.ErrBlockedAddress) {
+			return BadRequest("%v", err)
+		}
+		return Errorf(http.StatusBadGateway, "IMAGE_FAILED", "%v", err)
+	}
+	return serveImage(w, r, path, "private, max-age=604800")
+}
+
+// serveImage sends a picture file with its detected type.
+func serveImage(w http.ResponseWriter, r *http.Request, path, cacheControl string) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return NotFound("image")
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	images.Touch(path)
+	w.Header().Set("Content-Type", images.ContentType(f))
+	w.Header().Set("Cache-Control", cacheControl)
+	http.ServeContent(w, r, "", st.ModTime(), f)
+	return nil
 }
 
 func validService(s string) bool {

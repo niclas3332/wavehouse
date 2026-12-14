@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type CatalogKind, type Service } from "../api/types";
-import { AlbumCard, ArtistCard, CatalogSongList, ServiceDot } from "../components/catalog";
+import { AlbumCard, ArtistCard, CatalogSongList, ServiceDot, SlowHint } from "../components/catalog";
 import { TrackList } from "../components/TrackList";
 import { Empty, PageTitle, Spinner, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
@@ -16,7 +16,7 @@ type Scope = "all" | Service;
 /** What a service offers in the search. */
 const OFFERS: Record<Service, CatalogKind[]> = {
   youtube: ["songs", "albums", "artists"],
-  soundcloud: ["songs", "artists"],
+    soundcloud: ["songs", "albums", "artists"],
   bandcamp: ["songs", "albums", "artists"],
 };
 
@@ -156,7 +156,7 @@ function Results({ service, kind, term, max }: { service: Service; kind: Catalog
     return (
       <div className="flex items-center gap-3 py-4 text-sm text-muted">
         <Spinner className="text-accent" />
-        {service === "soundcloud" && t("catalog.slowService")}
+        <SlowHint />
       </div>
     );
   if (error)

@@ -182,6 +182,18 @@ func (a *API) registerPlaylists() {
 	rt.Handle("DELETE /api/v1/playlists/{id}/items/{position}", Logged, a.removeFromPlaylist)
 	rt.Handle("POST /api/v1/playlists/{id}/move", Logged, a.movePlaylistItem)
 	rt.Handle("POST /api/v1/playlists/{id}/sync", Logged, a.syncPlaylist)
+	rt.Handle("GET /api/v1/playlists/{id}/image", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		p, err := a.Lib.Playlist(r.Context(), Me(r).ID, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		path := a.Lib.ImagePath(p)
+		if path == "" {
+			return NotFound("image")
+		}
+		// the address carries a version of the image
+		return serveImage(w, r, path, "private, max-age=31536000, immutable")
+	})
 }
 
 func (a *API) createPlaylist(w http.ResponseWriter, r *http.Request) error {

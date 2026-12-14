@@ -4,6 +4,7 @@ import { Music2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { coverUrl } from "../api/client";
+import { imgSrc } from "../lib/img";
 
 /** Square cover of a track (or a fallback). */
 export function Cover({
@@ -18,7 +19,7 @@ export function Cover({
   alt?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const url = src || (trackId ? coverUrl(trackId) : null);
+    const url = imgSrc(src) || (trackId ? coverUrl(trackId) : null);
   return (
     <div className={clsx("relative shrink-0 overflow-hidden bg-raised", className)}>
       {url && !failed ? (

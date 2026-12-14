@@ -181,6 +181,7 @@ func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bo
 	if err != nil {
 		return err
 	}
+	s.storePlaylistImage(ctx, t.ID)
 	for _, id := range pending {
 		if t.Source == "youtube" {
 			it, err := s.Lib.Item(ctx, id)
@@ -245,6 +246,7 @@ func (w *syncAllWorker) Work(ctx context.Context, _ *river.Job[SyncAllArgs]) err
 			if err := s.Lib.MarkSynced(ctx, t.ID, nil); err != nil {
 				return err
 			}
+			s.storePlaylistImage(ctx, t.ID) // playlists imported before images were stored
 			continue
 		}
 		if err := s.insert(ctx, SyncArgs{PlaylistID: t.ID}); err != nil {
@@ -252,6 +254,45 @@ func (w *syncAllWorker) Work(ctx context.Context, _ *river.Job[SyncAllArgs]) err
 		}
 	}
 	return nil
+}
+
+// storePlaylistImage loads the source's playlist image into the data
+// directory when it is new or changed. Failures are only logged: the UI then
+// shows the image through the picture cache or the song covers.
+func (s *Service) storePlaylistImage(ctx context.Context, id string) {
+	src, stored, err := s.Lib.PlaylistImageSource(ctx, id)
+	if err != nil || src == "" || src == stored {
+		return
+	}
+	work, err := os.MkdirTemp(s.tmpDir(), "img-")
+	if err != nil {
+		return
+	}
+	defer os.RemoveAll(work)
+	f, err := fetch(ctx, src, filepath.Join(work, "src"))
+	if err != nil {
+		s.Log.Warn("playlist image download failed", "playlist", id, "err", err)
+		return
+	}
+	rel := filepath.Join("playlists", id+".jpg")
+	abs := filepath.Join(s.Cfg.DataDir, rel)
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return
+	}
+	tmp := filepath.Join(work, "image.jpg")
+	if err := s.Audio.SquareCover(ctx, f, tmp); err != nil {
+		s.Log.Warn("playlist image conversion failed", "playlist", id, "err", err)
+		return
+	}
+	if err := os.Rename(tmp, abs); err != nil {
+		s.Log.Warn("store playlist image", "playlist", id, "err", err)
+		return
+	}
+	if err := s.Lib.SetPlaylistImage(ctx, id, rel, src); err != nil {
+		s.Log.Warn("store playlist image", "playlist", id, "err", err)
+		return
+	}
+	s.publish("playlists", "")
 }
 
 // ---------- match ----------

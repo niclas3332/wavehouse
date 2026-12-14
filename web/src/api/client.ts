@@ -21,6 +21,7 @@ import type {
   CatalogArtistPage,
   CatalogKind,
   CatalogResults,
+  DirectFailure,
   Service,
 } from "./types";
 
@@ -132,7 +133,8 @@ export const api = {
     get<CatalogResults>(`/catalog/search?service=${service}&type=${type}&q=${enc(q)}`),
   catalogArtist: (service: Service, id: string) => get<CatalogArtistPage>(`/catalog/artist?service=${service}&id=${enc(id)}`),
   catalogAlbum: (service: Service, id: string) => get<CatalogAlbumPage>(`/catalog/album?service=${service}&id=${enc(id)}`),
-  /** Adds songs of a service (e.g. a whole album). */
+    directFailures: () => get<DirectFailure[]>("/admin/direct-apis"),
+    /** Adds songs of a service (e.g. a whole album). */
   importSongs: (songs: { ref: string; title: string; artist: string; durationMs: number; cover: string }[]) =>
     post<{ added: number }>("/import/songs", { songs }),
   mediaStates: (refs: string[]) => get<Record<string, MediaState>>(`/media/state?refs=${enc(refs.join(","))}`),

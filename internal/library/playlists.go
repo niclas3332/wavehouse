@@ -3,6 +3,11 @@ package library
 import (
 	"context"
 	"errors"
+	"hash/fnv"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,7 +20,7 @@ type Playlist struct {
 	ID           string     `json:"id"`
 	Name         string     `json:"name"`
 	Description  string     `json:"description"`
-	ImageURL     *string    `json:"imageUrl"`
+	ImageURL     *string    `json:"imageUrl"` // stored image, else the source's image through the picture cache
 	Source       string     `json:"source"`
 	SourceRef    string     `json:"sourceRef"`
 	SyncEnabled  bool       `json:"syncEnabled"`
@@ -28,10 +33,11 @@ type Playlist struct {
 	CoverTrackID *string    `json:"coverTrackId"` // first ready track with a cover
 	ItemLimit    *int       `json:"itemLimit"`    // imported playlists: only the newest N songs (nil: all)
 	OwnerID      string     `json:"-"`
+	imagePath    *string
 }
 
 const playlistCols = `p.id, p.name, p.description, p.image_url, p.source, p.source_ref, p.sync_enabled, p.last_synced_at,
-	p.sync_error, p.created_at, p.owner_id, p.item_limit,
+	p.sync_error, p.created_at, p.owner_id, p.item_limit, p.image_path, coalesce(p.image_source, ''),
 	(SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id),
 	(SELECT count(*) FROM playlist_items i LEFT JOIN external_items e ON e.id = i.external_item_id
 		WHERE i.playlist_id = p.id AND coalesce(i.track_id, e.track_id) IS NOT NULL),
@@ -43,9 +49,46 @@ const playlistCols = `p.id, p.name, p.description, p.image_url, p.source, p.sour
 
 func scanPlaylist(row pgx.Row) (Playlist, error) {
 	var p Playlist
+	var source string
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.ImageURL, &p.Source, &p.SourceRef, &p.SyncEnabled, &p.LastSyncedAt,
-		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemLimit, &p.ItemCount, &p.ReadyCount, &p.DurationMs, &p.CoverTrackID)
+		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemLimit, &p.imagePath, &source,
+		&p.ItemCount, &p.ReadyCount, &p.DurationMs, &p.CoverTrackID)
+	switch {
+	case p.imagePath != nil:
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(source))
+		u := "/api/v1/playlists/" + p.ID + "/image?v=" + strconv.FormatUint(uint64(h.Sum32()), 36)
+		p.ImageURL = &u
+	case p.ImageURL != nil && *p.ImageURL != "":
+		u := "/api/v1/img?u=" + url.QueryEscape(*p.ImageURL) // not stored yet
+		p.ImageURL = &u
+	default:
+		p.ImageURL = nil
+	}
 	return p, err
+}
+
+// ImagePath is the absolute path of the stored playlist image ("" when none).
+func (s *Service) ImagePath(p *Playlist) string {
+	if p.imagePath == nil {
+		return ""
+	}
+	return filepath.Join(s.DataDir, *p.imagePath)
+}
+
+// PlaylistImageSource returns the image address of the source and the
+// address the stored file came from ("" when none).
+func (s *Service) PlaylistImageSource(ctx context.Context, id string) (src, stored string, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT coalesce(image_url, ''), coalesce(image_source, '') FROM playlists WHERE id = $1`, id).
+		Scan(&src, &stored)
+	return src, stored, db.NotFound(err)
+}
+
+// SetPlaylistImage stores the image file (relative to the data directory)
+// loaded from source.
+func (s *Service) SetPlaylistImage(ctx context.Context, id, rel, source string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE playlists SET image_path = $2, image_source = $3 WHERE id = $1`, id, rel, source)
+	return err
 }
 
 // Playlists lists the playlists of a user.
@@ -171,13 +214,17 @@ func (s *Service) UpdatePlaylist(ctx context.Context, userID, id string, c Playl
 	return setLimit && old != *c.ItemLimit, nil
 }
 
-// DeletePlaylist removes a playlist (the tracks stay in the library).
+// DeletePlaylist removes a playlist and its image (the tracks stay in the library).
 func (s *Service) DeletePlaylist(ctx context.Context, userID, id string) error {
-	tag, err := s.Pool.Exec(ctx, `DELETE FROM playlists WHERE id = $1 AND owner_id = $2`, id, userID)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrNotFound
+	var image *string
+	err := s.Pool.QueryRow(ctx, `DELETE FROM playlists WHERE id = $1 AND owner_id = $2 RETURNING image_path`, id, userID).Scan(&image)
+	if err != nil {
+		return db.NotFound(err)
 	}
-	return err
+	if image != nil {
+		_ = os.Remove(filepath.Join(s.DataDir, *image))
+	}
+	return nil
 }
 
 // errNotManual: tracks can only be added to or removed from manual playlists.

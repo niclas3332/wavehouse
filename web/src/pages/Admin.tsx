@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { CircleCheck, KeyRound, ShieldCheck, Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
@@ -22,10 +22,55 @@ export function Admin() {
       <Section title={t("cookies.globalTitle")} text={t("cookies.globalText")}>
         <CookiesForm scope="global" load={api.globalCookies} save={api.setGlobalCookies} remove={api.deleteGlobalCookies} />
       </Section>
-      <YtDlp />
-    </div>
-  );
-}
+            <YtDlp />
+            <DirectApis />
+          </div>
+        );
+      }
+
+      /** Failures of the services' own web APIs (they can change any time). */
+      function DirectApis() {
+        const { t, i18n } = useTranslation();
+        const { data } = useQuery({ queryKey: ["directFailures"], queryFn: api.directFailures, refetchInterval: 60_000 });
+        return (
+          <Section title={t("admin.direct.title")} text={t("admin.direct.text")}>
+            {!data ? (
+              <Spinner />
+            ) : data.length === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-mint">
+                <CircleCheck className="size-4" /> {t("admin.direct.none")}
+              </p>
+            ) : (
+              <ul className="divide-y divide-line/50 rounded-xl bg-night">
+                {data.map((f) => {
+                  const ok = !!f.okAt;
+                  return (
+                    <li key={f.service + f.call} className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {ok ? <CircleCheck className="size-4 text-mint" /> : <TriangleAlert className="size-4 text-coral" />}
+                        <span className="font-medium">
+                          {t(`service.${f.service}`)} · {f.call}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {ok
+                            ? t("admin.direct.works", { when: dateTime(f.okAt!, i18n.language) })
+                            : f.fallback
+                              ? t("admin.direct.fallback", { fallback: f.fallback })
+                              : t("admin.direct.noFallback")}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs break-words text-muted">
+                        {t("admin.direct.count", { count: f.count, when: dateTime(f.last, i18n.language) })}
+                      </p>
+                      <p className="mt-1 font-mono text-xs break-words text-faint">{f.error}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+        );
+      }
 
 function Users() {
   const { t, i18n } = useTranslation();
