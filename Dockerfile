@@ -20,10 +20,13 @@ COPY --from=web /src/web/dist ./web/dist
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}" -o /out/wavehouse ./cmd/wavehouse
 
-# 3) runtime: ffmpeg, deno (JS runtime that yt-dlp needs for YouTube), yt-dlp
+# 3) runtime: ffmpeg, aubiotrack (BPM), deno (JS runtime that yt-dlp needs for YouTube), yt-dlp
 FROM debian:trixie-slim
+# aubiotrack is taken alone from aubio-tools: the package itself pulls in Python and numpy (+70 MB)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates tzdata curl \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates tzdata curl libaubio5 libjack-jackd2-0 \
+ && cd /tmp && apt-get download aubio-tools && dpkg-deb -x aubio-tools_*.deb aubio \
+ && install -m 755 aubio/usr/bin/aubiotrack /usr/local/bin/aubiotrack && rm -rf /tmp/aubio* \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 # yt-dlp is copied to DATA_DIR/bin at the first start and updated there (yt-dlp -U)

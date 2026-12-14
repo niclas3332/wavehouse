@@ -21,7 +21,7 @@ import { Link } from "react-router";
 import { Origin } from "../components/catalog";
 import { LikeButton } from "../components/TrackList";
 import { Cover } from "../components/ui";
-import { duration, quality } from "../lib/format";
+import { duration, quality, bpmText } from "../lib/format";
 import { LyricsView } from "./Lyrics";
 import { currentTrack, usePlayer } from "./store";
 
@@ -397,7 +397,8 @@ export function NowPlaying() {
                             <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
                               <Origin track={track} />
                               {quality(track) && <span>{quality(track)}</span>}
-                              {track.genre && <span>{track.genre}</span>}
+                                                            {track.genre && <span>{track.genre}</span>}
+                                                            {bpmText(track) && <span>{bpmText(track)}</span>}
                             </span>
                           </div>
                           <LikeButton track={track} big />

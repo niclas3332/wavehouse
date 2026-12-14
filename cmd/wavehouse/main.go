@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path"
 	"path/filepath"
@@ -105,7 +106,12 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	broker := events.New()
 	music := ytmusic.New()
 	tracker := direct.New(log)
-	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: music, Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
+	aubio, err := exec.LookPath(cfg.AubiotrackPath)
+	if err != nil {
+		log.Info("aubiotrack not found: songs get no BPM", "path", cfg.AubiotrackPath)
+		aubio = ""
+	}
+	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: music, Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath, Aubiotrack: aubio},
 		Events: broker, Log: log, Direct: tracker, Lyrics: lyrics.New()}
 	if cfg.SpotifyEnabled() && cfg.BaseURL != "" {
 		js.OAuth = &oauth2.Config{ClientID: cfg.SpotifyClientID, ClientSecret: cfg.SpotifyClientSecret,

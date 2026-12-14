@@ -114,7 +114,11 @@
     "deleted": "Song gelöscht",
     "uploaded": "Hochgeladen",
     "openAt": "Bei {{service}} öffnen",
-    "genre": "Genre"
+    "genre": "Genre",
+    "bpm": "BPM",
+    "bpmHalf": "Halbieren",
+    "bpmDouble": "Verdoppeln",
+    "bpmHint": "Aus der Audiodatei ermittelt. Oft ist es die halbe oder doppelte Zahl: Korrigiere sie mit ½ oder ×2. Leer: unbekannt."
   },
   "queue": {
     "title": "Warteschlange",
@@ -551,7 +555,8 @@
         "upload": "Uploads",
         "lyrics": "Songtexte",
         "lyrics_backfill": "Songtexte für alle Songs",
-        "genre_backfill": "Genres"
+        "genre_backfill": "Genres",
+        "bpm_backfill": "BPM-Analyse"
       }
     },
     "logs": {

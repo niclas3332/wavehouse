@@ -39,7 +39,7 @@ import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
 import type { Track } from "../api/types";
 import { errorText } from "../i18n";
-import { duration, quality } from "../lib/format";
+import { duration, quality, bpmText } from "../lib/format";
 import { useOffline } from "../lib/offline";
 import { moveKeys, range } from "../lib/order";
 import { useUser } from "../lib/session";
@@ -444,9 +444,9 @@ interface Props {
                 )}
                                 <span className="hidden w-36 min-w-0 text-xs leading-5 text-muted xl:block">
                                   <span className="block truncate">{t.genre}</span>
-                                  <span className="block truncate text-faint" title={t.sourceHz ? `${t.sourceHz / 1000} kHz` : undefined}>
-                                    {quality(t)}
-                                  </span>
+                                                                    <span className="block truncate text-faint" title={t.sourceHz ? `${t.sourceHz / 1000} kHz` : undefined}>
+                                                                      {[quality(t), bpmText(t)].filter(Boolean).join(" · ")}
+                                                                    </span>
                                 </span>
                                                 <OfflineMark id={t.id} />
                                                 {!selecting && <LikeButton track={t} />}

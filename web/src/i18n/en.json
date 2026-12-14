@@ -114,7 +114,11 @@
     "deleted": "Song deleted",
     "uploaded": "Uploaded",
     "openAt": "Open at {{service}}",
-    "genre": "Genre"
+    "genre": "Genre",
+    "bpm": "BPM",
+    "bpmHalf": "Halve",
+    "bpmDouble": "Double",
+    "bpmHint": "Found in the audio file. Often half or double the real tempo: correct it with ½ or ×2. Empty: unknown."
   },
   "queue": {
     "title": "Queue",
@@ -551,7 +555,8 @@
         "upload": "Uploads",
         "lyrics": "Lyrics",
         "lyrics_backfill": "Lyrics for all songs",
-        "genre_backfill": "Genres"
+        "genre_backfill": "Genres",
+        "bpm_backfill": "BPM analysis"
       }
     },
     "logs": {

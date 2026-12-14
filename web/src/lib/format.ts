@@ -36,3 +36,8 @@ export function quality(t: { sourceCodec: string | null; sourceKbps: number | nu
   const codec = CODECS[t.sourceCodec] ?? t.sourceCodec.toUpperCase();
   return t.sourceKbps ? `${codec} ${t.sourceKbps} kbit/s` : codec;
 }
+
+/** Tempo, e.g. "128 BPM" ("" if unknown). */
+export function bpmText(t: { bpm: number | null }): string {
+  return t.bpm ? `${Math.round(t.bpm)} BPM` : "";
+}

@@ -82,7 +82,8 @@ export const api = {
       serverStats: () => get<ServerStats>(`/admin/stats?tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),
     reloadLyrics: (id: string) => post<void>(`/tracks/${enc(id)}/lyrics/reload`),
-    updateTrack: (id: string, t: { title: string; artist: string; album: string; genre: string }) => patch<void>(`/tracks/${id}`, t),
+        updateTrack: (id: string, t: { title: string; artist: string; album: string; genre: string; bpm: number | null }) =>
+          patch<void>(`/tracks/${id}`, t),
     reorderLikes: (trackIds: string[]) => put<void>("/me/likes/order", { trackIds }),
   deleteTrack: (id: string) => del<void>(`/tracks/${id}`),
   like: (id: string, liked: boolean) => (liked ? put<void>(`/tracks/${id}/like`) : del<void>(`/tracks/${id}/like`)),

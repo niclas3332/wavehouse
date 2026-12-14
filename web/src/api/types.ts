@@ -33,7 +33,9 @@ export interface Track {
     sourceKbps: number | null;
     sourceHz: number | null;
     /** genre named by the service or the uploaded file ("" if none) */
-    genre: string;
+        genre: string;
+        /** tempo found in the audio file or set by hand (null if unknown) */
+        bpm: number | null;
   }
 
   export interface Group {

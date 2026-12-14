@@ -95,10 +95,11 @@ func (a *API) tracks(w http.ResponseWriter, r *http.Request) error {
 
 func (a *API) updateTrack(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Title  string `json:"title"`
-		Artist string `json:"artist"`
-		Album  string `json:"album"`
-		Genre  string `json:"genre"`
+		Title  string   `json:"title"`
+		Artist string   `json:"artist"`
+		Album  string   `json:"album"`
+		Genre  string   `json:"genre"`
+		BPM    *float64 `json:"bpm"` // null: unknown
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
@@ -107,8 +108,11 @@ func (a *API) updateTrack(w http.ResponseWriter, r *http.Request) error {
 	if body.Title == "" || len(body.Title) > 300 || len(body.Artist) > 300 || len(body.Album) > 300 || len(body.Genre) > 100 {
 		return BadRequest("title is required, max 300 characters per field (genre 100)")
 	}
+	if body.BPM != nil && (*body.BPM < 20 || *body.BPM > 400) {
+		return BadRequest("bpm must be between 20 and 400")
+	}
 	if err := a.Lib.UpdateTrack(r.Context(), r.PathValue("id"), body.Title, strings.TrimSpace(body.Artist),
-		strings.TrimSpace(body.Album), strings.TrimSpace(body.Genre)); err != nil {
+		strings.TrimSpace(body.Album), strings.TrimSpace(body.Genre), body.BPM); err != nil {
 		return err
 	}
 	a.Events.Publish(eventLibrary)

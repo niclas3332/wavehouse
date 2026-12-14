@@ -13,10 +13,11 @@ import (
 	"strings"
 )
 
-// Tool runs ffmpeg and ffprobe.
+// Tool runs ffmpeg, ffprobe and aubiotrack.
 type Tool struct {
-	FFmpeg  string
-	FFprobe string
+	FFmpeg     string
+	FFprobe    string
+	Aubiotrack string // "" when not installed: no tempo analysis
 }
 
 // Probe is the result of ffprobe.

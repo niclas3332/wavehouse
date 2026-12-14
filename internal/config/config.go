@@ -34,6 +34,7 @@ type Config struct {
 	YtDlpPath      string // YTDLP_PATH: yt-dlp binary (default: DATA_DIR/bin/yt-dlp, else PATH)
 	FFmpegPath     string // FFMPEG_PATH, default ffmpeg
 	FFprobePath    string // FFPROBE_PATH, default ffprobe
+	AubiotrackPath string // AUBIOTRACK_PATH, default aubiotrack (beat tracking for BPM; optional)
 	YtDlpUpdate    bool   // YTDLP_AUTO_UPDATE: update yt-dlp on start (default true)
 	DownloadWorker int    // DOWNLOAD_WORKERS: most parallel downloads per service the admin can set (default 4)
 
@@ -57,6 +58,7 @@ func Load() *Config {
 		YtDlpPath:           os.Getenv("YTDLP_PATH"),
 		FFmpegPath:          env("FFMPEG_PATH", "ffmpeg"),
 		FFprobePath:         env("FFPROBE_PATH", "ffprobe"),
+		AubiotrackPath:      env("AUBIOTRACK_PATH", "aubiotrack"),
 		YtDlpUpdate:         envBool("YTDLP_AUTO_UPDATE", true),
 		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 4),
 		MetricsToken:        os.Getenv("METRICS_TOKEN"),

@@ -200,10 +200,11 @@ type Track struct {
 	Liked      bool      `json:"liked"`
 	// quality of the downloaded/uploaded file before encoding (nil: unknown,
 	// tracks added before it was recorded); the stored file is AAC 256 kbit/s
-	SourceCodec *string `json:"sourceCodec"`
-	SourceKbps  *int    `json:"sourceKbps"`
-	SourceHz    *int    `json:"sourceHz"`
-	Genre       string  `json:"genre"`
+	SourceCodec *string  `json:"sourceCodec"`
+	SourceKbps  *int     `json:"sourceKbps"`
+	SourceHz    *int     `json:"sourceHz"`
+	Genre       string   `json:"genre"`
+	BPM         *float64 `json:"bpm"` // nil: unknown (not analysed or no steady beat)
 	filePath    string
 	coverPath   *string
 }
@@ -211,12 +212,12 @@ type Track struct {
 // trackCols needs $1 = user id (for the liked flag).
 const trackCols = `t.id, t.title, t.artist, t.album, t.duration_ms, t.source, t.media_ref, t.cover_path IS NOT NULL,
 	t.size_bytes, t.created_at, EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id),
-	t.source_codec, t.source_kbps, t.source_hz, coalesce(t.genre, ''), t.file_path, t.cover_path`
+	t.source_codec, t.source_kbps, t.source_hz, coalesce(t.genre, ''), nullif(t.bpm, 0)::float8, t.file_path, t.cover_path`
 
 func scanTrack(row pgx.Row) (Track, error) {
 	var t Track
 	err := row.Scan(&t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs, &t.Source, &t.MediaRef, &t.HasCover,
-		&t.SizeBytes, &t.CreatedAt, &t.Liked, &t.SourceCodec, &t.SourceKbps, &t.SourceHz, &t.Genre, &t.filePath, &t.coverPath)
+		&t.SizeBytes, &t.CreatedAt, &t.Liked, &t.SourceCodec, &t.SourceKbps, &t.SourceHz, &t.Genre, &t.BPM, &t.filePath, &t.coverPath)
 	return t, err
 }
 
@@ -314,10 +315,10 @@ func (s *Service) CoverPath(t *Track) string {
 	return filepath.Join(s.DataDir, *t.coverPath)
 }
 
-// UpdateTrack changes title, artist and album.
-func (s *Service) UpdateTrack(ctx context.Context, id, title, artist, album, genre string) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE tracks SET title = $2, artist = $3, album = $4, genre = $5 WHERE id = $1`,
-		id, title, artist, album, genre)
+// UpdateTrack changes title, artist, album, genre and BPM (nil: unknown).
+func (s *Service) UpdateTrack(ctx context.Context, id, title, artist, album, genre string, bpm *float64) error {
+	tag, err := s.Pool.Exec(ctx, `UPDATE tracks SET title = $2, artist = $3, album = $4, genre = $5, bpm = coalesce($6, 0) WHERE id = $1`,
+		id, title, artist, album, genre, bpm)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}

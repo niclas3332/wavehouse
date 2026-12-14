@@ -13,7 +13,7 @@ import { toast, toastError } from "../lib/toast";
 import { Section } from "./Settings";
 
 /** Kinds in the order shown; others follow. */
-const KINDS = ["download", "match", "sync_playlist", "upload", "lyrics", "sync_all", "lyrics_backfill", "genre_backfill"];
+const KINDS = ["download", "match", "sync_playlist", "upload", "lyrics", "sync_all", "lyrics_backfill", "genre_backfill", "bpm_backfill"];
 const WAITING = ["available", "pending"];
 
 /** Waiting and running background jobs; the admin can cancel them. */

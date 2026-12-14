@@ -148,14 +148,19 @@ function EditTrackDialog() {
   const track = useDialogs((s) => s.edit);
   const set = useDialogs((s) => s.set);
   const qc = useQueryClient();
-    const [form, setForm] = useState({ title: "", artist: "", album: "", genre: "" });
-    useEffect(() => {
-      if (track) setForm({ title: track.title, artist: track.artist, album: track.album, genre: track.genre ?? "" });
-    }, [track]);
-  const save = useMutation({
-    mutationFn: () => api.updateTrack(track!.id, form),
-    onSuccess: () => {
-      usePlayer.getState().updateTrack({ id: track!.id, ...form });
+        const [form, setForm] = useState({ title: "", artist: "", album: "", genre: "" });
+        const [bpm, setBpm] = useState("");
+        useEffect(() => {
+          if (track) setForm({ title: track.title, artist: track.artist, album: track.album, genre: track.genre ?? "" });
+          if (track) setBpm(track.bpm ? String(Math.round(track.bpm * 10) / 10) : "");
+        }, [track]);
+      const bpmValue = bpm.trim() === "" ? null : Number(bpm.replace(",", "."));
+      const bpmValid = bpmValue === null || (Number.isFinite(bpmValue) && bpmValue >= 20 && bpmValue <= 400);
+      const scaleBpm = (f: number) => bpmValue && setBpm(String(Math.round(bpmValue * f * 10) / 10));
+      const save = useMutation({
+        mutationFn: () => api.updateTrack(track!.id, { ...form, bpm: bpmValue }),
+        onSuccess: () => {
+          usePlayer.getState().updateTrack({ id: track!.id, ...form, bpm: bpmValue });
       void qc.invalidateQueries({ queryKey: ["tracks"] });
       void qc.invalidateQueries({ queryKey: ["playlist"] });
       set({ edit: null });
@@ -182,15 +187,37 @@ function EditTrackDialog() {
               value={form[k]}
               required={k === "title"}
                             maxLength={k === "genre" ? 100 : 300}
-              onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-            />
-          </div>
-        ))}
+                            onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                          />
+                        </div>
+                      ))}
+                      <div>
+                        <label className="label" htmlFor="et-bpm">
+                          {t("track.bpm")}
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            id="et-bpm"
+                            className="field w-32"
+                            inputMode="decimal"
+                            value={bpm}
+                            aria-invalid={!bpmValid}
+                            onChange={(e) => setBpm(e.target.value)}
+                          />
+                          <button type="button" className="btn btn-ghost px-3" disabled={!bpmValue || !bpmValid} title={t("track.bpmHalf")} aria-label={t("track.bpmHalf")} onClick={() => scaleBpm(0.5)}>
+                            ½
+                          </button>
+                          <button type="button" className="btn btn-ghost px-3" disabled={!bpmValue || !bpmValid} title={t("track.bpmDouble")} aria-label={t("track.bpmDouble")} onClick={() => scaleBpm(2)}>
+                            ×2
+                          </button>
+                        </div>
+                        <p className={bpmValid ? "mt-1 text-xs text-muted" : "mt-1 text-xs text-coral"}>{t("track.bpmHint")}</p>
+                      </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn btn-ghost" onClick={() => set({ edit: null })}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" disabled={save.isPending}>
+                    <button className="btn btn-primary" disabled={save.isPending || !bpmValid}>
             {t("common.save")}
           </button>
         </div>
