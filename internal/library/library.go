@@ -212,7 +212,7 @@ type Track struct {
 // trackCols needs $1 = user id (for the liked flag).
 const trackCols = `t.id, t.title, t.artist, t.album, t.duration_ms, t.source, t.media_ref, t.cover_path IS NOT NULL,
 	t.size_bytes, t.created_at, EXISTS (SELECT 1 FROM likes l WHERE l.user_id = $1 AND l.track_id = t.id),
-	t.source_codec, t.source_kbps, t.source_hz, coalesce(t.genre, ''), nullif(t.bpm, 0)::float8, t.file_path, t.cover_path`
+	t.source_codec, t.source_kbps, t.source_hz, coalesce(t.genre, ''), round(nullif(t.bpm, 0)::numeric, 1)::float8, t.file_path, t.cover_path`
 
 func scanTrack(row pgx.Row) (Track, error) {
 	var t Track

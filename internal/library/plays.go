@@ -137,7 +137,7 @@ func (s *Service) trackCounts(ctx context.Context, userID, where, count string, 
 		var c TrackCount
 		t := &c.Track
 		err := r.Scan(&t.ID, &t.Title, &t.Artist, &t.Album, &t.DurationMs, &t.Source, &t.MediaRef, &t.HasCover,
-			&t.SizeBytes, &t.CreatedAt, &t.Liked, &t.SourceCodec, &t.SourceKbps, &t.SourceHz, &t.Genre, &t.filePath, &t.coverPath, &c.Count, &c.Ms)
+			&t.SizeBytes, &t.CreatedAt, &t.Liked, &t.SourceCodec, &t.SourceKbps, &t.SourceHz, &t.Genre, &t.BPM, &t.filePath, &t.coverPath, &c.Count, &c.Ms)
 		return c, err
 	})
 	if list == nil {
