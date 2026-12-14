@@ -9,9 +9,9 @@ import {
   ListPlus,
   Plus,
   Search,
+  ListMusic,
   Settings,
   ShieldCheck,
-  SquarePlay,
   Upload,
   WifiOff,
 } from "lucide-react";
@@ -24,6 +24,7 @@ import { useOffline } from "../lib/offline";
 import { useUser } from "../lib/session";
 import { AudioEngine } from "../player/AudioEngine";
 import { NowPlaying, PlayerBar } from "../player/Player";
+import { PreviewDock } from "./catalog";
 import { GlobalDialogs, useDialogs } from "./dialogs";
 import { Toaster, UpdatePrompt } from "./Toaster";
 import { ScrollContext } from "./TrackList";
@@ -65,9 +66,9 @@ export function Layout() {
 
   const nav = [
     { to: "/", label: t("nav.home"), icon: Home, end: true },
+    { to: "/search", label: t("nav.search"), icon: Search },
     { to: "/library", label: t("nav.library"), icon: Library },
     { to: "/liked", label: t("nav.liked"), icon: Heart },
-    { to: "/search", label: t("nav.ytmusic"), icon: SquarePlay },
     { to: "/import", label: t("nav.import"), icon: Import },
     { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge: attention },
     { to: "/upload", label: t("nav.upload"), icon: Upload },
@@ -142,6 +143,7 @@ export function Layout() {
         </main>
       </div>
       <div ref={setDock} className="pb-safe pointer-events-none absolute inset-x-0 bottom-0 z-30 *:pointer-events-auto">
+        <PreviewDock />
         <PlayerBar />
         <MobileNav badge={attention} />
       </div>
@@ -221,9 +223,9 @@ function MobileNav({ badge }: { badge: number }) {
   const { t } = useTranslation();
   const items = [
     { to: "/", label: t("nav.home"), icon: Home, end: true },
-    { to: "/library", label: t("nav.search"), icon: Search },
-    { to: "/search", label: t("nav.ytmusic"), icon: SquarePlay },
-    { to: "/playlists", label: t("nav.playlists"), icon: Library },
+    { to: "/search", label: t("nav.search"), icon: Search },
+    { to: "/library", label: t("nav.library"), icon: Library },
+    { to: "/playlists", label: t("nav.playlists"), icon: ListMusic },
     { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge },
   ];
   return (

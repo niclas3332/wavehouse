@@ -17,8 +17,11 @@ import type {
   UploadResult,
   User,
   MediaState,
-  YTMusicAlbum,
-  YTMusicSong,
+  CatalogAlbumPage,
+  CatalogArtistPage,
+  CatalogKind,
+  CatalogResults,
+  Service,
 } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
@@ -125,8 +128,13 @@ export const api = {
     url: string,
     meta: { title?: string; artist?: string; durationMs?: number; cover?: string; name?: string; image?: string; limit?: number } = {},
   ) => post<{ type: "playlist" | "song"; playlistId?: string; ref?: string }>("/import/url", { url, ...meta }),
-  ytmusicSongs: (q: string) => get<YTMusicSong[]>(`/ytmusic/search?type=songs&q=${enc(q)}`),
-  ytmusicAlbums: (q: string) => get<YTMusicAlbum[]>(`/ytmusic/search?type=albums&q=${enc(q)}`),
+  catalogSearch: (service: Service, type: CatalogKind, q: string) =>
+    get<CatalogResults>(`/catalog/search?service=${service}&type=${type}&q=${enc(q)}`),
+  catalogArtist: (service: Service, id: string) => get<CatalogArtistPage>(`/catalog/artist?service=${service}&id=${enc(id)}`),
+  catalogAlbum: (service: Service, id: string) => get<CatalogAlbumPage>(`/catalog/album?service=${service}&id=${enc(id)}`),
+  /** Adds songs of a service (e.g. a whole album). */
+  importSongs: (songs: { ref: string; title: string; artist: string; durationMs: number; cover: string }[]) =>
+    post<{ added: number }>("/import/songs", { songs }),
   mediaStates: (refs: string[]) => get<Record<string, MediaState>>(`/media/state?refs=${enc(refs.join(","))}`),
 
   downloads: () => get<Downloads>("/downloads"),

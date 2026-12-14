@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/niclas3332/wavehouse/internal/auth"
+	"github.com/niclas3332/wavehouse/internal/catalog"
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/jobs"
@@ -23,6 +24,7 @@ type API struct {
 	Auth    *auth.Service
 	Lib     *library.Service
 	Jobs    *jobs.Service
+	Catalog *catalog.Service
 	Yt      *ytdlp.Runner
 	Events  *events.Broker
 	Log     *slog.Logger
@@ -35,6 +37,7 @@ func (a *API) Register() {
 	a.registerLibrary() // library_routes.go: tracks, stream, likes, artists, albums
 	a.registerPlaylists()
 	a.registerSources() // sources_routes.go: YourSpotify, Spotify, YouTube import, downloads, review, uploads
+	a.registerCatalog() // catalog_routes.go: search, artist and album pages of the music services
 	a.Router.Handle("GET /api/v1/events", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		a.Events.Serve(w, r, Me(r).ID)
 		return nil

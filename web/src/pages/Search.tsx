@@ -1,244 +1,195 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Play, Plus, RotateCw, Search as SearchIcon, SquarePlay } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import clsx from "clsx";
+import { Search as SearchIcon, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api } from "../api/client";
-import type { MediaState, YTMusicAlbum, YTMusicSong } from "../api/types";
-import { Cover, Empty, PageTitle, Spinner, Tabs } from "../components/ui";
+import { SERVICES, type CatalogKind, type Service } from "../api/types";
+import { AlbumCard, ArtistCard, CatalogSongList, ServiceDot } from "../components/catalog";
+import { TrackList } from "../components/TrackList";
+import { Empty, PageTitle, Spinner, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
-import { duration } from "../lib/format";
-import { toast, toastError } from "../lib/toast";
-import { usePlayer } from "../player/store";
 
-type Tab = "songs" | "albums";
+type Scope = "all" | Service;
 
-const busy = (s?: MediaState) => s?.status === "pending" || s?.status === "matching" || s?.status === "downloading";
+/** What a service offers in the search. */
+const OFFERS: Record<Service, CatalogKind[]> = {
+  youtube: ["songs", "albums", "artists"],
+  soundcloud: ["songs", "artists"],
+  bandcamp: ["songs", "albums", "artists"],
+};
 
-/** Search the YouTube Music catalog and add songs or albums. */
+/** Search the library and the music services; preview and add songs. */
 export function SearchPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as Tab) || "songs";
   const q = params.get("q") ?? "";
+  const scope = (SERVICES as string[]).includes(params.get("in") ?? "") ? (params.get("in") as Service) : "all";
+  let kind = (params.get("type") as CatalogKind) || "songs";
+  if (scope !== "all" && !OFFERS[scope].includes(kind)) kind = "songs";
   const [term, setTerm] = useState(q.trim());
   // one request per pause in typing, not per key
   useEffect(() => {
-    const id = setTimeout(() => setTerm(q.trim()), 350);
+    const id = setTimeout(() => setTerm(q.trim()), 400);
     return () => clearTimeout(id);
   }, [q]);
-  const update = (k: string, v: string) => {
+  const input = useRef<HTMLInputElement>(null);
+  const update = (values: Record<string, string>) => {
     const p = new URLSearchParams(params);
-    if (v) p.set(k, v);
-    else p.delete(k);
+    for (const [k, v] of Object.entries(values)) {
+      if (v) p.set(k, v);
+      else p.delete(k);
+    }
     setParams(p, { replace: true });
   };
+  const kinds: CatalogKind[] = scope === "all" ? ["songs", "albums", "artists"] : OFFERS[scope];
 
   return (
     <div>
-      <PageTitle sub={t("ytmusic.sub")}>{t("nav.ytmusic")}</PageTitle>
+      <PageTitle sub={t("catalog.sub")}>{t("nav.search")}</PageTitle>
       <div className="relative mb-4">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-faint" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-faint" />
         <input
-          type="search"
-          className="field rounded-full py-2.5 pl-11 text-base"
-          placeholder={t("ytmusic.placeholder")}
+          ref={input}
+          type="text"
+          role="searchbox"
+          enterKeyHint="search"
+          className="field rounded-full py-3 pr-12 pl-12 text-base"
+          placeholder={t("catalog.placeholder")}
           value={q}
-          onChange={(e) => update("q", e.target.value)}
-          aria-label={t("ytmusic.placeholder")}
+          onChange={(e) => update({ q: e.target.value })}
+          onKeyDown={(e) => e.key === "Enter" && setTerm(q.trim())}
+          aria-label={t("catalog.placeholder")}
           autoFocus
         />
+        {q && (
+          <button
+            className="icon-btn absolute top-1/2 right-1.5 -translate-y-1/2"
+            aria-label={t("common.clear")}
+            onClick={() => {
+              update({ q: "" });
+              input.current?.focus();
+            }}
+          >
+            <X className="size-4" />
+          </button>
+        )}
       </div>
-      <div className="mb-5">
-        <Tabs<Tab>
-          value={tab}
-          onChange={(v) => update("tab", v === "songs" ? "" : v)}
-          items={[
-            { value: "songs", label: t("ytmusic.songs") },
-            { value: "albums", label: t("ytmusic.albums") },
-          ]}
+      <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t("catalog.where")}>
+        {(["all", ...SERVICES] as Scope[]).map((s) => (
+          <button
+            key={s}
+            role="radio"
+            aria-checked={scope === s}
+            className={clsx(
+              "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+              scope === s ? "border-accent/60 bg-accent/15 text-ink" : "border-line text-muted hover:text-ink",
+            )}
+            onClick={() => update({ in: s === "all" ? "" : s })}
+          >
+            {s !== "all" && <ServiceDot service={s} />}
+            {s === "all" ? t("catalog.everywhere") : t(`service.${s}`)}
+          </button>
+        ))}
+      </div>
+      <div className="mb-6">
+        <Tabs<CatalogKind>
+          value={kind}
+          onChange={(v) => update({ type: v === "songs" ? "" : v })}
+          items={kinds.map((k) => ({ value: k, label: t(`catalog.${k}`) }))}
         />
       </div>
       {!term ? (
-        <Empty icon={<SquarePlay className="size-7" />} title={t("ytmusic.startTitle")} text={t("ytmusic.startText")} />
-      ) : tab === "songs" ? (
-        <Songs term={term} />
+        <Empty icon={<SearchIcon className="size-7" />} title={t("catalog.startTitle")} text={t("catalog.startText")} />
+      ) : scope === "all" ? (
+        <div className="space-y-10">
+          {kind === "songs" && <LibraryHits term={term} />}
+          {SERVICES.filter((s) => OFFERS[s].includes(kind)).map((s) => (
+            <section key={s}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold">{t(`service.${s}`)}</h2>
+                <button className="btn btn-ghost py-1 text-sm text-muted" onClick={() => update({ in: s })}>
+                  {t("common.showAll")}
+                </button>
+              </div>
+              <Results service={s} kind={kind} term={term} max={kind === "songs" ? 5 : 6} />
+            </section>
+          ))}
+        </div>
       ) : (
-        <Albums term={term} />
+        <Results service={scope} kind={kind} term={term} />
       )}
     </div>
   );
 }
 
-function Songs({ term }: { term: string }) {
+/** Songs of the own library that match (only in "everywhere"). */
+function LibraryHits({ term }: { term: string }) {
   const { t } = useTranslation();
-  const { data, isPending, error, refetch } = useQuery({
-    queryKey: ["ytmusic", "songs", term],
-    queryFn: () => api.ytmusicSongs(term),
-    staleTime: 10 * 60_000,
+  const { data } = useQuery({
+    queryKey: ["tracks", "search-hits", term],
+    queryFn: () => api.tracks({ search: term, limit: 5 }),
     placeholderData: (prev) => prev,
   });
-  const refs = data?.map((s) => `youtube:${s.videoId}`) ?? [];
-  const { data: states } = useQuery({
-    queryKey: ["mediaStates", refs],
-    queryFn: () => api.mediaStates(refs),
-    enabled: refs.length > 0,
-  });
-  if (isPending) return <Spinner className="text-accent" />;
-  if (error) return <SearchError error={error} retry={() => void refetch()} />;
-  if (!data.length) return <p className="text-sm text-muted">{t("ytmusic.noResults", { q: term })}</p>;
+  if (!data?.tracks.length) return null;
   return (
-    <ul className="-mx-2">
-      {data.map((s) => (
-        <SongRow key={s.videoId} song={s} state={states?.[`youtube:${s.videoId}`]} />
-      ))}
-    </ul>
+    <section>
+      <h2 className="mb-3 text-xl font-bold">{t("catalog.inYourLibrary")}</h2>
+      <TrackList
+        rows={data.tracks.map((tr) => ({ key: tr.id, track: tr }))}
+        context={{ label: t("nav.library"), href: `/library?q=${encodeURIComponent(term)}` }}
+      />
+    </section>
   );
 }
 
-function SongRow({ song, state }: { song: YTMusicSong; state?: MediaState }) {
+function Results({ service, kind, term, max }: { service: Service; kind: CatalogKind; term: string; max?: number }) {
   const { t } = useTranslation();
-  const qc = useQueryClient();
-  const play = usePlayer((s) => s.play);
-  const artist = song.artists.join(", ");
-  const add = useMutation({
-    mutationFn: () =>
-      api.importUrl(`youtube:${song.videoId}`, { title: song.title, artist, durationMs: song.durationMs, cover: song.thumbnail }),
-    onSuccess: () => {
-      toast(t("ytmusic.added", { title: song.title }));
-      void qc.invalidateQueries({ queryKey: ["mediaStates"] });
-    },
-    onError: (e) => toastError(errorText(e)),
+  const { data, isPending, isFetching, error, refetch } = useQuery({
+    queryKey: ["catalog", service, kind, term],
+    queryFn: () => api.catalogSearch(service, kind, term),
+    staleTime: 10 * 60_000,
+    retry: 1,
   });
-  const playTrack = useMutation({
-    mutationFn: () => api.track(state!.trackId!),
-    onSuccess: (track) => play([track], 0, { label: t("nav.ytmusic"), href: "/search" }),
-    onError: (e) => toastError(errorText(e)),
-  });
-
-  let action;
-  if (state?.trackId) {
-    action = (
-      <>
-        <span className="hidden items-center gap-1 text-xs font-semibold text-mint sm:flex">
-          <Check className="size-3.5" /> {t("ytmusic.inLibrary")}
-        </span>
-        <button className="icon-btn" aria-label={t("player.play")} onClick={() => playTrack.mutate()}>
-          {playTrack.isPending ? <Spinner /> : <Play className="size-5 fill-current" />}
-        </button>
-      </>
-    );
-  } else if (busy(state) || add.isPending) {
-    action = (
-      <span className="flex size-10 items-center justify-center text-accent" title={t(`status.${state?.status ?? "downloading"}`)}>
-        <Spinner />
-      </span>
-    );
-  } else {
-    const failed = state?.status === "failed";
-    const label = failed ? t("ytmusic.retry") : t("ytmusic.add");
-    action = (
-      <button className="icon-btn" aria-label={label} title={label} onClick={() => add.mutate()}>
-        {failed ? <RotateCw className="size-5 text-coral" /> : <Plus className="size-5" />}
-      </button>
-    );
-  }
-
-  return (
-    <li className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-surface">
-      <Cover src={song.thumbnail} className="size-12 rounded-md" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{song.title}</div>
-        <div className="truncate text-sm text-muted">{[artist, song.album].filter(Boolean).join(" · ")}</div>
+  if (isPending)
+    return (
+      <div className="flex items-center gap-3 py-4 text-sm text-muted">
+        <Spinner className="text-accent" />
+        {service === "soundcloud" && t("catalog.slowService")}
       </div>
-      <span className="hidden text-sm text-faint tabular-nums sm:block">{duration(song.durationMs)}</span>
-      <div className="flex items-center gap-2">{action}</div>
-    </li>
-  );
-}
-
-/** The list= id of a playlist URL. */
-function listId(ref: string): string | null {
-  try {
-    return new URL(ref).searchParams.get("list");
-  } catch {
-    return null;
-  }
-}
-
-function Albums({ term }: { term: string }) {
-  const { t } = useTranslation();
-  const { data, isPending, error, refetch } = useQuery({
-    queryKey: ["ytmusic", "albums", term],
-    queryFn: () => api.ytmusicAlbums(term),
-    staleTime: 10 * 60_000,
-    placeholderData: (prev) => prev,
-  });
-  const { data: playlists } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
-  const imported = new Map<string, string>();
-  for (const p of playlists ?? []) {
-    const id = p.source === "youtube" ? listId(p.sourceRef) : null;
-    if (id) imported.set(id, p.id);
-  }
-  if (isPending) return <Spinner className="text-accent" />;
-  if (error) return <SearchError error={error} retry={() => void refetch()} />;
-  if (!data.length) return <p className="text-sm text-muted">{t("ytmusic.noResults", { q: term })}</p>;
-  return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
-      {data.map((a) => (
-        <AlbumCard key={a.playlistId} album={a} playlistId={imported.get(a.playlistId)} />
-      ))}
-    </div>
-  );
-}
-
-function AlbumCard({ album, playlistId }: { album: YTMusicAlbum; playlistId?: string }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const run = useMutation({
-    mutationFn: () =>
-      api.importUrl(`https://music.youtube.com/playlist?list=${album.playlistId}`, {
-        name: album.title,
-        image: album.thumbnail,
-      }),
-    onSuccess: () => {
-      toast(t("ytmusic.albumStarted", { title: album.title }));
-      void qc.invalidateQueries({ queryKey: ["playlists"] });
-    },
-    onError: (e) => toastError(errorText(e)),
-  });
-  return (
-    <div className="flex min-w-0 flex-col">
-      <Cover src={album.thumbnail} className="aspect-square w-full rounded-xl" />
-      <div className="mt-2 truncate font-semibold">{album.title}</div>
-      <div className="truncate text-sm text-muted">{[album.artist, album.kind, album.year].filter(Boolean).join(" · ")}</div>
-      {playlistId ? (
-        <Link to={`/playlist/${playlistId}`} className="btn btn-ghost mt-2 self-start py-1 text-sm text-mint">
-          <Check className="size-4" /> {t("ytmusic.openPlaylist")}
-        </Link>
-      ) : (
-        <button
-          className="btn btn-primary mt-2 self-start py-1 text-sm"
-          aria-label={t("ytmusic.importAlbumLabel", { title: album.title })}
-          disabled={run.isPending}
-          onClick={() => run.mutate()}
-        >
-          {run.isPending ? <Spinner /> : <Plus className="size-4" />}
-          {t("ytmusic.importAlbum")}
+    );
+  if (error)
+    return (
+      <p className="text-sm text-coral">
+        {errorText(error)}{" "}
+        <button className="underline" onClick={() => void refetch()} disabled={isFetching}>
+          {t("common.retry")}
         </button>
-      )}
-    </div>
-  );
-}
-
-function SearchError({ error, retry }: { error: unknown; retry: () => void }) {
-  const { t } = useTranslation();
+      </p>
+    );
+  const songs = data.songs?.slice(0, max);
+  const albums = data.albums?.slice(0, max);
+  const artists = data.artists?.slice(0, max);
+  const empty = !songs?.length && !albums?.length && !artists?.length;
+  if (empty) return <p className="text-sm text-muted">{t("catalog.noResults", { q: term })}</p>;
   return (
-    <p className="text-sm text-coral">
-      {errorText(error)}{" "}
-      <button className="underline" onClick={retry}>
-        {t("common.retry")}
-      </button>
-    </p>
+    <>
+      {songs && songs.length > 0 && <CatalogSongList songs={songs} />}
+      {albums && albums.length > 0 && (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+          {albums.map((a) => (
+            <AlbumCard key={a.id} album={a} />
+          ))}
+        </div>
+      )}
+      {artists && artists.length > 0 && (
+        <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+          {artists.map((a) => (
+            <ArtistCard key={a.id} artist={a} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }

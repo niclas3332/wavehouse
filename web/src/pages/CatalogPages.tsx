@@ -1,0 +1,218 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, ExternalLink, ListPlus, Plus } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router";
+import { api } from "../api/client";
+import { SERVICES, type CatalogSong, type Service } from "../api/types";
+import { AlbumCard, ArtistAvatar, CatalogSongList, ServiceBadge, artistHref, useMediaStates } from "../components/catalog";
+import { Cover, Spinner } from "../components/ui";
+import { errorText } from "../i18n";
+import { toast, toastError } from "../lib/toast";
+import { NotFound } from "./NotFound";
+
+function useServiceParams(): { service: Service; id: string } | null {
+  const { service = "", id = "" } = useParams();
+  return (SERVICES as string[]).includes(service) && id ? { service: service as Service, id } : null;
+}
+
+function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <p className="text-sm text-coral">
+      {errorText(error)}{" "}
+      <button className="underline" onClick={retry}>
+        {t("common.retry")}
+      </button>
+    </p>
+  );
+}
+
+function OpenAt({ service, url }: { service: Service; url: string }) {
+  const { t } = useTranslation();
+  if (!url) return null;
+  return (
+    <a className="btn btn-ghost" href={url} target="_blank" rel="noreferrer">
+      <ExternalLink className="size-4" /> {t("catalog.openAt", { service: t(`service.${service}`) })}
+    </a>
+  );
+}
+
+/** Adds every song of a list that is not in the library yet. */
+function AddAll({ songs }: { songs: CatalogSong[] }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const states = useMediaStates(songs);
+  const missing = songs.filter((s) => !states?.[s.ref]);
+  const run = useMutation({
+    mutationFn: () =>
+      api.importSongs(missing.map((s) => ({ ref: s.ref, title: s.title, artist: s.artist, durationMs: s.durationMs, cover: s.cover }))),
+    onSuccess: (r) => {
+      toast(t("catalog.addedMany", { count: r.added }));
+      void qc.invalidateQueries({ queryKey: ["mediaStates"] });
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  if (songs.length === 0) return null;
+  if (states && missing.length === 0)
+    return (
+      <span className="btn text-mint">
+        <Check className="size-4" /> {t("catalog.allAdded")}
+      </span>
+    );
+  return (
+    <button className="btn btn-primary" disabled={!states || run.isPending} onClick={() => run.mutate()}>
+      {run.isPending ? <Spinner /> : <Plus className="size-4" />}
+      {t("catalog.addAll", { count: missing.length })}
+    </button>
+  );
+}
+
+export function CatalogArtistPage() {
+  const { t } = useTranslation();
+  const p = useServiceParams();
+  const [all, setAll] = useState(false);
+  const [bannerFailed, setBannerFailed] = useState(false);
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: ["catalogArtist", p?.service, p?.id],
+    queryFn: () => api.catalogArtist(p!.service, p!.id),
+    enabled: !!p,
+    staleTime: 10 * 60_000,
+  });
+  if (!p) return <NotFound />;
+  if (isPending)
+    return (
+      <div className="flex items-center gap-3 text-sm text-muted">
+        <Spinner className="text-accent" /> {p.service === "soundcloud" && t("catalog.slowService")}
+      </div>
+    );
+  if (error) return <LoadError error={error} retry={() => void refetch()} />;
+  const { artist, songs, albums } = data;
+  const wide = artist.service === "youtube" && !!artist.cover && !bannerFailed; // YouTube gives a banner
+  const shown = all ? songs : songs.slice(0, 10);
+  return (
+    <div>
+      <header className="relative mb-8 overflow-hidden rounded-3xl">
+        {wide && (
+          <>
+            <img src={artist.cover} alt="" onError={() => setBannerFailed(true)} className="absolute inset-0 size-full object-cover opacity-60" />
+            <div className="absolute inset-0 bg-linear-to-t from-night via-night/60 to-transparent" />
+          </>
+        )}
+        <div className={wide ? "relative flex min-h-64 flex-col justify-end p-6 md:min-h-80 md:p-8" : "flex flex-col items-start gap-5 md:flex-row md:items-end"}>
+          {!wide && <ArtistAvatar artist={bannerFailed ? { ...artist, cover: "" } : artist} className="size-40 shrink-0 md:size-52" />}
+          <div className="min-w-0">
+            <ServiceBadge service={artist.service} />
+            <h1 className="mt-1 text-4xl leading-[0.95] font-extrabold tracking-[-0.03em] break-words md:text-7xl">{artist.name}</h1>
+            {artist.detail && <p className="mt-2 text-sm text-muted">{artist.detail}</p>}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <AddAll songs={shown} />
+              <OpenAt service={artist.service} url={artist.url} />
+            </div>
+          </div>
+        </div>
+      </header>
+      {songs.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-2xl font-bold">{t("catalog.songs")}</h2>
+          <CatalogSongList songs={shown} />
+          {songs.length > 10 && (
+            <button className="btn btn-ghost mt-2 text-sm text-muted" onClick={() => setAll(!all)}>
+              {all ? t("catalog.showLess") : t("catalog.showAllSongs", { count: songs.length })}
+            </button>
+          )}
+        </section>
+      )}
+      {albums.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-2xl font-bold">{t("catalog.releases")}</h2>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+            {albums.map((a) => (
+              <AlbumCard key={a.id} album={a} />
+            ))}
+          </div>
+        </section>
+      )}
+      {songs.length === 0 && albums.length === 0 && <p className="text-sm text-muted">{t("catalog.artistEmpty")}</p>}
+    </div>
+  );
+}
+
+/** The list= id of a playlist URL. */
+function listId(ref: string): string | null {
+  try {
+    return new URL(ref).searchParams.get("list");
+  } catch {
+    return null;
+  }
+}
+
+export function CatalogAlbumPage() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const p = useServiceParams();
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: ["catalogAlbum", p?.service, p?.id],
+    queryFn: () => api.catalogAlbum(p!.service, p!.id),
+    enabled: !!p,
+    staleTime: 10 * 60_000,
+  });
+  const { data: playlists } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
+  const importPlaylist = useMutation({
+    mutationFn: () =>
+      api.importUrl(`https://music.youtube.com/playlist?list=${data!.album.playlistId}`, { name: data!.album.title, image: data!.album.cover }),
+    onSuccess: () => {
+      toast(t("catalog.albumStarted", { title: data!.album.title }));
+      void qc.invalidateQueries({ queryKey: ["playlists"] });
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  if (!p) return <NotFound />;
+  if (isPending) return <Spinner className="text-accent" />;
+  if (error) return <LoadError error={error} retry={() => void refetch()} />;
+  const { album, songs } = data;
+  const imported = album.playlistId
+    ? playlists?.find((pl) => pl.source === "youtube" && listId(pl.sourceRef) === album.playlistId)
+    : undefined;
+  return (
+    <div>
+      <header className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:gap-7">
+        <Cover src={album.cover || null} className="size-40 shrink-0 self-center rounded-xl shadow-2xl shadow-black/40 md:size-52 md:self-auto" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3 text-sm text-muted">
+            <span>{t(`catalog.kind.${album.kind}`, { defaultValue: album.kind })}</span>
+            <ServiceBadge service={album.service} />
+          </div>
+          <h1 className="mt-1 text-3xl leading-[0.95] font-extrabold tracking-[-0.03em] break-words md:text-6xl">{album.title}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted">
+            {album.artistId ? (
+              <Link to={artistHref(album.service, album.artistId)} className="font-semibold text-ink hover:underline">
+                {album.artist}
+              </Link>
+            ) : (
+              <span className="font-semibold text-ink">{album.artist}</span>
+            )}
+            {album.year && <span>{album.year}</span>}
+            <span>{t("track.count", { count: songs.length })}</span>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {album.playlistId &&
+              (imported ? (
+                <Link to={`/playlist/${imported.id}`} className="btn btn-ghost text-mint">
+                  <Check className="size-4" /> {t("catalog.openPlaylist")}
+                </Link>
+              ) : (
+                <button className="btn btn-primary" disabled={importPlaylist.isPending} onClick={() => importPlaylist.mutate()}>
+                  {importPlaylist.isPending ? <Spinner /> : <ListPlus className="size-4" />}
+                  {t("catalog.importAlbum")}
+                </button>
+              ))}
+            {!album.playlistId && <AddAll songs={songs} />}
+            <OpenAt service={album.service} url={album.url} />
+          </div>
+        </div>
+      </header>
+      <CatalogSongList songs={songs} showAlbum={false} />
+    </div>
+  );
+}

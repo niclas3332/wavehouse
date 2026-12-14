@@ -47,7 +47,6 @@ func (a *API) registerSources() {
 	rt.Handle("GET /api/v1/sources/spotify/callback", Logged, a.spotifyCallback)
 
 	rt.Handle("POST /api/v1/import/url", Logged, a.importURL)
-	rt.Handle("GET /api/v1/ytmusic/search", Logged, a.ytmusicSearch)
 	rt.Handle("GET /api/v1/media/state", Logged, a.mediaStates)
 
 	rt.Handle("GET /api/v1/downloads", Logged, a.downloads)
@@ -392,29 +391,6 @@ func limit(s string, n int) string {
 }
 
 // ytmusicSearch searches songs (type=songs) or albums (type=albums) on YouTube Music.
-func (a *API) ytmusicSearch(w http.ResponseWriter, r *http.Request) error {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if q == "" || len(q) > 200 {
-		return BadRequest("q: 1-200 characters")
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	defer cancel()
-	var list any
-	var err error
-	switch r.URL.Query().Get("type") {
-	case "", "songs":
-		list, err = a.Jobs.Music.Songs(ctx, q, 20)
-	case "albums":
-		list, err = a.Jobs.Music.Albums(ctx, q, 20)
-	default:
-		return BadRequest("type: songs or albums")
-	}
-	if err != nil {
-		return Errorf(http.StatusBadGateway, "YTMUSIC_FAILED", "%v", err)
-	}
-	return OK(w, list)
-}
-
 // mediaStates says which songs (refs=youtube:a,soundcloud:b; max 100) are in
 // the library or on their way.
 func (a *API) mediaStates(w http.ResponseWriter, r *http.Request) error {

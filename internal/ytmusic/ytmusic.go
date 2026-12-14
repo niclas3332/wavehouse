@@ -22,12 +22,13 @@ import (
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 )
 
-const endpoint = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
+const apiURL = "https://music.youtube.com/youtubei/v1/"
 
 // Search filters (the "params" value music.youtube.com sends for its tabs).
 const (
-	filterSongs  = "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
-	filterAlbums = "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+	filterSongs   = "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+	filterAlbums  = "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+	filterArtists = "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
 )
 
 // Client searches YouTube Music.
@@ -109,19 +110,31 @@ func (c *Client) search(ctx context.Context, query, params string) ([]map[string
 	if query == "" {
 		return nil, nil
 	}
-	body, _ := json.Marshal(map[string]any{
-		"context": map[string]any{"client": map[string]any{
-			"clientName": "WEB_REMIX",
-			// the web client sends its build date; any recent date is accepted
-			"clientVersion": "1." + time.Now().UTC().AddDate(0, 0, -1).Format("20060102") + ".01.00",
-			"hl":            "en",
-		}},
-		"query":  query,
-		"params": params,
-	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	root, data, err := c.post(ctx, "search", map[string]any{"query": query, "params": params})
 	if err != nil {
 		return nil, err
+	}
+	var rows []map[string]any
+	collect(root, "musicResponsiveListItemRenderer", &rows)
+	if len(rows) == 0 && !strings.Contains(string(data), "musicShelfRenderer") && !strings.Contains(string(data), "itemSectionRenderer") {
+		return nil, errors.New("youtube music: unknown response format")
+	}
+	return rows, nil
+}
+
+// post calls an endpoint of the web API (search, browse) and returns the
+// parsed and the raw answer.
+func (c *Client) post(ctx context.Context, endpoint string, payload map[string]any) (any, []byte, error) {
+	payload["context"] = map[string]any{"client": map[string]any{
+		"clientName": "WEB_REMIX",
+		// the web client sends its build date; any recent date is accepted
+		"clientVersion": "1." + time.Now().UTC().AddDate(0, 0, -1).Format("20060102") + ".01.00",
+		"hl":            "en",
+	}}
+	body, _ := json.Marshal(payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL+endpoint+"?prettyPrint=false", bytes.NewReader(body))
+	if err != nil {
+		return nil, nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://music.youtube.com")
@@ -132,26 +145,21 @@ func (c *Client) search(ctx context.Context, query, params string) ([]map[string
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("youtube music: %w", err)
+		return nil, nil, fmt.Errorf("youtube music: %w", err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return nil, fmt.Errorf("youtube music: %w", err)
+		return nil, nil, fmt.Errorf("youtube music: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("youtube music: HTTP %d", resp.StatusCode)
+		return nil, nil, fmt.Errorf("youtube music: HTTP %d", resp.StatusCode)
 	}
 	var root any
 	if err := json.Unmarshal(data, &root); err != nil {
-		return nil, fmt.Errorf("youtube music: parse response: %w", err)
+		return nil, nil, fmt.Errorf("youtube music: parse response: %w", err)
 	}
-	var rows []map[string]any
-	collect(root, "musicResponsiveListItemRenderer", &rows)
-	if len(rows) == 0 && !strings.Contains(string(data), "musicShelfRenderer") && !strings.Contains(string(data), "itemSectionRenderer") {
-		return nil, errors.New("youtube music: unknown response format")
-	}
-	return rows, nil
+	return root, data, nil
 }
 
 // collect finds all objects stored under key. Arrays keep their order; map
@@ -262,14 +270,15 @@ func parseDuration(s string) int {
 	return total * 1000
 }
 
-// thumbnail returns the largest thumbnail, resized to size px when the URL allows it.
+// thumbnail returns the largest thumbnail, resized to size px when the URL
+// allows it (size 0: as delivered).
 func thumbnail(row map[string]any, size int) string {
 	list, _ := path(row, "thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails").([]any)
 	if len(list) == 0 {
 		return ""
 	}
 	u := str(path(list[len(list)-1], "url"))
-	if sizeRe.MatchString(u) {
+	if size > 0 && sizeRe.MatchString(u) {
 		u = sizeRe.ReplaceAllString(u, fmt.Sprintf("=w%d-h%d", size, size))
 	}
 	return u
@@ -356,4 +365,265 @@ func parseAlbum(row map[string]any) (Album, bool) {
 	}
 	a.Thumbnail = thumbnail(row, 544)
 	return a, true
+}
+
+// Artist is an artist result.
+type Artist struct {
+	BrowseID  string `json:"browseId"` // UC…
+	Name      string `json:"name"`
+	Thumbnail string `json:"thumbnail"`
+}
+
+// Artists searches artists and returns up to n results.
+func (c *Client) Artists(ctx context.Context, query string, n int) ([]Artist, error) {
+	rows, err := c.search(ctx, query, filterArtists)
+	if err != nil {
+		return nil, err
+	}
+	out := []Artist{}
+	for _, r := range rows {
+		a := Artist{BrowseID: str(path(r, "navigationEndpoint", "browseEndpoint", "browseId")), Name: joinText(columnRuns(r, 0))}
+		if !strings.HasPrefix(a.BrowseID, "UC") || a.Name == "" {
+			continue
+		}
+		a.Thumbnail = thumbnail(r, 226)
+		out = append(out, a)
+		if len(out) == n {
+			break
+		}
+	}
+	return out, nil
+}
+
+// ArtistPage is an artist with songs, albums and singles.
+type ArtistPage struct {
+	Artist
+	Songs  []Song  `json:"songs"`
+	Albums []Album `json:"albums"`
+}
+
+var browseIDRe = regexp.MustCompile(`^(UC|MPRE|VL)[A-Za-z0-9_-]{6,}$`)
+
+// Artist loads an artist page (browse id UC…). The songs come from the
+// artist's song list (up to 100, with durations).
+func (c *Client) Artist(ctx context.Context, browseID string) (*ArtistPage, error) {
+	if !strings.HasPrefix(browseID, "UC") || !browseIDRe.MatchString(browseID) {
+		return nil, errors.New("youtube music: invalid artist id")
+	}
+	root, _, err := c.post(ctx, "browse", map[string]any{"browseId": browseID})
+	if err != nil {
+		return nil, err
+	}
+	p := &ArtistPage{Artist: Artist{BrowseID: browseID}, Songs: []Song{}, Albums: []Album{}}
+	var hdr []map[string]any
+	collect(root, "musicImmersiveHeaderRenderer", &hdr)
+	collect(root, "musicVisualHeaderRenderer", &hdr)
+	if len(hdr) > 0 {
+		p.Name = str(path(hdr[0], "title", "runs", 0, "text"))
+		// a wide banner (e.g. =w2880-h1200): half the size is enough
+		p.Thumbnail = sizeRe.ReplaceAllString(thumbnail(hdr[0], 0), "=w1440-h600")
+	}
+	if p.Name == "" {
+		return nil, errors.New("youtube music: unknown artist page format")
+	}
+	var shelves []map[string]any
+	collect(root, "musicShelfRenderer", &shelves)
+	songsList := ""
+	for _, sh := range shelves {
+		if id := str(path(sh, "title", "runs", 0, "navigationEndpoint", "browseEndpoint", "browseId")); strings.HasPrefix(id, "VL") {
+			songsList = id
+		}
+		if len(p.Songs) == 0 { // top songs as fallback (without durations)
+			var rows []map[string]any
+			collect(sh, "musicResponsiveListItemRenderer", &rows)
+			for _, r := range rows {
+				if s, ok := parseListSong(r, nil); ok {
+					p.Songs = append(p.Songs, s)
+				}
+			}
+		}
+	}
+	if songsList != "" {
+		if r2, _, err := c.post(ctx, "browse", map[string]any{"browseId": songsList}); err == nil {
+			var rows []map[string]any
+			collect(r2, "musicResponsiveListItemRenderer", &rows)
+			var all []Song
+			for _, r := range rows {
+				if s, ok := parseListSong(r, nil); ok {
+					all = append(all, s)
+				}
+			}
+			if len(all) > 0 {
+				p.Songs = all
+			}
+		}
+	}
+	var carousels []map[string]any
+	collect(root, "musicCarouselShelfRenderer", &carousels)
+	for _, car := range carousels {
+		title := str(path(car, "header", "musicCarouselShelfBasicHeaderRenderer", "title", "runs", 0, "text"))
+		kind := ""
+		switch {
+		case strings.EqualFold(title, "Albums"):
+			kind = "Album"
+		case strings.HasPrefix(strings.ToLower(title), "singles"):
+			kind = "Single"
+		default:
+			continue
+		}
+		var items []map[string]any
+		collect(car, "musicTwoRowItemRenderer", &items)
+		for _, it := range items {
+			if a, ok := parseTwoRowAlbum(it, kind, p.Name); ok {
+				p.Albums = append(p.Albums, a)
+			}
+		}
+	}
+	return p, nil
+}
+
+// AlbumPage is an album with its songs.
+type AlbumPage struct {
+	Album
+	ArtistID string `json:"artistId"`
+	Songs    []Song `json:"songs"`
+}
+
+// AlbumTracks loads an album page (browse id MPREb_…).
+func (c *Client) AlbumTracks(ctx context.Context, browseID string) (*AlbumPage, error) {
+	if !strings.HasPrefix(browseID, "MPRE") || !browseIDRe.MatchString(browseID) {
+		return nil, errors.New("youtube music: invalid album id")
+	}
+	root, _, err := c.post(ctx, "browse", map[string]any{"browseId": browseID})
+	if err != nil {
+		return nil, err
+	}
+	var hdr []map[string]any
+	collect(root, "musicResponsiveHeaderRenderer", &hdr)
+	if len(hdr) == 0 {
+		return nil, errors.New("youtube music: unknown album page format")
+	}
+	h := hdr[0]
+	p := &AlbumPage{Album: Album{BrowseID: browseID, Title: joinText(columnText(path(h, "title")))}, Songs: []Song{}}
+	p.Artist = joinText(columnText(path(h, "straplineTextOne")))
+	p.ArtistID = firstBrowseID(path(h, "straplineTextOne"))
+	sub := groups(columnText(path(h, "subtitle")))
+	if len(sub) > 0 {
+		p.Kind = joinText(sub[0])
+	}
+	if last := joinText(sub[len(sub)-1]); yearRe.MatchString(last) {
+		p.Year = last
+	}
+	p.Thumbnail = thumbnail(h, 544)
+	var ids []map[string]any
+	collect(root, "watchPlaylistEndpoint", &ids)
+	for _, m := range ids {
+		if id := str(m["playlistId"]); strings.HasPrefix(id, "OLAK5uy_") {
+			p.PlaylistID = id
+			break
+		}
+	}
+	var rows []map[string]any
+	collect(root, "musicResponsiveListItemRenderer", &rows)
+	for _, r := range rows {
+		if s, ok := parseListSong(r, strings.Split(p.Artist, " & ")); ok {
+			s.Album = p.Title
+			if s.Thumbnail == "" {
+				s.Thumbnail = p.Thumbnail
+			}
+			p.Songs = append(p.Songs, s)
+		}
+	}
+	return p, nil
+}
+
+// firstBrowseID returns the first link target of a text object.
+func firstBrowseID(v any) string {
+	list, _ := path(v, "runs").([]any)
+	for _, r := range list {
+		if id := str(path(r, "navigationEndpoint", "browseEndpoint", "browseId")); id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// parseListSong reads a song row of a list (artist songs, album tracks):
+// title in column 0, artists and album as links, duration in a fixed column.
+// defArtists is used when the row names no artist (album tracks).
+func parseListSong(row map[string]any, defArtists []string) (Song, bool) {
+	s := Song{VideoID: str(path(row, "playlistItemData", "videoId")), Title: joinText(columnRuns(row, 0))}
+	if s.VideoID == "" || s.Title == "" {
+		return Song{}, false
+	}
+	cols, _ := row["flexColumns"].([]any)
+	for i := 1; i < len(cols); i++ {
+		for _, r := range columnRuns(row, i) {
+			switch r.pageType {
+			case "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL":
+				s.Artists = append(s.Artists, strings.TrimSpace(r.text))
+			case "MUSIC_PAGE_TYPE_ALBUM":
+				s.Album = strings.TrimSpace(r.text)
+			}
+		}
+	}
+	if len(s.Artists) == 0 {
+		if g := groups(columnRuns(row, 1)); len(g) > 0 && joinText(g[0]) != "" && !strings.HasSuffix(joinText(g[0]), "plays") {
+			s.Artists = artistsOf(g[0])
+		} else {
+			s.Artists = defArtists
+		}
+	}
+	fixed, _ := row["fixedColumns"].([]any)
+	for i := range fixed {
+		t := strings.TrimSpace(str(path(fixed[i], "musicResponsiveListItemFixedColumnRenderer", "text", "runs", 0, "text")))
+		if durationRe.MatchString(t) {
+			s.DurationMs = parseDuration(t)
+		}
+	}
+	s.Thumbnail = thumbnail(row, 226)
+	return s, true
+}
+
+// parseTwoRowAlbum reads an album card of an artist page.
+func parseTwoRowAlbum(it map[string]any, kind, artist string) (Album, bool) {
+	a := Album{Kind: kind, Artist: artist,
+		Title:    joinText(columnText(path(it, "title"))),
+		BrowseID: str(path(it, "title", "runs", 0, "navigationEndpoint", "browseEndpoint", "browseId")),
+	}
+	if a.BrowseID == "" {
+		a.BrowseID = str(path(it, "navigationEndpoint", "browseEndpoint", "browseId"))
+	}
+	var ids []map[string]any
+	collect(it, "watchPlaylistEndpoint", &ids)
+	for _, m := range ids {
+		if id := str(m["playlistId"]); id != "" {
+			a.PlaylistID = id
+			break
+		}
+	}
+	for _, r := range columnText(path(it, "subtitle")) {
+		if t := strings.TrimSpace(r.text); yearRe.MatchString(t) {
+			a.Year = t
+		} else if t == "EP" || t == "Single" || t == "Album" {
+			a.Kind = t
+		}
+	}
+	list, _ := path(it, "thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails").([]any)
+	if len(list) > 0 {
+		a.Thumbnail = sizeRe.ReplaceAllString(str(path(list[len(list)-1], "url")), "=w544-h544")
+	}
+	if a.Title == "" || a.BrowseID == "" {
+		return Album{}, false
+	}
+	return a, true
+}
+
+func columnText(v any) []run {
+	list, _ := path(v, "runs").([]any)
+	out := make([]run, 0, len(list))
+	for _, r := range list {
+		out = append(out, run{text: str(path(r, "text"))})
+	}
+	return out
 }

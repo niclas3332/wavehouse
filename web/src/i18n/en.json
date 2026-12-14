@@ -21,7 +21,6 @@
     "library": "Library",
     "search": "Search",
     "liked": "Liked songs",
-    "ytmusic": "YouTube Music",
     "playlists": "Playlists",
     "import": "Import",
     "downloads": "Downloads",
@@ -37,7 +36,7 @@
     "spotify": "Spotify"
   },
   "service": {
-    "youtube": "YouTube",
+    "youtube": "YouTube Music",
     "soundcloud": "SoundCloud",
     "bandcamp": "Bandcamp"
   },
@@ -241,23 +240,47 @@
       "connect": "Connect Spotify"
     }
   },
-  "ytmusic": {
-    "sub": "Search the YouTube Music catalog and add songs or whole albums to your library.",
-    "placeholder": "Songs or albums on YouTube Music",
+  "catalog": {
+    "sub": "Find songs, albums and artists on YouTube Music, SoundCloud and Bandcamp. Listen to a preview first, then add what you like.",
+    "placeholder": "What do you want to hear?",
+    "where": "Where to search",
+    "everywhere": "Everywhere",
     "songs": "Songs",
     "albums": "Albums",
-    "startTitle": "What do you want to add?",
-    "startText": "A song is downloaded, trimmed and stored on this server. An album becomes a playlist that stays in sync with YouTube Music.",
+    "artists": "Artists",
+    "releases": "Albums and singles",
+    "kind": {
+      "Album": "Album",
+      "Single": "Single",
+      "EP": "EP"
+    },
+    "startTitle": "Search the music services",
+    "startText": "Press play on a cover to hear the song in the service’s own player. Nothing is downloaded until you add it.",
     "noResults": "Nothing found for “{{q}}”",
+    "inYourLibrary": "In your library",
+    "slowService": "SoundCloud takes a few seconds …",
+    "preview": "Preview “{{title}}”",
+    "previewHint": "Listen to a preview at the service",
+    "stopPreview": "Stop preview",
+    "previewOf": "Preview of “{{title}}”",
     "add": "Add to library",
     "added": "“{{title}}” is downloading",
+    "addedMany_one": "{{count}} song is downloading",
+    "addedMany_other": "{{count}} songs are downloading",
+    "addAll_one": "Add {{count}} song",
+    "addAll_other": "Add {{count}} songs",
+    "allAdded": "All in your library",
     "inLibrary": "In your library",
+    "playLibrary": "Play from your library",
     "retry": "Download failed. Click to try again.",
-    "importAlbum": "Import",
-    "importAlbumLabel": "Import “{{title}}” as a playlist",
+    "importAlbum": "Import as playlist",
     "albumStarted": "“{{title}}” is being imported",
     "openPlaylist": "Open playlist",
-    "searchThere": "Not in your library? Search “{{q}}” on YouTube Music"
+    "openAt": "Open at {{service}}",
+    "showAllSongs": "Show all {{count}} songs",
+    "showLess": "Show less",
+    "artistEmpty": "This artist has nothing to play here.",
+    "searchThere": "Not in your library? Search “{{q}}” on the music services"
   },
   "downloads": {
     "sub": "Songs that are searched, downloaded or need your decision. The list updates live.",
@@ -433,11 +456,12 @@
     "SOURCE_NOT_CONNECTED": "Connect this source first.",
     "SPOTIFY_NOT_CONFIGURED": "Spotify is not set up on this server.",
     "YTDLP_FAILED": "yt-dlp failed.",
-    "YTMUSIC_FAILED": "YouTube Music cannot be searched right now. Try again in a moment.",
     "YTDLP_UPDATE_FAILED": "The yt-dlp update failed.",
     "UNSUPPORTED_FILE_TYPE": "This file type is not supported.",
     "FILE_TOO_LARGE": "The file is too large.",
     "SOURCE_PAUSED": "This service is paused after a rate limit. Try again later.",
-    "INVALID_MEDIA_URL": "This is not a link to a song (YouTube, SoundCloud, Bandcamp) or a YouTube playlist."
+    "INVALID_MEDIA_URL": "This is not a link to a song (YouTube, SoundCloud, Bandcamp) or a YouTube playlist.",
+    "CATALOG_FAILED": "The music service did not answer. Try again in a moment.",
+    "CATALOG_UNSUPPORTED": "This service does not offer that."
   }
 }

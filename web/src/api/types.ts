@@ -18,7 +18,7 @@ export interface Track {
   artist: string;
   album: string;
   durationMs: number;
-  source: "youtube" | "upload";
+  source: "youtube" | "soundcloud" | "bandcamp" | "upload";
   /** youtube:…, soundcloud:…, bandcamp:… (null for uploads) */
   mediaRef: string | null;
   hasCover: boolean;
@@ -184,23 +184,67 @@ export interface UploadResult {
   error?: string;
 }
 
-export interface YTMusicSong {
-  videoId: string;
+/** A music service wavehouse can search and download from. */
+export type Service = "youtube" | "soundcloud" | "bandcamp";
+export const SERVICES: Service[] = ["youtube", "soundcloud", "bandcamp"];
+
+/** A song at a service. */
+export interface CatalogSong {
+  /** media ref, e.g. soundcloud:123 */
+  ref: string;
+  service: Service;
   title: string;
-  artists: string[];
-  album: string;
+  artist: string;
+  artistId?: string;
+  album?: string;
   durationMs: number;
-  thumbnail: string;
+  cover: string;
+  /** page at the service */
+  url: string;
+  /** embedded player of the service (preview without download) */
+  preview: string;
 }
 
-export interface YTMusicAlbum {
-  browseId: string;
-  playlistId: string;
+export interface CatalogAlbum {
+  service: Service;
+  id: string;
   title: string;
-  kind: string;
   artist: string;
+  artistId?: string;
+  kind: string;
   year: string;
-  thumbnail: string;
+  cover: string;
+  url: string;
+  /** YouTube: playlist with the songs (imported as a synced playlist) */
+  playlistId?: string;
+}
+
+export interface CatalogArtist {
+  service: Service;
+  id: string;
+  name: string;
+  cover: string;
+  url: string;
+  detail?: string;
+}
+
+export type CatalogKind = "songs" | "albums" | "artists";
+
+export interface CatalogResults {
+  songs?: CatalogSong[];
+  albums?: CatalogAlbum[];
+  artists?: CatalogArtist[];
+}
+
+export interface CatalogArtistPage {
+  artist: CatalogArtist;
+  songs: CatalogSong[];
+  albums: CatalogAlbum[];
+}
+
+export interface CatalogAlbumPage {
+  album: CatalogAlbum;
+  songs: CatalogSong[];
 }
 
 /** State of a song (media ref) in this library (missing: unknown). */

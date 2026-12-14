@@ -25,6 +25,8 @@ import (
 
 	"github.com/niclas3332/wavehouse/internal/audio"
 	"github.com/niclas3332/wavehouse/internal/auth"
+	"github.com/niclas3332/wavehouse/internal/bandcamp"
+	"github.com/niclas3332/wavehouse/internal/catalog"
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/db"
 	"github.com/niclas3332/wavehouse/internal/events"
@@ -92,7 +94,8 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	yt := ytdlp.New(ytBin, filepath.Join(cfg.DataDir, "tmp"))
 	lib := &library.Service{Pool: pool, Box: box, DataDir: cfg.DataDir, MediaDir: cfg.MediaDir}
 	broker := events.New()
-	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: ytmusic.New(), Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
+	music := ytmusic.New()
+	js := &jobs.Service{Cfg: cfg, Lib: lib, Yt: yt, Music: music, Audio: &audio.Tool{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath},
 		Events: broker, Log: log}
 	if cfg.SpotifyEnabled() && cfg.BaseURL != "" {
 		js.OAuth = &oauth2.Config{ClientID: cfg.SpotifyClientID, ClientSecret: cfg.SpotifyClientSecret,
@@ -104,7 +107,8 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	mux := http.NewServeMux()
 	api := &httpapi.API{Router: &httpapi.Router{Mux: mux, Auth: authSvc, Log: log}, Cfg: cfg, Auth: authSvc, Lib: lib,
-		Jobs: js, Yt: yt, Events: broker, Log: log, Version: Version}
+		Jobs: js, Catalog: &catalog.Service{Music: music, Bandcamp: bandcamp.New(), Yt: yt},
+		Yt: yt, Events: broker, Log: log, Version: Version}
 	api.Register()
 	mux.Handle("GET /metrics", metrics.Handler(cfg.MetricsToken))
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {

@@ -21,7 +21,6 @@
     "library": "Bibliothek",
     "search": "Suche",
     "liked": "Lieblingssongs",
-    "ytmusic": "YouTube Music",
     "playlists": "Playlists",
     "import": "Import",
     "downloads": "Downloads",
@@ -37,7 +36,7 @@
     "spotify": "Spotify"
   },
   "service": {
-    "youtube": "YouTube",
+    "youtube": "YouTube Music",
     "soundcloud": "SoundCloud",
     "bandcamp": "Bandcamp"
   },
@@ -241,23 +240,47 @@
       "connect": "Spotify verbinden"
     }
   },
-  "ytmusic": {
-    "sub": "Durchsuche YouTube Music und füge Songs oder ganze Alben zu deiner Bibliothek hinzu.",
-    "placeholder": "Songs oder Alben auf YouTube Music",
+  "catalog": {
+    "sub": "Finde Songs, Alben und Künstler auf YouTube Music, SoundCloud und Bandcamp. Hör erst rein, dann füge hinzu, was dir gefällt.",
+    "placeholder": "Was willst du hören?",
+    "where": "Wo suchen",
+    "everywhere": "Überall",
     "songs": "Songs",
     "albums": "Alben",
-    "startTitle": "Was möchtest du hinzufügen?",
-    "startText": "Ein Song wird heruntergeladen, zugeschnitten und auf diesem Server gespeichert. Ein Album wird zu einer Playlist, die mit YouTube Music synchron bleibt.",
+    "artists": "Künstler",
+    "releases": "Alben und Singles",
+    "kind": {
+      "Album": "Album",
+      "Single": "Single",
+      "EP": "EP"
+    },
+    "startTitle": "Durchsuche die Musikdienste",
+    "startText": "Tippe auf ein Cover, um den Song im Player des Dienstes anzuhören. Geladen wird erst, wenn du ihn hinzufügst.",
     "noResults": "Nichts gefunden für „{{q}}“",
+    "inYourLibrary": "In deiner Bibliothek",
+    "slowService": "SoundCloud braucht ein paar Sekunden …",
+    "preview": "„{{title}}“ anhören",
+    "previewHint": "Beim Dienst reinhören",
+    "stopPreview": "Vorschau beenden",
+    "previewOf": "Vorschau von „{{title}}“",
     "add": "Zur Bibliothek hinzufügen",
-    "added": "„{{title}}“ wird heruntergeladen",
+    "added": "„{{title}}“ wird geladen",
+    "addedMany_one": "{{count}} Song wird geladen",
+    "addedMany_other": "{{count}} Songs werden geladen",
+    "addAll_one": "{{count}} Song hinzufügen",
+    "addAll_other": "{{count}} Songs hinzufügen",
+    "allAdded": "Alle in deiner Bibliothek",
     "inLibrary": "In deiner Bibliothek",
-    "retry": "Download fehlgeschlagen. Klicken, um es erneut zu versuchen.",
-    "importAlbum": "Importieren",
-    "importAlbumLabel": "„{{title}}“ als Playlist importieren",
+    "playLibrary": "Aus deiner Bibliothek abspielen",
+    "retry": "Laden fehlgeschlagen. Klicke für einen neuen Versuch.",
+    "importAlbum": "Als Playlist importieren",
     "albumStarted": "„{{title}}“ wird importiert",
     "openPlaylist": "Playlist öffnen",
-    "searchThere": "Nicht in deiner Bibliothek? „{{q}}“ auf YouTube Music suchen"
+    "openAt": "Bei {{service}} öffnen",
+    "showAllSongs": "Alle {{count}} Songs zeigen",
+    "showLess": "Weniger zeigen",
+    "artistEmpty": "Von diesem Künstler gibt es hier nichts zum Abspielen.",
+    "searchThere": "Nicht in deiner Bibliothek? „{{q}}“ bei den Musikdiensten suchen"
   },
   "downloads": {
     "sub": "Songs, die gesucht oder geladen werden oder deine Entscheidung brauchen. Die Liste aktualisiert sich live.",
@@ -433,11 +456,12 @@
     "SOURCE_NOT_CONNECTED": "Verbinde zuerst diese Quelle.",
     "SPOTIFY_NOT_CONFIGURED": "Spotify ist auf diesem Server nicht eingerichtet.",
     "YTDLP_FAILED": "yt-dlp ist fehlgeschlagen.",
-    "YTMUSIC_FAILED": "YouTube Music kann gerade nicht durchsucht werden. Versuche es gleich noch einmal.",
     "YTDLP_UPDATE_FAILED": "Das yt-dlp-Update ist fehlgeschlagen.",
     "UNSUPPORTED_FILE_TYPE": "Dieser Dateityp wird nicht unterstützt.",
     "FILE_TOO_LARGE": "Die Datei ist zu groß.",
     "SOURCE_PAUSED": "Dieser Dienst pausiert nach einem Rate-Limit. Versuche es später noch einmal.",
-    "INVALID_MEDIA_URL": "Das ist kein Link zu einem Song (YouTube, SoundCloud, Bandcamp) oder einer YouTube-Playlist."
+    "INVALID_MEDIA_URL": "Das ist kein Link zu einem Song (YouTube, SoundCloud, Bandcamp) oder einer YouTube-Playlist.",
+    "CATALOG_FAILED": "Der Musikdienst hat nicht geantwortet. Versuche es gleich noch einmal.",
+    "CATALOG_UNSUPPORTED": "Das bietet dieser Dienst nicht an."
   }
 }

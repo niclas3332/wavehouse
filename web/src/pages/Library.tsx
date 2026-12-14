@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Library as LibraryIcon, Search, SquarePlay } from "lucide-react";
+import { Globe, Library as LibraryIcon, Search } from "lucide-react";
 import { useDeferredValue } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -34,7 +34,7 @@ export function LibraryPage() {
           placeholder={t("library.searchPlaceholder")}
           value={q}
           onChange={(e) => update("q", e.target.value)}
-          aria-label={t("nav.search")}
+          aria-label={t("library.searchPlaceholder")}
         />
       </div>
       {search && (
@@ -42,7 +42,7 @@ export function LibraryPage() {
           to={`/search?q=${encodeURIComponent(search)}`}
           className="mb-4 -mt-1 inline-flex items-center gap-2 text-sm text-muted hover:text-ink"
         >
-          <SquarePlay className="size-4 text-coral" /> {t("ytmusic.searchThere", { q: search })}
+          <Globe className="size-4 text-accent" /> {t("catalog.searchThere", { q: search })}
         </Link>
       )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

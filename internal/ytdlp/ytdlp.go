@@ -53,6 +53,36 @@ type Info struct {
 	WebpageURL  string   `json:"webpage_url"`
 	Extractor   string   `json:"extractor_key"` // Youtube, Soundcloud, Bandcamp
 	Genres      []string `json:"genres"`
+	UploaderURL string   `json:"uploader_url"`
+	Thumbnails  []struct {
+		URL   string `json:"url"`
+		Width int    `json:"width"`
+	} `json:"thumbnails"`
+}
+
+// Cover returns the thumbnail, or the smallest listed one that is at least
+// min px wide (flat SoundCloud results only list thumbnails).
+func (i *Info) Cover(min int) string {
+	fit, fitW := "", 0 // smallest with width >= min
+	big, bigW := "", 0 // largest
+	for _, t := range i.Thumbnails {
+		if t.URL == "" {
+			continue
+		}
+		if t.Width >= min && (fitW == 0 || t.Width < fitW) {
+			fit, fitW = t.URL, t.Width
+		}
+		if t.Width > bigW {
+			big, bigW = t.URL, t.Width
+		}
+	}
+	switch {
+	case fit != "":
+		return fit
+	case i.Thumbnail != "":
+		return i.Thumbnail
+	}
+	return big
 }
 
 // Ref returns the media ref of the result ("" when the service is unknown).
@@ -238,8 +268,18 @@ func (r *Runner) Search(ctx context.Context, query string, n int, cookies []byte
 }
 
 func (r *Runner) searchURL(ctx context.Context, u string, n int, cookies []byte) ([]Info, error) {
-	out, err := r.run(ctx, cookies, []string{"-J", "--skip-download", "--ignore-errors",
-		"--playlist-end", strconv.Itoa(n), u}, nil)
+	return r.List(ctx, u, n, false, cookies)
+}
+
+// List returns up to n entries of a search or list URL (e.g. "scsearch10:…" or
+// a SoundCloud user's tracks) with duration. flat skips resolving every entry:
+// fast, but only some services (SoundCloud search) deliver full data then.
+func (r *Runner) List(ctx context.Context, u string, n int, flat bool, cookies []byte) ([]Info, error) {
+	args := []string{"-J", "--skip-download", "--ignore-errors", "--playlist-end", strconv.Itoa(n)}
+	if flat {
+		args = append(args, "--flat-playlist")
+	}
+	out, err := r.run(ctx, cookies, append(args, u), nil)
 	if err != nil {
 		return nil, err
 	}
