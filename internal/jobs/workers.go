@@ -384,6 +384,11 @@ func (w *downloadWorker) download(ctx context.Context, a DownloadArgs) error {
 	if err != nil {
 		return err
 	}
+	if item != nil && item.Source == "youtube" && item.Title == item.ExternalID { // single video: name it
+		if err := s.Lib.SetItemMeta(ctx, item.ID, info.TrackTitle(), info.ArtistName(), info.DurationMs()); err != nil {
+			return err
+		}
+	}
 	work, err := os.MkdirTemp(s.tmpDir(), "dl-")
 	if err != nil {
 		return err

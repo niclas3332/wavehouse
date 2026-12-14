@@ -275,6 +275,14 @@ func (s *Service) Item(ctx context.Context, id int64) (*ExternalItem, error) {
 	return &it, nil
 }
 
+// SetItemMeta sets title, artist and duration of an item (single videos are
+// added before their metadata is known).
+func (s *Service) SetItemMeta(ctx context.Context, id int64, title, artist string, durationMs int) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET title = $2, artist = $3, duration_ms = $4, updated_at = now() WHERE id = $1`,
+		id, title, artist, durationMs)
+	return err
+}
+
 // SetItemStatus changes status and error of an item.
 func (s *Service) SetItemStatus(ctx context.Context, id int64, status, errMsg string) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET status = $2, error = $3, updated_at = now() WHERE id = $1`, id, status, errMsg)
