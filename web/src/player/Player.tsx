@@ -85,7 +85,7 @@ function Controls({ big }: { big?: boolean }) {
   return (
     <div className={clsx("flex items-center", big ? "justify-between" : "gap-2")}>
       <button
-        className={clsx("icon-btn", shuffle && "text-amber hover:text-amber")}
+        className={clsx("icon-btn", shuffle && "text-accent hover:text-accent")}
         aria-pressed={shuffle}
         aria-label={t("player.shuffle")}
         onClick={() => p().toggleShuffle()}
@@ -97,7 +97,7 @@ function Controls({ big }: { big?: boolean }) {
       </button>
       <button
         className={clsx(
-          "flex items-center justify-center rounded-full bg-amber text-night transition-transform hover:scale-105 active:scale-95",
+          "flex items-center justify-center rounded-full bg-accent text-night transition-transform hover:scale-105 active:scale-95",
           big ? "size-16" : "size-10",
         )}
         aria-label={playing ? t("player.pause") : t("player.play")}
@@ -113,7 +113,7 @@ function Controls({ big }: { big?: boolean }) {
         <SkipForward className={clsx(big ? "size-7" : "size-5", "fill-current")} />
       </button>
       <button
-        className={clsx("icon-btn", repeat !== "off" && "text-amber hover:text-amber")}
+        className={clsx("icon-btn", repeat !== "off" && "text-accent hover:text-accent")}
         aria-label={t(`player.repeat.${repeat}`)}
         onClick={() => p().cycleRepeat()}
       >
@@ -185,7 +185,7 @@ export function PlayerBar() {
         </div>
         <div className="flex w-[30%] items-center justify-end gap-1">
           <button
-            className={clsx("icon-btn", queueOpen && "text-amber hover:text-amber")}
+            className={clsx("icon-btn", queueOpen && "text-accent hover:text-accent")}
             aria-label={t("queue.title")}
             aria-pressed={queueOpen}
             onClick={() => setQueueOpen(!queueOpen)}
@@ -226,7 +226,7 @@ function MiniProgress() {
   const dur = usePlayer((s) => s.duration);
   return (
     <div className="absolute inset-x-2 bottom-0 h-0.5 rounded bg-line">
-      <div className="h-full rounded bg-amber" style={{ width: `${dur ? (position / dur) * 100 : 0}%` }} />
+      <div className="h-full rounded bg-accent" style={{ width: `${dur ? (position / dur) * 100 : 0}%` }} />
     </div>
   );
 }
@@ -329,7 +329,7 @@ export function NowPlaying() {
           )}
         </div>
         <button
-          className={clsx("icon-btn", showQueue && "text-amber")}
+          className={clsx("icon-btn", showQueue && "text-accent")}
           aria-label={t("queue.title")}
           aria-pressed={showQueue}
           onClick={() => setShowQueue(!showQueue)}

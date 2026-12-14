@@ -68,7 +68,7 @@ function AddToPlaylistDialog() {
             className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised"
             onClick={() => set({ addTo: null, newPlaylist: { tracks: tracks ?? [] } })}
           >
-            <span className="flex size-10 items-center justify-center rounded-md bg-amber text-night">
+            <span className="flex size-10 items-center justify-center rounded-md bg-accent text-night">
               <Plus className="size-5" />
             </span>
             <span className="font-semibold">{t("playlist.new")}</span>

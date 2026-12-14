@@ -37,7 +37,7 @@ export function Collection({ kind }: { kind: "album" | "artist" }) {
         }
       />
       {isPending ? (
-        <Spinner className="text-amber" />
+        <Spinner className="text-accent" />
       ) : (
         <TrackList rows={tracks.map((tr) => ({ key: tr.id, track: tr }))} context={{ label: name, href }} showAlbum={kind === "artist"} />
       )}

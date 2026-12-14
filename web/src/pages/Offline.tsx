@@ -20,7 +20,7 @@ export function OfflinePage({ standalone }: { standalone?: boolean }) {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
   return (
     <div>
-      {standalone && <p className="mb-6 rounded-xl bg-amber/10 px-4 py-3 text-sm text-amber">{t("offline.standalone")}</p>}
+      {standalone && <p className="mb-6 rounded-xl bg-accent/10 px-4 py-3 text-sm text-accent">{t("offline.standalone")}</p>}
       <CollectionHeader
         kind={t("offline.kind")}
         title={t("nav.offline")}

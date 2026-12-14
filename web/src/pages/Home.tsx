@@ -33,7 +33,7 @@ export function Home() {
           {stats.needsReview > 0 && (
             <>
               {" · "}
-              <Link to="/downloads?tab=review" className="font-semibold text-amber hover:underline">
+              <Link to="/downloads?tab=review" className="font-semibold text-accent hover:underline">
                 {t("home.review", { count: stats.needsReview })}
               </Link>
             </>
@@ -103,7 +103,7 @@ export function PlaylistTile({ p }: { p: Playlist }) {
       <div className="mt-2 truncate font-semibold">{p.name}</div>
       <div className="truncate text-sm text-muted">
         {t(`source.${p.source}`)} · {t("track.count", { count: p.itemCount })}
-        {pending > 0 && <span className="text-amber"> · {t("playlist.pendingShort", { count: pending })}</span>}
+        {pending > 0 && <span className="text-accent"> · {t("playlist.pendingShort", { count: pending })}</span>}
       </div>
     </Link>
   );

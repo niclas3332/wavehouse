@@ -216,7 +216,7 @@ function SourcePicker({ kind }: { kind: string }) {
     },
     onError: (e) => toastError(errorText(e)),
   });
-  if (isPending) return <Spinner className="text-amber" />;
+  if (isPending) return <Spinner className="text-accent" />;
   if (error)
     return (
       <p className="text-sm text-coral">
@@ -255,13 +255,13 @@ function SourcePicker({ kind }: { kind: string }) {
               >
                 <input
                   type="checkbox"
-                  className="size-4 accent-amber"
+                  className="size-4 accent-accent"
                   disabled={disabled}
                   checked={picked.has(p.id) || imported}
                   onChange={() => toggle(p.id)}
                 />
                 {p.isLiked ? (
-                  <span className="flex size-10 items-center justify-center rounded bg-amber text-night">
+                  <span className="flex size-10 items-center justify-center rounded bg-accent text-night">
                     <Heart className="size-5 fill-current" />
                   </span>
                 ) : (

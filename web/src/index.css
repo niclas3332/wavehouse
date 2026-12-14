@@ -12,10 +12,10 @@
   --color-ink: #f3f2f6;
   --color-muted: #a3a2ae;
   --color-faint: #6d6c78;
-  --color-amber: #ffb547;
-  --color-amber-deep: #e8952a;
-  /* complementary to amber (hue 36° + 180°): the light behind the glass */
-  --color-azure: #6f8fff;
+  /* accent: a soft azure; rose is its warm partner and marks favorites */
+  --color-accent: #7f97ff;
+  --color-accent-deep: #687ff0;
+  --color-rose: #f2789f;
   --color-mint: #6ed7b2;
   --color-coral: #ff7b72;
 
@@ -60,12 +60,12 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 2px solid var(--color-amber);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
     border-radius: 6px;
   }
   ::selection {
-    background: color-mix(in srgb, var(--color-amber) 40%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 40%, transparent);
   }
   input,
   textarea,
@@ -79,7 +79,7 @@
     @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-amber text-night hover:bg-amber-deep;
+    @apply bg-accent text-night hover:bg-accent-deep;
   }
   .btn-ghost {
     @apply text-ink hover:bg-raised;
@@ -94,7 +94,7 @@
     @apply inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-40;
   }
   .field {
-    @apply w-full rounded-lg border border-line bg-night px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-amber focus:outline-none;
+    @apply w-full rounded-lg border border-line bg-night px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-muted;
@@ -127,18 +127,18 @@
   }
 }
 
-/* ambient light behind the glass: azure top right, a little amber bottom left */
+/* ambient light behind the glass: azure top right, a little rose bottom left */
 .ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60rem 40rem at 100% -10%, color-mix(in srgb, var(--color-azure) 22%, transparent), transparent 70%),
-    radial-gradient(50rem 36rem at -10% 110%, color-mix(in srgb, var(--color-amber) 10%, transparent), transparent 70%);
+    radial-gradient(60rem 40rem at 100% -10%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 70%),
+    radial-gradient(50rem 36rem at -10% 110%, color-mix(in srgb, var(--color-rose) 9%, transparent), transparent 70%);
 }
 
-/* seek bar: the amber "tape" line with a glowing playhead */
+/* seek bar: the accent line with a glowing playhead */
 .seek {
   -webkit-appearance: none;
   appearance: none;
@@ -151,12 +151,12 @@
 .seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(to right, var(--color-amber) var(--p), var(--color-raised) var(--p));
+  background: linear-gradient(to right, var(--color-accent) var(--p), var(--color-raised) var(--p));
 }
 .seek::-moz-range-track {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(to right, var(--color-amber) var(--p), var(--color-raised) var(--p));
+  background: linear-gradient(to right, var(--color-accent) var(--p), var(--color-raised) var(--p));
 }
 .seek::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -164,18 +164,18 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--color-amber);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-amber) 22%, transparent),
-    0 0 14px 2px color-mix(in srgb, var(--color-amber) 55%, transparent);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 22%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 .seek::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-amber);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-amber) 22%, transparent),
-    0 0 14px 2px color-mix(in srgb, var(--color-amber) 55%, transparent);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 22%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 .seek.quiet::-webkit-slider-thumb {
   opacity: 0;

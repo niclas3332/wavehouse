@@ -49,14 +49,14 @@ function Users() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 font-medium">
                 {u.username}
-                {u.isAdmin && <ShieldCheck className="size-4 text-amber" aria-label={t("admin.isAdmin")} />}
+                {u.isAdmin && <ShieldCheck className="size-4 text-accent" aria-label={t("admin.isAdmin")} />}
               </div>
               <div className="text-xs text-muted">{t("admin.since", { when: dateTime(u.createdAt, i18n.language) })}</div>
             </div>
             <label className="flex items-center gap-2 text-sm text-muted">
               <input
                 type="checkbox"
-                className="size-4 accent-amber"
+                className="size-4 accent-accent"
                 checked={u.isAdmin}
                 disabled={u.id === me?.id || toggleAdmin.isPending}
                 onChange={() => toggleAdmin.mutate(u)}
@@ -140,7 +140,7 @@ function CreateUser({ open, onOpenChange, onDone }: { open: boolean; onOpenChang
           <p className="mt-1 text-xs text-muted">{t("admin.passwordRule")}</p>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-amber" checked={form.isAdmin} onChange={(e) => setForm({ ...form, isAdmin: e.target.checked })} />
+          <input type="checkbox" className="size-4 accent-accent" checked={form.isAdmin} onChange={(e) => setForm({ ...form, isAdmin: e.target.checked })} />
           {t("admin.isAdmin")}
         </label>
         {run.isError && <p className="text-sm text-coral">{errorText(run.error)}</p>}

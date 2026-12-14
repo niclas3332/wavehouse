@@ -33,7 +33,7 @@ export function Playlists() {
       )}
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
         <Link to="/liked" className="group block">
-          <div className="flex aspect-square w-full items-end rounded-xl bg-amber p-4 text-night transition-transform group-hover:-translate-y-0.5">
+          <div className="flex aspect-square w-full items-end rounded-xl bg-linear-135 from-rose to-accent p-4 text-night transition-transform group-hover:-translate-y-0.5">
             <span className="font-display text-2xl leading-none font-extrabold">{t("nav.liked")}</span>
           </div>
           <div className="mt-2 truncate font-semibold">{t("nav.liked")}</div>

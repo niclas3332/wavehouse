@@ -17,7 +17,7 @@ export function Liked() {
         kind={t("playlist.kind")}
         title={t("nav.liked")}
         cover={
-          <div className="flex size-full items-center justify-center bg-amber text-night">
+          <div className="flex size-full items-center justify-center bg-linear-135 from-rose to-accent text-night">
             <Heart className="size-16 fill-current" />
           </div>
         }
@@ -25,7 +25,7 @@ export function Liked() {
         context={context}
       />
       {isPending ? (
-        <Spinner className="text-amber" />
+        <Spinner className="text-accent" />
       ) : tracks.length === 0 ? (
         <Empty icon={<Heart className="size-7" />} title={t("liked.emptyTitle")} text={t("liked.emptyText")} />
       ) : (

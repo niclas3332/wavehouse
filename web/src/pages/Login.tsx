@@ -84,7 +84,7 @@ function Bars() {
   return (
     <div aria-hidden className="flex h-28 items-end gap-2">
       {heights.map((h, i) => (
-        <span key={i} className={i === 12 ? "w-3 rounded-full bg-amber" : "w-3 rounded-full bg-raised"} style={{ height: `${h}%` }} />
+        <span key={i} className={i === 12 ? "w-3 rounded-full bg-accent" : "w-3 rounded-full bg-raised"} style={{ height: `${h}%` }} />
       ))}
     </div>
   );

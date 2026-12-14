@@ -22,7 +22,7 @@ export function App() {
   const me = useMe();
   if (me.isPending) {
     return (
-      <div className="flex h-dvh items-center justify-center text-amber">
+      <div className="flex h-dvh items-center justify-center text-accent">
         <Spinner className="size-6" />
       </div>
     );

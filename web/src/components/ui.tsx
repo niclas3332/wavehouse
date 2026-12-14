@@ -149,7 +149,7 @@ export function Tabs<T extends string>({
             <span
               className={clsx(
                 "rounded-full px-1.5 text-xs tabular-nums",
-                value === it.value ? "bg-night/15" : "bg-amber text-night",
+                value === it.value ? "bg-night/15" : "bg-accent text-night",
               )}
             >
               {it.count}
@@ -164,7 +164,7 @@ export function Tabs<T extends string>({
 export function Empty({ icon, title, text, action }: { icon: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-line px-6 py-10">
-      <div className="text-amber">{icon}</div>
+      <div className="text-accent">{icon}</div>
       <h3 className="text-lg font-bold">{title}</h3>
       {text && <p className="max-w-prose text-sm text-muted">{text}</p>}
       {action}
@@ -197,7 +197,7 @@ export function StatusDot({ status }: { status: string }) {
       : status === "failed"
         ? "bg-coral"
         : status === "needs_review"
-          ? "bg-amber"
+          ? "bg-accent"
           : status === "skipped"
             ? "bg-faint"
             : "bg-muted animate-pulse";

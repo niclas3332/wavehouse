@@ -84,7 +84,7 @@ function Songs({ term }: { term: string }) {
     queryFn: () => api.mediaStates(refs),
     enabled: refs.length > 0,
   });
-  if (isPending) return <Spinner className="text-amber" />;
+  if (isPending) return <Spinner className="text-accent" />;
   if (error) return <SearchError error={error} retry={() => void refetch()} />;
   if (!data.length) return <p className="text-sm text-muted">{t("ytmusic.noResults", { q: term })}</p>;
   return (
@@ -130,7 +130,7 @@ function SongRow({ song, state }: { song: YTMusicSong; state?: MediaState }) {
     );
   } else if (busy(state) || add.isPending) {
     action = (
-      <span className="flex size-10 items-center justify-center text-amber" title={t(`status.${state?.status ?? "downloading"}`)}>
+      <span className="flex size-10 items-center justify-center text-accent" title={t(`status.${state?.status ?? "downloading"}`)}>
         <Spinner />
       </span>
     );
@@ -180,7 +180,7 @@ function Albums({ term }: { term: string }) {
     const id = p.source === "youtube" ? listId(p.sourceRef) : null;
     if (id) imported.set(id, p.id);
   }
-  if (isPending) return <Spinner className="text-amber" />;
+  if (isPending) return <Spinner className="text-accent" />;
   if (error) return <SearchError error={error} retry={() => void refetch()} />;
   if (!data.length) return <p className="text-sm text-muted">{t("ytmusic.noResults", { q: term })}</p>;
   return (

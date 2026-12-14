@@ -84,7 +84,7 @@ function Songs({ search, sort }: { search: string; sort: string }) {
     queryFn: () => api.tracks({ search, sort }),
     placeholderData: (prev) => prev,
   });
-  if (isPending) return <Spinner className="text-amber" />;
+  if (isPending) return <Spinner className="text-accent" />;
   if (!data?.tracks.length) {
     return (
       <Empty

@@ -112,7 +112,7 @@ export function TrackList({ rows, context, showAlbum = true, onRemove }: Props) 
                   {[0, 1, 2].map((b) => (
                     <span
                       key={b}
-                      className={clsx("w-[3px] rounded-full bg-amber", playing ? "animate-[eq_0.9s_ease-in-out_infinite]" : "h-1")}
+                      className={clsx("w-[3px] rounded-full bg-accent", playing ? "animate-[eq_0.9s_ease-in-out_infinite]" : "h-1")}
                       style={{ animationDelay: `${b * 0.18}s`, height: playing ? undefined : 4 }}
                     />
                   ))}
@@ -122,7 +122,7 @@ export function TrackList({ rows, context, showAlbum = true, onRemove }: Props) 
             {t ? (
               <>
                 <button className="min-w-0 flex-1 text-left" onClick={() => playRow(item.index)}>
-                  <span className={clsx("block truncate text-[15px] font-medium", active && "text-amber")}>{t.title}</span>
+                  <span className={clsx("block truncate text-[15px] font-medium", active && "text-accent")}>{t.title}</span>
                   <span className="block truncate text-sm text-muted">{t.artist || "—"}</span>
                 </button>
                 {showAlbum && (
@@ -165,7 +165,7 @@ export function LikeButton({ track, big }: { track: Track; big?: boolean }) {
   }, [track.liked]);
   return (
     <button
-      className={clsx("icon-btn", big ? "size-10" : "hidden sm:inline-flex", liked && "text-amber hover:text-amber")}
+      className={clsx("icon-btn", big ? "size-10" : "hidden sm:inline-flex", liked && "text-rose hover:text-rose")}
       aria-pressed={liked}
       aria-label={liked ? t("track.unlike") : t("track.like")}
       onClick={() => {

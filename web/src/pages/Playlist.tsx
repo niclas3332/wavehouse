@@ -42,7 +42,7 @@ export function PlaylistPage() {
     onError: (e) => toastError(errorText(e)),
   });
 
-  if (isPending) return <Spinner className="text-amber" />;
+  if (isPending) return <Spinner className="text-accent" />;
   if (error || !data) return <NotFound />;
   const { playlist: p, items } = data;
   const manual = p.source === "manual";
@@ -70,7 +70,7 @@ export function PlaylistPage() {
           <>
             {p.description && <span className="w-full text-ink/80">{p.description}</span>}
             {!manual && p.lastSyncedAt && <span>{t("playlist.lastSync", { when: dateTime(p.lastSyncedAt, i18n.language) })}</span>}
-            {pendingCount > 0 && <span className="text-amber">{t("playlist.pending", { count: pendingCount })}</span>}
+            {pendingCount > 0 && <span className="text-accent">{t("playlist.pending", { count: pendingCount })}</span>}
           </>
         }
         actions={
@@ -158,7 +158,7 @@ function PendingRow({ item }: { item: PendingItem }) {
       <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
         <StatusDot status={item.status} />
         {item.status === "needs_review" ? (
-          <Link to="/downloads?tab=review" className="font-semibold text-amber hover:underline">
+          <Link to="/downloads?tab=review" className="font-semibold text-accent hover:underline">
             {t("status.needs_review")}
           </Link>
         ) : item.status === "failed" ? (

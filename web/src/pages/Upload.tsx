@@ -54,15 +54,15 @@ export function UploadPage() {
         }}
         className={clsx(
           "flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-colors",
-          over ? "border-amber bg-amber/5" : "border-line hover:border-muted",
+          over ? "border-accent bg-accent/5" : "border-line hover:border-muted",
         )}
       >
-        <UploadCloud className={clsx("size-10", over ? "text-amber" : "text-muted")} strokeWidth={1.5} />
+        <UploadCloud className={clsx("size-10", over ? "text-accent" : "text-muted")} strokeWidth={1.5} />
         <span className="text-lg font-semibold">{t("upload.drop")}</span>
         <span className="text-sm text-muted">{t("upload.formats")}</span>
         {progress !== null && (
           <span className="mt-2 h-1.5 w-64 overflow-hidden rounded-full bg-raised">
-            <span className="block h-full bg-amber transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+            <span className="block h-full bg-accent transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
           </span>
         )}
       </button>

@@ -75,7 +75,7 @@ function ItemHead({ it }: { it: ExternalItem }) {
 
 function ActiveList({ items, progress }: { items?: ExternalItem[]; progress: Record<string, number> }) {
   const { t } = useTranslation();
-  if (!items) return <Spinner className="text-amber" />;
+  if (!items) return <Spinner className="text-accent" />;
   if (items.length === 0)
     return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.idleTitle")} text={t("downloads.idleText")} />;
   return (
@@ -93,7 +93,7 @@ function ActiveList({ items, progress }: { items?: ExternalItem[]; progress: Rec
             </div>
             {p !== undefined && (
               <div className="absolute inset-x-0 bottom-0 h-0.5 bg-line">
-                <div className="h-full bg-amber transition-[width]" style={{ width: `${p}%` }} />
+                <div className="h-full bg-accent transition-[width]" style={{ width: `${p}%` }} />
               </div>
             )}
             {it.error && <p className="mt-1 truncate text-xs text-coral">{t("downloads.retrying")}: {it.error}</p>}
@@ -121,7 +121,7 @@ function useItemActions() {
 
 function ReviewList({ items }: { items?: ExternalItem[] }) {
   const { t } = useTranslation();
-  if (!items) return <Spinner className="text-amber" />;
+  if (!items) return <Spinner className="text-accent" />;
   if (items.length === 0)
     return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.reviewEmptyTitle")} text={t("downloads.reviewEmptyText")} />;
   return (
@@ -219,7 +219,7 @@ function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => voi
       <span
         className={clsx(
           "w-10 shrink-0 rounded-full py-0.5 text-center text-xs font-bold tabular-nums",
-          c.score >= 75 ? "bg-mint/20 text-mint" : c.score >= 50 ? "bg-amber/20 text-amber" : "bg-coral/20 text-coral",
+          c.score >= 75 ? "bg-mint/20 text-mint" : c.score >= 50 ? "bg-accent/20 text-accent" : "bg-coral/20 text-coral",
         )}
         title={t("downloads.score")}
       >
@@ -244,7 +244,7 @@ function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => voi
 function FailedList({ items }: { items?: ExternalItem[] }) {
   const { t } = useTranslation();
   const a = useItemActions();
-  if (!items) return <Spinner className="text-amber" />;
+  if (!items) return <Spinner className="text-accent" />;
   if (items.length === 0)
     return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.failedEmptyTitle")} />;
   return (
@@ -270,7 +270,7 @@ function FailedList({ items }: { items?: ExternalItem[] }) {
 
 function DoneList({ items }: { items?: ExternalItem[] }) {
   const { t, i18n } = useTranslation();
-  if (!items) return <Spinner className="text-amber" />;
+  if (!items) return <Spinner className="text-accent" />;
   if (items.length === 0) return <p className="text-sm text-muted">{t("downloads.doneEmpty")}</p>;
   return (
     <ul className="space-y-1">

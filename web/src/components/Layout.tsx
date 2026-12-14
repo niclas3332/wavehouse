@@ -99,10 +99,10 @@ export function Layout() {
               >
                 {({ isActive }) => (
                   <>
-                    <n.icon className={clsx("size-5", isActive && "text-amber")} />
+                    <n.icon className={clsx("size-5", isActive && "text-accent")} />
                     <span className="flex-1">{n.label}</span>
                     {!!n.badge && (
-                      <span className="rounded-full bg-amber px-1.5 text-xs font-bold text-night tabular-nums">{n.badge}</span>
+                      <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-night tabular-nums">{n.badge}</span>
                     )}
                   </>
                 )}
@@ -239,9 +239,9 @@ function MobileNav({ badge }: { badge: number }) {
         >
           {({ isActive }) => (
             <>
-              <n.icon className={clsx("size-5", isActive && "text-amber")} />
+              <n.icon className={clsx("size-5", isActive && "text-accent")} />
               {n.label}
-              {!!n.badge && <span className="absolute top-1.5 left-[calc(50%+6px)] size-2 rounded-full bg-amber" />}
+              {!!n.badge && <span className="absolute top-1.5 left-[calc(50%+6px)] size-2 rounded-full bg-accent" />}
             </>
           )}
         </NavLink>
