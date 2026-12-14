@@ -88,21 +88,22 @@ function SyncedLines({ body, offsetMs, inner }: { body: string; offsetMs: number
     >
             <div className={inner}>
             {lines.map((l, i) => (
-        <button
-          key={i}
-          data-line={i}
-          className={clsx(
-                        "block w-full py-1.5 text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-3xl xl:text-4xl",
-            i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
-          )}
-          onClick={() => {
-            userScroll.current = 0;
-            usePlayer.getState().seek(Math.max(0, (l.ms + offsetMs) / 1000));
-          }}
-        >
-                    {l.text || "♪"}
-                  </button>
-                ))}
+        // the line is a block, but only the text is the button: no click or hover beside it
+        <div key={i} data-line={i} className="py-1.5">
+          <button
+            className={clsx(
+              "text-left text-2xl leading-tight font-extrabold tracking-[-0.02em] decoration-2 underline-offset-[0.15em] transition-colors hover:underline md:text-3xl xl:text-4xl",
+              i === current ? "text-ink" : i < current ? "text-muted hover:text-ink" : "text-faint hover:text-ink",
+            )}
+            onClick={() => {
+              userScroll.current = 0;
+              usePlayer.getState().seek(Math.max(0, (l.ms + offsetMs) / 1000));
+            }}
+          >
+            {l.text || "♪"}
+          </button>
+        </div>
+      ))}
                 </div>
     </div>
   );
