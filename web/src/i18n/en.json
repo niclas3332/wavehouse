@@ -17,6 +17,7 @@
     "reload": "Reload"
   },
   "nav": {
+    "menu": "Menu",
     "home": "Home",
     "library": "Library",
     "search": "Search",

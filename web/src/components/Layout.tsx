@@ -1,3 +1,4 @@
+import * as RDialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import {
@@ -8,6 +9,7 @@ import {
   Import,
   Library,
   ListPlus,
+  Menu,
   Plus,
   Search,
   ListMusic,
@@ -164,11 +166,11 @@ export function Layout() {
                     </ScrollContext.Provider>
         </main>
       </div>
-      <MobileHeader onElement={setHeader} />
-      <div ref={setDock} className="pb-safe pointer-events-none absolute inset-x-0 bottom-0 z-30 *:pointer-events-auto">
+      <MobileHeader onElement={setHeader} badge={attention} admin={!!user?.isAdmin} />
+      <div ref={setDock} className="pointer-events-none absolute inset-x-0 bottom-0 z-30 *:pointer-events-auto md:pb-[env(safe-area-inset-bottom)]">
         <PreviewDock />
         <PlayerBar />
-        <MobileNav badge={attention} />
+        <MobileNav />
       </div>
       <AudioEngine />
       <NowPlaying />
@@ -219,17 +221,35 @@ function SidebarPlaylists() {
   );
 }
 
-function MobileHeader({ onElement }: { onElement: (el: HTMLElement | null) => void }) {
+function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement | null) => void; badge: number; admin: boolean }) {
   const { t } = useTranslation();
-  // no bar: logo and icons float above the content, each on its own small glass; touches between them go to the page
-  const icon = "glass flex size-9 items-center justify-center rounded-full text-ink";
+  const [open, setOpen] = useState(false);
+  // no bar: menu button and logo float above the content, each on its own small glass; touches between them go to the page
   const links = [
+    { to: "/liked", label: t("nav.liked"), icon: Heart },
     { to: "/stats", label: t("nav.stats"), icon: ChartNoAxesColumn },
     { to: "/import", label: t("nav.import"), icon: Import },
     { to: "/upload", label: t("nav.upload"), icon: Upload },
     { to: "/offline", label: t("nav.offline"), icon: WifiOff },
+    { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge },
+  ];
+  const bottom = [
+    ...(admin ? [{ to: "/admin", label: t("nav.admin"), icon: ShieldCheck }] : []),
     { to: "/settings", label: t("nav.settings"), icon: Settings },
   ];
+  const item = ({ isActive }: { isActive: boolean }) =>
+    clsx("flex w-fit items-center gap-4 rounded-lg px-3 py-2.5 text-[17px] font-medium", isActive ? "text-ink" : "text-muted hover:text-ink");
+  const entry = (n: { to: string; label: string; icon: typeof Home; badge?: number }) => (
+    <NavLink key={n.to} to={n.to} className={item} onClick={() => setOpen(false)}>
+      {({ isActive }) => (
+        <>
+          <n.icon className={clsx("size-5", isActive && "text-accent")} />
+          {n.label}
+          {!!n.badge && <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-night tabular-nums">{n.badge}</span>}
+        </>
+      )}
+    </NavLink>
+  );
   return (
     <>
       {/* only behind the iPhone status bar, so the clock stays readable over the content */}
@@ -239,35 +259,52 @@ function MobileHeader({ onElement }: { onElement: (el: HTMLElement | null) => vo
       />
       <div
         ref={onElement}
-        className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-1 md:hidden"
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-1 md:hidden"
       >
+        <RDialog.Root open={open} onOpenChange={setOpen}>
+          <RDialog.Trigger
+            className="glass pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full text-ink"
+            aria-label={t("nav.menu")}
+          >
+            <Menu className="size-[18px]" />
+            {!!badge && <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-accent" />}
+          </RDialog.Trigger>
+          <RDialog.Portal>
+            <RDialog.Overlay className="drawer-overlay fixed inset-0 z-50 bg-night/60 md:hidden" />
+            <RDialog.Content
+              aria-describedby={undefined}
+              className="drawer glass-strong fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col rounded-none rounded-r-2xl border-y-0 border-l-0 px-3 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:hidden"
+            >
+              <RDialog.Title className="flex items-center gap-2.5 px-3 pb-4">
+                <img src="/icons/icon.svg" alt="" className="size-8" />
+                <span className="font-display text-xl font-extrabold tracking-tight">wavehouse</span>
+              </RDialog.Title>
+              <nav className="flex flex-col">{links.map(entry)}</nav>
+              <span className="flex-1" />
+              <nav className="flex flex-col border-t border-line pt-2">{bottom.map(entry)}</nav>
+            </RDialog.Content>
+          </RDialog.Portal>
+        </RDialog.Root>
         <NavLink to="/" className="glass pointer-events-auto flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5" aria-label={t("nav.home")}>
           <img src="/icons/icon.svg" alt="" className="size-7" />
           <span className="font-display text-base font-extrabold tracking-tight">wavehouse</span>
         </NavLink>
-        <div className="pointer-events-auto flex gap-1.5">
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} className={icon} aria-label={l.label}>
-              <l.icon className="size-[18px]" />
-            </NavLink>
-          ))}
-        </div>
       </div>
     </>
   );
 }
 
-function MobileNav({ badge }: { badge: number }) {
+function MobileNav() {
   const { t } = useTranslation();
   const items = [
     { to: "/", label: t("nav.home"), icon: Home, end: true },
     { to: "/search", label: t("nav.search"), icon: Search },
     { to: "/library", label: t("nav.library"), icon: Library },
     { to: "/playlists", label: t("nav.playlists"), icon: ListMusic },
-    { to: "/downloads", label: t("nav.downloads"), icon: CloudDownload, badge },
   ];
   return (
-    <nav className="glass mx-2 mb-2 grid grid-cols-5 rounded-2xl md:hidden">
+    // full width, flush with the bottom edge; the round player sits above it
+    <nav className="glass grid grid-cols-4 rounded-none border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] md:hidden">
       {items.map((n) => (
         <NavLink
           key={n.to}
@@ -281,7 +318,6 @@ function MobileNav({ badge }: { badge: number }) {
             <>
               <n.icon className={clsx("size-5", isActive && "text-accent")} />
               {n.label}
-              {!!n.badge && <span className="absolute top-1.5 left-[calc(50%+6px)] size-2 rounded-full bg-accent" />}
             </>
           )}
         </NavLink>
