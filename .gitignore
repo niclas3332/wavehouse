@@ -8,3 +8,6 @@
 
 # design notes of the agent (local only)
 docs/superpowers/
+
+# agent instructions (local only)
+AGENTS.md
