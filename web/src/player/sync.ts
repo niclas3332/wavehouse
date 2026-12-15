@@ -20,7 +20,7 @@ import { currentTrack, usePlayer, type PlayerState } from "./store";
 export const deviceId = (() => {
   let id = sessionStorage.getItem("wh-device");
   if (!id) {
-    id = crypto.randomUUID();
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); // randomUUID exists only over HTTPS; this also works over plain HTTP (dev on the LAN)
     sessionStorage.setItem("wh-device", id);
   }
   return id;

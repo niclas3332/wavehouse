@@ -48,7 +48,7 @@ export class PlaySession {
   private ms = 0;
   private last: number | null = null;
   private reported = false;
-  readonly id = crypto.randomUUID();
+  readonly id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); // randomUUID exists only over HTTPS; this also works over plain HTTP (dev on the LAN)
   readonly startedAt = new Date().toISOString();
 
   constructor(
