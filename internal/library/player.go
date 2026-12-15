@@ -9,64 +9,147 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PlayerState is the player of a user: queue, current song and position.
-// Volume stays on each device.
+// PlayerState is the one player of a user, shared by all devices: queue,
+// current song, position and the device that plays the sound.
 type PlayerState struct {
-	Queue      []string        `json:"queue"`    // track ids in play order
-	Original   []string        `json:"original"` // order before shuffling
-	Index      int             `json:"index"`
-	PositionMs int             `json:"positionMs"`
-	Shuffle    bool            `json:"shuffle"`
-	Repeat     string          `json:"repeat"` // off, all, one
-	Context    json.RawMessage `json:"context"`
-	UpdatedAt  time.Time       `json:"updatedAt"`
+	Queue        []string        `json:"queue"`    // track ids in play order
+	Original     []string        `json:"original"` // order before shuffling
+	Index        int             `json:"index"`
+	PositionMs   int             `json:"positionMs"` // at UpdatedAt
+	Playing      bool            `json:"playing"`
+	Shuffle      bool            `json:"shuffle"`
+	Repeat       string          `json:"repeat"` // off, all, one
+	Context      json.RawMessage `json:"context"`
+	ActiveDevice string          `json:"activeDevice"`
+	Volume       float64         `json:"volume"`
+	Version      int64           `json:"version"`
+	QueueVersion int64           `json:"queueVersion"`
+	UpdatedAt    time.Time       `json:"updatedAt"`
+}
+
+// PlayerUpdate is a change sent by a device. Queue and Original are nil when
+// only song, position or playing changed.
+type PlayerUpdate struct {
+	Device     string
+	Queue      []string
+	Original   []string
+	TrackID    string // song at Index (checked when Queue is nil)
+	Index      int
+	PositionMs int
+	Playing    bool
+	Shuffle    bool
+	Repeat     string
+	Context    json.RawMessage
+	Volume     *float64 // nil: keep
+	// Online tells whether a device is connected now (the active device may
+	// only stay active while it is)
+	Online func(device string) bool
 }
 
 // MaxQueue is the most songs a stored queue may have.
 const MaxQueue = 5000
 
-// ErrQueueChanged: the position belongs to a song that is no longer at that
-// place of the stored queue (another device changed it).
+// ErrQueueChanged: the song is no longer at that place of the stored queue
+// (another device changed it); the device sends the whole queue.
 var ErrQueueChanged = errors.New("the queue was changed meanwhile")
 
-// Player returns the stored player (nil when none).
-func (s *Service) Player(ctx context.Context, userID string) (*PlayerState, error) {
+const playerCols = `queue, original, idx, position_ms, playing, shuffle, repeat, context, active_device, volume,
+	version, queue_version, updated_at`
+
+func scanPlayer(row pgx.Row) (*PlayerState, error) {
 	var p PlayerState
-	err := s.Pool.QueryRow(ctx, `SELECT queue, original, idx, position_ms, shuffle, repeat, context, updated_at
-		FROM player_state WHERE user_id = $1`, userID).
-		Scan(&p.Queue, &p.Original, &p.Index, &p.PositionMs, &p.Shuffle, &p.Repeat, &p.Context, &p.UpdatedAt)
+	err := row.Scan(&p.Queue, &p.Original, &p.Index, &p.PositionMs, &p.Playing, &p.Shuffle, &p.Repeat, &p.Context,
+		&p.ActiveDevice, &p.Volume, &p.Version, &p.QueueVersion, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	return &p, err
 }
 
-// SavePlayer stores the whole player and returns the time of the change.
-func (s *Service) SavePlayer(ctx context.Context, userID string, p *PlayerState) (time.Time, error) {
-	var ctxArg any
-	if len(p.Context) > 0 && string(p.Context) != "null" {
-		ctxArg = p.Context
-	}
-	var at time.Time
-	err := s.Pool.QueryRow(ctx, `INSERT INTO player_state (user_id, queue, original, idx, position_ms, shuffle, repeat, context, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
-		ON CONFLICT (user_id) DO UPDATE SET queue = $2, original = $3, idx = $4, position_ms = $5, shuffle = $6,
-			repeat = $7, context = $8, updated_at = now()
-		RETURNING updated_at`,
-		userID, p.Queue, p.Original, p.Index, p.PositionMs, p.Shuffle, p.Repeat, ctxArg).Scan(&at)
-	return at, err
+// Player returns the stored player (nil when none).
+func (s *Service) Player(ctx context.Context, userID string) (*PlayerState, error) {
+	return scanPlayer(s.Pool.QueryRow(ctx, `SELECT `+playerCols+` FROM player_state WHERE user_id = $1`, userID))
 }
 
-// SavePlayerPosition stores only song and position, when trackID is still at
-// index of the stored queue.
-func (s *Service) SavePlayerPosition(ctx context.Context, userID, trackID string, index, positionMs int) (time.Time, error) {
-	var at time.Time
-	err := s.Pool.QueryRow(ctx, `UPDATE player_state SET idx = $3, position_ms = $4, updated_at = now()
-		WHERE user_id = $1 AND queue[$3 + 1] = $2 RETURNING updated_at`, userID, trackID, index, positionMs).Scan(&at)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return at, ErrQueueChanged
+// UpdatePlayer stores a change of a device. A device that starts playing
+// while no connected device plays the sound becomes the active device.
+func (s *Service) UpdatePlayer(ctx context.Context, userID string, u *PlayerUpdate) (*PlayerState, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return at, err
+	defer tx.Rollback(ctx)
+	cur, err := scanPlayer(tx.QueryRow(ctx, `SELECT `+playerCols+` FROM player_state WHERE user_id = $1 FOR UPDATE`, userID))
+	if err != nil {
+		return nil, err
+	}
+	queue, original := u.Queue, u.Original
+	queueChanged := queue != nil
+	if queue == nil {
+		if cur == nil || u.Index < 0 || u.Index >= len(cur.Queue) || cur.Queue[u.Index] != u.TrackID {
+			return nil, ErrQueueChanged
+		}
+		queue, original = cur.Queue, cur.Original
+	}
+	active := ""
+	var version, queueVersion int64
+	if cur != nil {
+		active, version, queueVersion = cur.ActiveDevice, cur.Version, cur.QueueVersion
+		if queueChanged && (!equal(cur.Queue, queue) || !equal(cur.Original, original)) {
+			queueVersion++
+		}
+	} else {
+		queueVersion = 1
+	}
+	if active != "" && u.Online != nil && !u.Online(active) {
+		active = "" // the active device is gone
+	}
+	if active == "" && u.Playing {
+		active = u.Device
+	}
+	var ctxArg any
+	if len(u.Context) > 0 && string(u.Context) != "null" {
+		ctxArg = u.Context
+	}
+	p, err := scanPlayer(tx.QueryRow(ctx, `INSERT INTO player_state (user_id, queue, original, idx, position_ms, playing,
+			shuffle, repeat, context, active_device, volume, version, queue_version, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce($11, 0.9), $12, $13, now())
+		ON CONFLICT (user_id) DO UPDATE SET queue = $2, original = $3, idx = $4, position_ms = $5, playing = $6,
+			shuffle = $7, repeat = $8, context = $9, active_device = $10, volume = coalesce($11, player_state.volume),
+			version = $12, queue_version = $13, updated_at = now()
+		RETURNING `+playerCols,
+		userID, queue, original, u.Index, u.PositionMs, u.Playing, u.Shuffle, u.Repeat, ctxArg, active, u.Volume,
+		version+1, queueVersion))
+	if err != nil {
+		return nil, err
+	}
+	return p, tx.Commit(ctx)
+}
+
+// TransferPlayer moves the sound to device ("" = no device: playback stops).
+// The position goes on from where the song is now.
+func (s *Service) TransferPlayer(ctx context.Context, userID, device string) (*PlayerState, error) {
+	return scanPlayer(s.Pool.QueryRow(ctx, `UPDATE player_state SET
+			position_ms = position_ms + CASE WHEN playing THEN (extract(epoch FROM now() - updated_at) * 1000)::int ELSE 0 END,
+			playing = playing AND $2 <> '', active_device = $2, version = version + 1, updated_at = now()
+		WHERE user_id = $1 RETURNING `+playerCols, userID, device))
+}
+
+// StopPlayer pauses the player when device is still the active one (it went
+// offline): the position stays where the song was then.
+func (s *Service) StopPlayer(ctx context.Context, userID, device string, at time.Time) (*PlayerState, error) {
+	return scanPlayer(s.Pool.QueryRow(ctx, `UPDATE player_state SET
+			position_ms = position_ms + CASE WHEN playing THEN greatest(0, extract(epoch FROM $3 - updated_at) * 1000)::int ELSE 0 END,
+			playing = false, active_device = '', version = version + 1, updated_at = now()
+		WHERE user_id = $1 AND active_device = $2 RETURNING `+playerCols, userID, device, at))
+}
+
+// ReleasePlayers pauses all players and frees their device (server start:
+// nobody is connected).
+func (s *Service) ReleasePlayers(ctx context.Context) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE player_state SET playing = false, active_device = '', version = version + 1,
+		updated_at = now() WHERE playing OR active_device <> ''`)
+	return err
 }
 
 // TracksByIDs returns the tracks of ids in the same order (an id may repeat);
@@ -78,4 +161,24 @@ func (s *Service) TracksByIDs(ctx context.Context, userID string, ids []string) 
 		return nil, err
 	}
 	return collectTracks(rows)
+}
+
+func equal(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// Position returns the position now (it goes on while playing).
+func (p *PlayerState) Position() int {
+	if !p.Playing {
+		return p.PositionMs
+	}
+	return p.PositionMs + int(time.Since(p.UpdatedAt).Milliseconds())
 }

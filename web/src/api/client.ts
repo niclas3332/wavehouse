@@ -1,4 +1,4 @@
-import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry, PlayerSnapshot, SavedPlayer } from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry, Device, PlayerPush, PlayerSnapshot, PlayerView } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -79,10 +79,10 @@ export const api = {
     track: (id: string) => get<Track>(`/tracks/${enc(id)}`),
       lyrics: (id: string) => get<Lyrics>(`/tracks/${enc(id)}/lyrics`),
             recordPlays: (plays: unknown[]) => post<void>("/plays", { plays }),
-        player: () => get<PlayerSnapshot | null>("/me/player"),
-          savePlayer: (p: SavedPlayer, keepalive = false) => request<{ updatedAt: string }>("PUT", "/me/player", p, keepalive),
-        savePlayerPosition: (p: { trackId: string; index: number; positionMs: number }, keepalive = false) =>
-          request<{ updatedAt: string }>("PUT", "/me/player/position", p, keepalive),
+          player: () => get<PlayerSnapshot | null>("/me/player"),
+          savePlayer: (p: PlayerPush, keepalive = false) => request<PlayerView>("PUT", "/me/player", p, keepalive),
+          transferPlayer: (device: string) => post<PlayerView>("/me/player/transfer", { device }),
+          devices: () => get<Device[]>("/me/devices"),
       myStats: (range: StatsRange) => get<UserStats>(`/me/stats?range=${range}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
       serverStats: () => get<ServerStats>(`/admin/stats?tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),

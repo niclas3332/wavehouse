@@ -616,6 +616,17 @@
     "JOB_DONE": "Der Job ist schon fertig.",
     "BODY_TOO_LARGE": "Die Daten sind für diese Aktion zu groß. Eine cookies.txt darf bis zu 20 MB haben."
   },
+  "devices": {
+    "title": "Wiedergabe auf",
+    "open": "Geräte",
+    "thisDevice": "Dieses Gerät",
+    "name": "{{browser}} auf {{os}}",
+    "app": "App",
+    "playingOn": "Wird auf {{name}} abgespielt",
+    "none": "Öffne wavehouse auf einem anderen Gerät, um dort abzuspielen.",
+    "solo": "Unabhängig abspielen",
+    "soloHint": "Dieses Gerät spielt für sich. Deine anderen Geräte sehen und steuern es nicht."
+  },
   "lyrics": {
     "title": "Songtext",
     "searching": "Songtext wird gesucht …",

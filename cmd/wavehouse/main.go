@@ -129,6 +129,10 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Images: images.New(filepath.Join(cfg.DataDir, "cache", "images")), Direct: tracker,
 		Yt: yt, Events: broker, Log: log, Logs: logs, Version: Version}
 	api.Register()
+	// no device is connected after a start: the one that still plays reports again
+	if err := lib.ReleasePlayers(ctx); err != nil {
+		log.Warn("releasing players failed", "err", err)
+	}
 	mux.Handle("GET /metrics", metrics.Handler(cfg.MetricsToken))
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		c, cancel := context.WithTimeout(r.Context(), 3*time.Second)

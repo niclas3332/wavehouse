@@ -16,7 +16,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Origin } from "../components/catalog";
@@ -25,7 +25,9 @@ import { Cover } from "../components/ui";
 import { duration, quality, bpmText } from "../lib/format";
 import { LyricsView } from "./Lyrics";
 import type { Track } from "../api/types";
+import { DeviceMenu, RemoteLine } from "./Devices";
 import { currentTrack, usePlayer } from "./store";
+import { remoteDevice, setRemoteVolume, useConnect } from "./sync";
 
 function Seek({ quiet, className }: { quiet?: boolean; className?: string }) {
   const { t } = useTranslation();
@@ -128,15 +130,27 @@ function Controls({ big }: { big?: boolean }) {
   );
 }
 
+/** Volume of the device that plays the sound (this one or another). */
 function Volume() {
   const { t } = useTranslation();
-  const volume = usePlayer((s) => s.volume);
-  const muted = usePlayer((s) => s.muted);
+  const localVolume = usePlayer((s) => s.volume);
+  const localMuted = usePlayer((s) => s.muted);
+  const remote = useConnect((c) => !!remoteDevice(c));
+  const remoteVolume = useConnect((c) => c.volume);
+  const lastRemote = useRef(0.7); // the other device's volume before muting it
+  const volume = remote ? remoteVolume : localVolume;
+  const muted = remote ? false : localMuted;
   const Icon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   const v = muted ? 0 : volume;
+  const setVolume = (x: number) => (remote ? setRemoteVolume(x) : usePlayer.getState().setVolume(x));
+  const toggleMute = () => {
+    if (!remote) return usePlayer.getState().toggleMute();
+    if (remoteVolume > 0) lastRemote.current = remoteVolume;
+    setRemoteVolume(remoteVolume > 0 ? 0 : lastRemote.current);
+  };
   return (
     <div className="flex items-center gap-1">
-      <button className="icon-btn" aria-label={muted ? t("player.unmute") : t("player.mute")} onClick={() => usePlayer.getState().toggleMute()}>
+      <button className="icon-btn" aria-label={muted || v === 0 ? t("player.unmute") : t("player.mute")} onClick={toggleMute}>
         <Icon className="size-4" />
       </button>
       <input
@@ -148,7 +162,7 @@ function Volume() {
         value={v}
         className="seek quiet w-24"
         style={{ ["--p" as string]: `${v * 100}%` }}
-        onChange={(e) => usePlayer.getState().setVolume(Number(e.target.value))}
+                onChange={(e) => setVolume(Number(e.target.value))}
       />
     </div>
   );
@@ -159,8 +173,9 @@ export function PlayerBar() {
   const { t } = useTranslation();
   const track = usePlayer(currentTrack);
   const playing = usePlayer((s) => s.playing);
-  const open = usePlayer((s) => s.setNowPlaying);
-  const [queueOpen, setQueueOpen] = useState(false);
+    const open = usePlayer((s) => s.setNowPlaying);
+    const remote = useConnect((c) => !!remoteDevice(c));
+    const [queueOpen, setQueueOpen] = useState(false);
   if (!track) return null;
   return (
     <>
@@ -173,23 +188,25 @@ export function PlayerBar() {
           <div className="min-w-0">
             <div className="truncate font-semibold">{track.title}</div>
             <div className="truncate text-sm text-muted">
-              {track.artist ? (
-                <Link to={`/artist?name=${encodeURIComponent(track.artist)}`} className="hover:text-ink hover:underline">
-                  {track.artist}
-                </Link>
-              ) : (
-                "—"
-              )}
-            </div>
-          </div>
+                            {track.artist ? (
+                              <Link to={`/artist?name=${encodeURIComponent(track.artist)}`} className="hover:text-ink hover:underline">
+                                {track.artist}
+                              </Link>
+                            ) : (
+                              "—"
+                            )}
+                          </div>
+                          <RemoteLine className="mt-0.5" />
+                        </div>
           <LikeButton track={track} big />
         </div>
         <div className="flex flex-1 flex-col items-center">
           <Controls />
           <SeekRow />
         </div>
-                <div className="flex w-[30%] items-center justify-end gap-1">
-                  <button
+                                <div className="flex w-[30%] items-center justify-end gap-1">
+                                  <DeviceMenu />
+                                  <button
                     className="icon-btn"
                     aria-label={t("lyrics.title")}
                     title={t("lyrics.title")}
@@ -220,11 +237,12 @@ export function PlayerBar() {
             <Cover trackId={track.hasCover ? track.id : null} className="size-10 rounded-md" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{track.title}</span>
-              <span className="block truncate text-xs text-muted">{track.artist}</span>
-            </span>
-          </button>
-          <button
-            className="icon-btn text-ink"
+                            {remote ? <RemoteLine /> : <span className="block truncate text-xs text-muted">{track.artist}</span>}
+                          </span>
+                        </button>
+                        <DeviceMenu />
+                        <button
+                          className="icon-btn text-ink"
             aria-label={playing ? t("player.pause") : t("player.play")}
             onClick={() => usePlayer.getState().toggle()}
           >
@@ -481,9 +499,15 @@ export function NowPlaying() {
               <Seek />
               <Times className="-mt-0.5" />
             </div>
-            <div className="mt-3">
-              <Controls big />
-            </div>
+                        <div className="mt-3">
+                          <Controls big />
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-3">
+                          <RemoteLine className="text-sm" />
+                          <span className="ml-auto">
+                            <DeviceMenu big />
+                          </span>
+                        </div>
           </div>
         )}
       </div>
@@ -509,9 +533,13 @@ export function NowPlaying() {
           <Controls />
           <SeekRow />
         </div>
-        <div className="flex justify-end">
-          <Volume />
-        </div>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex items-center gap-1">
+                    <DeviceMenu />
+                    <Volume />
+                  </div>
+                  <RemoteLine />
+                </div>
       </div>
     </div>
   );

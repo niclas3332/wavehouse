@@ -48,6 +48,7 @@ import { currentTrack, usePlayer } from "../player/store";
 import { originURL } from "./catalog";
 import { useDialogs } from "./dialogs";
 import { Cover } from "./ui";
+import { Equalizer } from "../player/Equalizer";
 
 /** The scrolling main area (for virtual lists). */
 export const ScrollContext = createContext<HTMLElement | null>(null);
@@ -399,15 +400,7 @@ interface Props {
                     </span>
                   )}
                   {active && !selecting && (
-                <span className="absolute inset-0 flex items-end justify-center gap-[3px] bg-night/55 pb-2.5">
-                  {[0, 1, 2].map((b) => (
-                    <span
-                      key={b}
-                      className={clsx("w-[3px] rounded-full bg-accent", playing ? "animate-[eq_0.9s_ease-in-out_infinite]" : "h-1")}
-                      style={{ animationDelay: `${b * 0.18}s`, height: playing ? undefined : 4 }}
-                    />
-                  ))}
-                </span>
+                <Equalizer playing={playing} />
               )}
             </button>
             {t ? (

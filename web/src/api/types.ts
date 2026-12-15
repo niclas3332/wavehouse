@@ -395,19 +395,55 @@ export interface LogEntry {
   attrs: Record<string, string>;
 }
 
-/** The player as the server keeps it (queue as track ids). */
-export interface SavedPlayer {
-  queue: string[];
-  original: string[];
+/** The shared player of all devices, as the server sends it (position of now). */
+export interface PlayerView {
   index: number;
+  trackId: string;
   positionMs: number;
+  playing: boolean;
   shuffle: boolean;
   repeat: "off" | "all" | "one";
   context: { label: string; href: string } | null;
+  /** device that plays the sound ("" = none) */
+  activeDevice: string;
+  volume: number;
+  version: number;
+  queueVersion: number;
 }
 
-/** The stored player with the tracks of the queue. */
-export interface PlayerSnapshot extends Omit<SavedPlayer, "queue"> {
+/** The player with the tracks of the queue. */
+export interface PlayerSnapshot extends PlayerView {
   queue: Track[];
-  updatedAt: string;
+  original: string[];
+}
+
+/** A change of the player, sent to all devices. */
+export interface PlayerEvent extends PlayerView {
+  /** device that made the change ("" = the server) */
+  by: string;
+  /** devices go to the position (seek, other song, other device) */
+  seek: boolean;
+}
+
+/** A change a device sends; without queue only song, position and settings change. */
+export interface PlayerPush {
+  device: string;
+  queue?: string[];
+  original?: string[];
+  trackId: string;
+  index: number;
+  positionMs: number;
+  playing: boolean;
+  shuffle: boolean;
+  repeat: "off" | "all" | "one";
+  context: { label: string; href: string } | null;
+  volume?: number;
+  seek: boolean;
+}
+
+/** An open app that can play the sound. */
+export interface Device {
+  id: string;
+  browser: string;
+  os: string;
 }

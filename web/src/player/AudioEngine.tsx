@@ -2,11 +2,20 @@ import { useEffect, useRef } from "react";
 import { coverUrl, streamUrl } from "../api/client";
 import { useOffline } from "../lib/offline";
 import { flushPlays, PlaySession } from "../lib/plays";
+import { attachLevels } from "./levels";
 import { currentTrack, usePlayer } from "./store";
+import { isOutput, useConnect } from "./sync";
 
-/** The one <audio> element of the app. Mounted once in the layout. */
+/**
+ * The one <audio> element of the app. Mounted once in the layout. It plays
+ * only while this device plays the sound of the shared player (sync.ts);
+ * otherwise this device only controls another one.
+ */
 export function AudioEngine() {
   const ref = useRef<HTMLAudioElement>(null);
+  const output = useConnect(isOutput);
+  const outputRef = useRef(output);
+  outputRef.current = output;
   const track = usePlayer(currentTrack);
   const playing = usePlayer((s) => s.playing);
   const volume = usePlayer((s) => s.volume);
@@ -44,6 +53,15 @@ export function AudioEngine() {
   useEffect(() => {
     const a = ref.current;
     if (!a || !track) return;
+    if (!output) {
+      // the sound plays on another device: stop loading here
+      if (a.getAttribute("src")) {
+        a.pause();
+        a.removeAttribute("src");
+        a.load();
+      }
+      return;
+    }
     const src = streamUrl(track.id);
     if (!a.src.endsWith(src)) {
       switching.current = true;
@@ -51,14 +69,14 @@ export function AudioEngine() {
       a.load();
     }
     if (usePlayer.getState().playing) a.play().catch(() => undefined);
-  }, [track]);
+  }, [track, output]);
 
   useEffect(() => {
     const a = ref.current;
-    if (!a || !track) return;
+    if (!a || !track || !output) return;
     if (playing && a.paused) a.play().catch(() => usePlayer.getState().setPlaying(false));
     if (!playing && !a.paused) a.pause();
-  }, [playing, track]);
+  }, [playing, track, output]);
 
   useEffect(() => {
     if (ref.current) ref.current.volume = volume * volume; // perceived loudness
@@ -67,7 +85,7 @@ export function AudioEngine() {
     if (ref.current) ref.current.muted = muted;
   }, [muted]);
   useEffect(() => {
-    if (ref.current && seekTo) ref.current.currentTime = seekTo.at;
+    if (ref.current && seekTo && outputRef.current) ref.current.currentTime = seekTo.at;
   }, [seekTo]);
 
   // Media Session: lock screen, headphones, hardware keys
@@ -109,6 +127,8 @@ export function AudioEngine() {
       preload="auto"
       onTimeUpdate={(e) => {
                 const a = e.currentTarget;
+                // still the previous song (the new one is not loaded yet)
+                if (!a.src.endsWith(streamUrl(currentTrack(usePlayer.getState())?.id ?? ""))) return;
                 usePlayer.getState().setTime(a.currentTime, Number.isFinite(a.duration) ? a.duration : 0);
                 const t = currentTrack(usePlayer.getState());
                 if (t && !session.current) session.current = new PlaySession(t.id, usePlayer.getState().context?.href ?? "");
@@ -125,19 +145,22 @@ export function AudioEngine() {
           }
         }
       }}
-            onLoadedMetadata={(e) => {
-              // a restored player: go on where it was
-                      const s = usePlayer.getState();
-                      if (s.restoreAt && s.restoreAt.trackId === currentTrack(s)?.id) e.currentTarget.currentTime = s.restoreAt.at;
-                      if (s.restoreAt) usePlayer.setState({ restoreAt: null });
-            }}
-            onPlay={() => {
+      onLoadedMetadata={(e) => {
+        // the song goes on where it was (other device, reload)
+        const a = e.currentTarget;
+        const s = usePlayer.getState();
+        if (s.position > 0.5 && Math.abs(a.currentTime - s.position) > 0.5 && s.position < a.duration - 1) a.currentTime = s.position;
+      }}
+      onPlay={(e) => {
+        if (!outputRef.current) return;
+        void attachLevels(e.currentTarget); // equalizer bars
         errors.current = 0;
         switching.current = false;
         if (!usePlayer.getState().playing) usePlayer.getState().setPlaying(true);
       }}
       onPause={(e) => {
-        if (!switching.current && !e.currentTarget.ended && usePlayer.getState().playing) usePlayer.getState().setPlaying(false);
+        if (outputRef.current && !switching.current && !e.currentTarget.ended && usePlayer.getState().playing)
+          usePlayer.getState().setPlaying(false);
       }}
             onEnded={() => {
               session.current?.finish(true);
@@ -145,6 +168,7 @@ export function AudioEngine() {
               usePlayer.getState().next(true);
             }}
       onError={() => {
+        if (!outputRef.current || !ref.current?.getAttribute("src")) return;
         // offline and not downloaded, or file missing: try the next song (max. 5 times in a row)
         const s = usePlayer.getState();
         const t = currentTrack(s);

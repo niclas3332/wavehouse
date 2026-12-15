@@ -1,37 +1,143 @@
 import { createStore, get, set } from "idb-keyval";
 import { useEffect } from "react";
+import { create } from "zustand";
 import { ApiError, api } from "../api/client";
-import type { PlayerSnapshot, SavedPlayer, Track } from "../api/types";
-import { currentTrack, usePlayer } from "./store";
+import type { Device, PlayerEvent, PlayerPush, PlayerView, Track } from "../api/types";
+import { currentTrack, usePlayer, type PlayerState } from "./store";
 
 /*
- * Keeps the player (queue, song, position) across reloads and devices.
- * The browser keeps a copy in IndexedDB (instant restore, offline); the server
- * keeps the newest state of the user. On start, and when the app comes to the
- * front while paused, the newer state wins.
+ * One player per account, shared by all open apps (like Spotify Connect).
+ * Every change (song, queue, play/pause, seek) goes to the server, which sends
+ * it to all devices as a "player" event. Only the active device plays the
+ * sound; the others show the same state and control it. A device can also play
+ * independently: then it neither sends nor takes changes.
+ * The browser keeps a copy in IndexedDB (instant start, offline).
  */
+
+// ---------- this device ----------
+
+/** Id of this app: per tab (a reload keeps it, another tab is another device). */
+export const deviceId = (() => {
+  let id = sessionStorage.getItem("wh-device");
+  if (!id) {
+    id = crypto.randomUUID();
+    sessionStorage.setItem("wh-device", id);
+  }
+  return id;
+})();
+
+/** Browser and system of this device, for the device list. */
+export const deviceInfo = (() => {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /CrOS/.test(ua)
+            ? "ChromeOS"
+            : /Mac OS X|Macintosh/.test(ua)
+              ? "macOS"
+              : /Linux/.test(ua)
+                ? "Linux"
+                : "";
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone;
+  const browser = standalone
+    ? "App"
+    : /Edg\//.test(ua)
+      ? "Edge"
+      : /Firefox\/|FxiOS/.test(ua)
+        ? "Firefox"
+        : /OPR\//.test(ua)
+          ? "Opera"
+          : /Chrome\/|CriOS/.test(ua)
+            ? "Chrome"
+            : /Safari\//.test(ua)
+              ? "Safari"
+              : "Browser";
+  return { browser, os };
+})();
+
+interface ConnectState {
+  /** plays independently: not listed, neither sends nor takes changes */
+  solo: boolean;
+  /** connected devices of the account (this one included) */
+  devices: Device[];
+  /** device that plays the sound ("" = none) */
+  active: string;
+  /** volume of the active device */
+  volume: number;
+}
+
+export const useConnect = create<ConnectState>(() => ({
+  solo: localStorage.getItem("wh-solo") === "1",
+  devices: [],
+  active: "",
+  volume: 0.9,
+}));
+
+/** This device plays the sound. */
+export const isOutput = (c: ConnectState) => c.solo || c.active === deviceId;
+
+/** The other device that plays the sound (undefined: this one or none). */
+export const remoteDevice = (c: ConnectState) =>
+  !c.solo && c.active && c.active !== deviceId ? c.devices.find((d) => d.id === c.active) : undefined;
+
+/** Query of the event stream: lists this device (none while independent). */
+export const deviceQuery = (solo: boolean) =>
+  solo ? "" : new URLSearchParams({ device: deviceId, browser: deviceInfo.browser, os: deviceInfo.os }).toString();
+
+// ---------- state ----------
 
 const db = createStore("wavehouse-player", "state");
 const MAX = 5000; // songs the server keeps
 
 interface Local {
-  snapshot: Omit<PlayerSnapshot, "updatedAt">;
-  syncedAt: string | null; // server time of the last state this device sent or took over
+  queue: Track[];
+  original: string[];
+  index: number;
+  positionMs: number;
+  shuffle: boolean;
+  repeat: "off" | "all" | "one";
+  context: { label: string; href: string } | null;
+  version: number; // server version this copy is based on
   dirty: boolean; // changed here, not yet on the server
 }
 
-let userKey = "";
-let local: Local | null = null;
-let applying = false; // a restore runs: its store changes are not our own changes
+let userId = "";
+let started = false;
+let applying = false; // store changes that come from the server, not from the user
+let known = 0; // newest server version applied here
+let knownQueue = 0;
+let sentQueue = ""; // ids of the queue the server has
 let offset = 0; // first queue entry sent to the server (very long queues are cut)
-let fullTimer: ReturnType<typeof setTimeout> | undefined;
-let fullPending = false; // queue changes wait to be sent
+let dirty = false;
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+let pending = { queue: false, seek: false };
+let pendingVolume: number | undefined;
 let lastPosSent = 0;
-let lastPosSaved = 0;
+let lastLocalSave = 0;
+let pulling: Promise<void> | null = null;
+// position of a player on another device goes on from here
+let base = { pos: 0, at: 0, playing: false };
+let ticker: ReturnType<typeof setInterval> | undefined;
 
-function snapshotOf(): Local["snapshot"] {
+const localKey = () => `player:${userId}:${useConnect.getState().solo ? "solo" : "shared"}`;
+const queueKey = (q: Track[], o: Track[]) => q.map((t) => t.id).join(",") + "|" + o.map((t) => t.id).join(",");
+const effectiveVolume = () => {
   const s = usePlayer.getState();
-  return {
+  return s.muted ? 0 : s.volume;
+};
+
+async function saveLocal() {
+  const s = usePlayer.getState();
+  if (!userId || s.queue.length === 0) return;
+  lastLocalSave = s.position;
+  const l: Local = {
     queue: s.queue,
     original: s.original.map((t) => t.id),
     index: s.index,
@@ -39,157 +145,359 @@ function snapshotOf(): Local["snapshot"] {
     shuffle: s.shuffle,
     repeat: s.repeat,
     context: s.context,
+    version: known,
+    dirty,
   };
+  await set(localKey(), l, db).catch(() => undefined);
 }
 
-async function saveLocal(dirty?: boolean) {
-  if (!userKey || usePlayer.getState().queue.length === 0) return;
-  local = { snapshot: snapshotOf(), syncedAt: local?.syncedAt ?? null, dirty: dirty ?? local?.dirty ?? false };
-  await set(userKey, local, db).catch(() => undefined);
-}
-
-function apply(p: Local["snapshot"]) {
-  if (p.queue.length === 0) return;
-  const byId = new Map<string, Track>(p.queue.map((t) => [t.id, t]));
+/** Sets the store without sending it back. */
+function quietly(fn: () => void) {
   applying = true;
-  usePlayer.getState().restore({
-    queue: p.queue,
-    original: p.original.map((id) => byId.get(id)).filter((t): t is Track => !!t),
-    index: Math.min(p.index, p.queue.length - 1),
-    shuffle: p.shuffle,
-    repeat: p.repeat,
-    context: p.context,
-    position: p.positionMs / 1000,
-  });
-  applying = false;
-  lastPosSent = p.positionMs;
+  try {
+    fn();
+  } finally {
+    applying = false;
+  }
 }
 
-async function pushFull(closing = false) {
-  clearTimeout(fullTimer);
-  fullPending = false;
+function setBase(pos: number, playing: boolean) {
+  base = { pos, at: performance.now(), playing };
+  clearInterval(ticker);
+  ticker = undefined;
+  if (playing && !isOutput(useConnect.getState())) {
+    // the sound plays elsewhere: move the position on here
+    ticker = setInterval(() => {
+      const s = usePlayer.getState();
+      if (isOutput(useConnect.getState())) return setBase(s.position, s.playing);
+      const pos = base.pos + (performance.now() - base.at) / 1000;
+      usePlayer.setState({ position: s.duration ? Math.min(pos, s.duration) : pos });
+    }, 500);
+  }
+}
+
+// ---------- sending ----------
+
+function schedulePush(p: { queue?: boolean; seek?: boolean }, wait = 120) {
+  pending = { queue: pending.queue || !!p.queue, seek: pending.seek || !!p.seek };
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => void push(), wait);
+}
+
+/** Sends the player; closing: the page goes away (keepalive, playing stops when it played here). */
+async function push(closing = false, forceQueue = false): Promise<void> {
+  clearTimeout(pushTimer);
+  pushTimer = undefined;
+  const c = useConnect.getState();
   const s = usePlayer.getState();
-  if (s.queue.length === 0) return;
-  offset = s.queue.length > MAX ? Math.min(Math.max(0, s.index - 100), s.queue.length - MAX) : 0;
-  const body: SavedPlayer = {
-    queue: s.queue.slice(offset, offset + MAX).map((t) => t.id),
-    original: s.original.slice(0, MAX).map((t) => t.id),
+  const t = currentTrack(s);
+  if (c.solo || !t) return;
+  const flags = pending;
+  pending = { queue: false, seek: false };
+  const key = queueKey(s.queue, s.original);
+  let withQueue = forceQueue || (flags.queue && key !== sentQueue) || s.index - offset < 0 || s.index - offset >= MAX;
+  if (withQueue) offset = s.queue.length > MAX ? Math.min(Math.max(0, s.index - 100), s.queue.length - MAX) : 0;
+  const output = isOutput(c);
+  const body: PlayerPush = {
+    device: deviceId,
+    trackId: t.id,
     index: s.index - offset,
     positionMs: Math.round(s.position * 1000),
+    playing: s.playing && !(closing && output),
     shuffle: s.shuffle,
     repeat: s.repeat,
     context: s.context,
+    seek: flags.seek || withQueue,
   };
-    try {
-      // while the page closes only small requests get through (keepalive: max. 64 KB)
-      const r = await api.savePlayer(body, closing && JSON.stringify(body).length < 60_000);
-    if (local) local.syncedAt = r.updatedAt;
-    lastPosSent = body.positionMs;
-    await saveLocal(false);
-  } catch {
-    await saveLocal(true); // offline: sent on the next change or start
+  if (output) body.volume = effectiveVolume();
+  else if (pendingVolume !== undefined) body.volume = pendingVolume;
+  pendingVolume = undefined;
+  if (withQueue) {
+    body.queue = s.queue.slice(offset, offset + MAX).map((x) => x.id);
+    body.original = s.original.slice(0, MAX).map((x) => x.id);
+    if (closing && JSON.stringify(body).length > 60_000) withQueue = false; // too big for keepalive: next start
   }
-}
-
-async function pushPosition(keepalive = false) {
-  const s = usePlayer.getState();
-  const t = currentTrack(s);
-  if (!t) return;
-  const index = s.index - offset;
-  if (index < 0 || index >= MAX) return pushFull();
-  const positionMs = Math.round(s.position * 1000);
-  lastPosSent = positionMs;
+  lastPosSent = body.positionMs;
   try {
-    const r = await api.savePlayerPosition({ trackId: t.id, index, positionMs }, keepalive);
-    if (local) local.syncedAt = r.updatedAt;
+    const v = await api.savePlayer(body, closing && JSON.stringify(body).length < 60_000);
+    if (withQueue) sentQueue = key;
+    dirty = false;
+    noteOwn(v);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 409) await pushFull(); // the server has another queue
-    else if (local) local.dirty = true;
+    if (e instanceof ApiError && e.status === 409 && !forceQueue) return push(closing, true); // the server has another queue
+    dirty = true;
+    void saveLocal();
   }
 }
 
-/** Takes over the server's state when it is newer than this device's. */
-async function pull() {
-  if (usePlayer.getState().playing) return;
-  let server: PlayerSnapshot | null;
+/** Answer to an own change: the server's version and the device that plays. */
+function noteOwn(v: PlayerView) {
+  if (v.version <= known) return;
+  known = v.version;
+  knownQueue = v.queueVersion;
+  useConnect.setState({ active: v.activeDevice, volume: v.volume });
+  const s = usePlayer.getState();
+  setBase(s.position, s.playing);
+}
+
+// ---------- taking changes ----------
+
+/**
+ * Applies a state of the server. tracks: the queue (from GET); first: the
+ * start of the app; seek: go to the position even when the sound plays here.
+ */
+function apply(
+  v: PlayerView,
+  { tracks, original, first = false, seek = false }: { tracks?: Track[]; original?: string[]; first?: boolean; seek?: boolean } = {},
+) {
+  const wasOutput = isOutput(useConnect.getState());
+  const s = usePlayer.getState();
+  const wasPlaying = s.playing;
+  known = v.version;
+  knownQueue = v.queueVersion;
+  useConnect.setState({ active: v.activeDevice, volume: v.volume });
+  const output = isOutput(useConnect.getState());
+  const queue = tracks ?? s.queue;
+  const t = queue[v.index];
+  if (!t) return;
+  const pos = v.positionMs / 1000;
+  const songChanged = !!tracks ? s.queue[s.index]?.id !== t.id || s.index !== v.index : s.index !== v.index;
+  // a reload of the device that played: it stays paused until play is pressed
+  const playing = first && v.activeDevice === deviceId && v.playing ? false : v.playing;
+  quietly(() => {
+    const patch: Partial<PlayerState> = {
+      index: v.index,
+      playing,
+      shuffle: v.shuffle,
+      repeat: v.repeat,
+      context: v.context,
+    };
+    if (tracks) {
+      const byId = new Map(tracks.map((x) => [x.id, x]));
+      patch.queue = tracks;
+      patch.original = (original ?? []).map((id) => byId.get(id)).filter((x): x is Track => !!x);
+    }
+    if (songChanged) patch.duration = t.durationMs / 1000;
+        const jump = !output || songChanged || first || !wasOutput || seek;
+    if (jump) patch.position = pos;
+    usePlayer.setState(patch);
+    // the sound plays here and the file stays: jump in it
+    if (output && wasOutput && !songChanged && jump && Math.abs(s.position - pos) > 0.5) usePlayer.getState().seek(pos);
+    if (output && Math.abs(effectiveVolume() - v.volume) > 0.005 && !first) usePlayer.setState({ volume: v.volume, muted: false });
+  });
+  setBase(usePlayer.getState().position, playing);
+  if (playing !== v.playing) schedulePush({});
+  // paused from another device: tell them the exact place
+  else if (output && wasPlaying && !playing) schedulePush({}, 300);
+  void saveLocal();
+}
+
+/** Takes the server's state (start, connection back, queue changed elsewhere). */
+function pull(): Promise<void> {
+  pulling ??= (async () => {
+    try {
+      const snap = await api.player();
+      if (useConnect.getState().solo) return;
+      const s = usePlayer.getState();
+      if (!snap) {
+        if (s.queue.length) await push(false, true); // first time: this device's queue
+        return;
+      }
+            if (dirty && known === snap.version && s.queue.length) {
+        // changed here while offline and nobody changed it meanwhile: keep it
+        await push(false, true);
+        return;
+      }
+      if (snap.version === known && started) return;
+            offset = 0;
+            apply(snap, { tracks: snap.queue, original: snap.original, first: !started });
+      sentQueue = queueKey(usePlayer.getState().queue, usePlayer.getState().original);
+    } catch {
+      /* offline: keep the local state */
+    } finally {
+      started = true;
+      pulling = null;
+    }
+  })();
+  return pulling;
+}
+
+/** A "player" event of the server. */
+export function onPlayerEvent(e: PlayerEvent) {
+  if (useConnect.getState().solo || e.version <= known) return;
+  if (e.by === deviceId) {
+    noteOwn(e);
+    return;
+  }
+  const s = usePlayer.getState();
+    if (e.queueVersion !== knownQueue || s.queue[e.index]?.id !== e.trackId) {
+      void pull(); // the queue changed: fetch its tracks
+    return;
+  }
+    apply(e, { seek: e.seek });
+  }
+
+/** A "devices" event: the list of connected devices changed. */
+export function onDevicesEvent(list: Device[]) {
+  useConnect.setState({ devices: list });
+}
+
+/** The event stream (re)connected: events may have been missed. */
+export function onStreamOpen() {
+  const c = useConnect.getState();
+  if (c.solo || !userId) return;
+  // the sound plays here: the server (maybe restarted) learns it first
+  if (started && isOutput(c) && usePlayer.getState().playing) void push().then(() => pull());
+  else void pull();
+}
+
+// ---------- actions of the device menu ----------
+
+/** Moves the sound to a device. */
+export async function transferTo(target: string) {
+  const c = useConnect.getState();
+  if (c.solo || target === c.active) return;
+  // the sound plays here: the server gets the exact place first
+  if (isOutput(c)) await push();
+  useConnect.setState({ active: target });
   try {
-    server = await api.player();
+        apply(await api.transferPlayer(target), { seek: true });
   } catch {
-    return; // offline: keep the local state
-  }
-  if (usePlayer.getState().playing) return; // started meanwhile
-  const known = local?.syncedAt ? Date.parse(local.syncedAt) : 0;
-  if (server && Date.parse(server.updatedAt) > known) {
-    apply(server);
-    local = { snapshot: server, syncedAt: server.updatedAt, dirty: false };
-    await set(userKey, local, db).catch(() => undefined);
-  } else if (local?.dirty) {
-    await pushFull();
+    void pull();
   }
 }
 
-async function start(userId: string) {
-  userKey = "player:" + userId;
-  local = (await get<Local>(userKey, db).catch(() => undefined)) ?? null;
-  if (local && usePlayer.getState().queue.length === 0) apply(local.snapshot);
-  await pull();
+/** Volume of the device that plays elsewhere. */
+export function setRemoteVolume(v: number) {
+  useConnect.setState({ volume: v });
+  pendingVolume = v;
+  schedulePush({}, 250);
 }
 
-/** Restores and keeps the player of the logged-in user. */
-export function usePlayerSync(userId: string | undefined) {
+/** Plays independently (on) or joins the shared player again (off). */
+export async function setSolo(on: boolean) {
+  const c = useConnect.getState();
+  if (c.solo === on) return;
+  const s = usePlayer.getState();
+  if (on) {
+    // the shared player stops when it played here; this device goes on alone
+    if (isOutput(c) && s.playing) await push(true);
+    else if (!isOutput(c)) quietly(() => usePlayer.setState({ playing: false }));
+    localStorage.setItem("wh-solo", "1");
+    useConnect.setState({ solo: true });
+    setBase(s.position, false);
+    void saveLocal();
+    return;
+  }
+  localStorage.removeItem("wh-solo");
+  useConnect.setState({ solo: false });
+  known = 0;
+  if (s.playing && s.queue.length) {
+    // it plays here: the others take this player
+    useConnect.setState({ active: deviceId });
+    await push(false, true);
+  } else {
+    started = true;
+    await pull();
+  }
+}
+
+// ---------- hook ----------
+
+async function start(id: string) {
+  userId = id;
+  started = false;
+  known = 0;
+  const local = await get<Local>(localKey(), db).catch(() => undefined);
+  if (local && usePlayer.getState().queue.length === 0 && local.queue.length) {
+    const byId = new Map(local.queue.map((t) => [t.id, t]));
+    const index = Math.min(local.index, local.queue.length - 1);
+    known = local.version;
+    dirty = local.dirty;
+    quietly(() =>
+      usePlayer.setState({
+        queue: local.queue,
+        original: local.original.map((x) => byId.get(x)).filter((x): x is Track => !!x),
+        index,
+        shuffle: local.shuffle,
+        repeat: local.repeat,
+        context: local.context,
+        playing: false,
+        position: local.positionMs / 1000,
+        duration: local.queue[index].durationMs / 1000,
+      }),
+    );
+    sentQueue = local.dirty ? "" : queueKey(usePlayer.getState().queue, usePlayer.getState().original);
+  }
+    if (useConnect.getState().solo) {
+      started = true;
+      return;
+    }
+    // which devices are there (the event stream sends changes)
+    api.devices().then((devices) => useConnect.setState({ devices }), () => undefined);
+    await pull();
+}
+
+/** Keeps the player of the logged-in user in step with the other devices. */
+export function usePlayerSync(user: string | undefined) {
   useEffect(() => {
-    if (!userId) return;
-    void start(userId);
+    if (!user) return;
+    void start(user);
     const unsub = usePlayer.subscribe((s, prev) => {
       if (applying || s.queue.length === 0) return;
+      const c = useConnect.getState();
+      const output = isOutput(c);
+      const queueChanged = s.queue !== prev.queue || s.original !== prev.original;
       const changed =
-        s.queue !== prev.queue ||
-        s.original !== prev.original ||
+        queueChanged ||
         s.index !== prev.index ||
+        s.playing !== prev.playing ||
         s.shuffle !== prev.shuffle ||
         s.repeat !== prev.repeat ||
         s.context !== prev.context;
-      if (changed) {
-        // queue or song changed: send it shortly (several changes at once go together)
-                void saveLocal(true);
-                clearTimeout(fullTimer);
-                fullPending = true;
-                fullTimer = setTimeout(() => void pushFull(), 800);
-        return;
+      const seeked = s.seekTo !== prev.seekTo;
+      if (changed || seeked) void saveLocal();
+      else if (Math.abs(s.position - lastLocalSave) >= 5) void saveLocal();
+      if (c.solo) return;
+      // play pressed while no device plays the sound: this one takes it
+      if (s.playing && !prev.playing && !output && !c.devices.some((d) => d.id === c.active)) {
+        useConnect.setState({ active: deviceId });
       }
-      const ms = s.position * 1000;
-      if (s.playing !== prev.playing && !s.playing) {
-        void saveLocal();
-        void pushPosition(); // paused: keep the exact place
-      } else if (s.seekTo !== prev.seekTo || (s.playing && Math.abs(ms - lastPosSent) >= 10_000)) {
-        void pushPosition();
-      }
-      if (Math.abs(ms - lastPosSaved) >= 5_000) {
-        lastPosSaved = ms;
-        void saveLocal();
+      if (changed || seeked) {
+        if (!isOutput(useConnect.getState())) setBase(s.position, s.playing);
+        schedulePush({ queue: queueChanged, seek: seeked || s.index !== prev.index || queueChanged });
+      } else if (output && (s.volume !== prev.volume || s.muted !== prev.muted)) {
+        schedulePush({}, 300);
+      } else if (output && s.playing && Math.abs(s.position * 1000 - lastPosSent) >= 10_000) {
+        schedulePush({}, 0); // the others see where it is
       }
     });
-        // page closes, reloads or goes to the background: keep the exact place
-        const flush = () => {
-          if (usePlayer.getState().queue.length === 0) return;
-          void saveLocal();
-          if (fullPending) void pushFull(true);
-          else void pushPosition(true);
-        };
-        const onHide = () => document.visibilityState === "hidden" && flush();
-        const onShow = () => document.visibilityState === "visible" && void pull();
-        window.addEventListener("pagehide", flush);
-        document.addEventListener("visibilitychange", onHide);
+    // page closes or reloads: keep the exact place; the sound stops when it played here
+    const onPageHide = () => {
+      void saveLocal();
+            const c = useConnect.getState();
+            if (!c.solo && (pushTimer || isOutput(c)) && usePlayer.getState().queue.length) void push(true);
+    };
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      void saveLocal();
+      const c = useConnect.getState();
+      if (!c.solo && (pushTimer || isOutput(c)) && usePlayer.getState().queue.length) void push();
+    };
+    const onShow = () => {
+      if (document.visibilityState === "visible" && !useConnect.getState().solo) void pull();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onHide);
     document.addEventListener("visibilitychange", onShow);
-    window.addEventListener("focus", onShow);
     return () => {
       unsub();
-            window.removeEventListener("pagehide", flush);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onHide);
       document.removeEventListener("visibilitychange", onShow);
-      window.removeEventListener("focus", onShow);
-      userKey = "";
-      local = null;
+      clearInterval(ticker);
+      clearTimeout(pushTimer);
+      userId = "";
     };
-  }, [userId]);
+  }, [user]);
 }

@@ -46,8 +46,10 @@ func (a *API) Register() {
 	a.registerSources() // sources_routes.go: YourSpotify, Spotify, YouTube import, downloads, review, uploads
 	a.registerCatalog() // catalog_routes.go: search, artist and album pages of the music services, pictures
 	a.registerStats()   // stats_routes.go: plays, listening stats, storage
+	// player_routes.go: shared player of all devices
+	a.Events.OnDeviceGone = a.deviceGone
 	a.Router.Handle("GET /api/v1/events", Logged, func(w http.ResponseWriter, r *http.Request) error {
-		a.Events.Serve(w, r, Me(r).ID)
+		a.Events.Serve(w, r, Me(r).ID, deviceOf(r))
 		return nil
 	})
 }
