@@ -23,4 +23,3 @@ Neueste Version zuerst. Jede Version hat auch eine Seite auf [GitHub](https://gi
 
 - [`compose.yaml`](https://github.com/niclas3332/wavehouse/blob/main/compose.yaml): App und PostgreSQL mit einem `docker compose up -d`.
 - Unraid-Vorlage in [`deploy/unraid`](https://github.com/niclas3332/wavehouse/blob/main/deploy/unraid/wavehouse.xml).
-- Optionale Telemetrie: `TELEMETRY=true` sendet einmal am Tag einen anonymen Nutzungs-Ping ([Details](https://github.com/niclas3332/wavehouse/blob/main/docs/telemetry.de.md)).
