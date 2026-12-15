@@ -358,13 +358,16 @@ func (r *Runner) Playlist(ctx context.Context, playlistURL string, cookies []byt
 var percentRe = regexp.MustCompile(`([0-9.]+)%`)
 
 // Download loads the best audio stream of a song (page URL) into dir and
-// returns the file path. progress gets values 0..100.
+// returns the file path: yt-dlp's own quality order (on YouTube Opus ~130
+// kbit/s before AAC 128, with Premium cookies Opus 256). The file is encoded
+// to AAC afterwards anyway (audio.Process), so the best source gives the best
+// result. progress gets values 0..100.
 func (r *Runner) Download(ctx context.Context, pageURL, dir string, cookies []byte, progress func(float64)) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	var path string
-	out, err := r.run(ctx, cookies, []string{"-f", "bestaudio[ext=m4a]/bestaudio/best", "--no-playlist",
+	out, err := r.run(ctx, cookies, []string{"-f", "bestaudio/best", "--no-playlist",
 		"--no-part", "--progress-template", "download:wh-progress %(progress._percent_str)s",
 		"--print", "after_move:wh-file %(filepath)s", "-o", filepath.Join(dir, "%(id)s.%(ext)s"), pageURL},
 		func(l string) {
