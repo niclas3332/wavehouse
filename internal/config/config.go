@@ -40,6 +40,7 @@ type Config struct {
 
 	MetricsToken string // METRICS_TOKEN: enables /metrics with bearer token
 	MaxUploadMB  int    // MAX_UPLOAD_MB per file (default 500)
+	Telemetry    bool   // TELEMETRY: anonymous usage ping once a day (default off)
 }
 
 // Load reads the environment.
@@ -63,6 +64,7 @@ func Load() *Config {
 		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 4),
 		MetricsToken:        os.Getenv("METRICS_TOKEN"),
 		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 500),
+		Telemetry:           envBool("TELEMETRY", false),
 	}
 	if c.MediaDir == "" {
 		c.MediaDir = filepath.Join(c.DataDir, "media")

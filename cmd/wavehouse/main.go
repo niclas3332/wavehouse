@@ -42,6 +42,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/secret"
 	"github.com/niclas3332/wavehouse/internal/soundcloud"
 	"github.com/niclas3332/wavehouse/internal/sources"
+	"github.com/niclas3332/wavehouse/internal/telemetry"
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 	"github.com/niclas3332/wavehouse/internal/ytmusic"
 	"github.com/niclas3332/wavehouse/web"
@@ -155,6 +156,9 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		IdleTimeout:       120 * time.Second,
 	}
 	go authSvc.Cleanup(ctx)
+	if cfg.Telemetry {
+		go telemetry.New(pool, Version, log).Run(ctx)
+	}
 
 	errc := make(chan error, 1)
 	go func() {
