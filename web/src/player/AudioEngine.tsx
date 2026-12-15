@@ -125,7 +125,13 @@ export function AudioEngine() {
           }
         }
       }}
-      onPlay={() => {
+            onLoadedMetadata={(e) => {
+              // a restored player: go on where it was
+                      const s = usePlayer.getState();
+                      if (s.restoreAt && s.restoreAt.trackId === currentTrack(s)?.id) e.currentTarget.currentTime = s.restoreAt.at;
+                      if (s.restoreAt) usePlayer.setState({ restoreAt: null });
+            }}
+            onPlay={() => {
         errors.current = 0;
         switching.current = false;
         if (!usePlayer.getState().playing) usePlayer.getState().setPlaying(true);

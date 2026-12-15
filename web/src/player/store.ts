@@ -17,8 +17,10 @@ interface PlayerState {
   duration: number; // seconds
   /** where the queue came from, for the "playing from" line */
   context: { label: string; href: string } | null;
-  /** increases when the audio element must seek (user action) */
-  seekTo: { at: number; n: number } | null;
+    /** increases when the audio element must seek (user action) */
+    seekTo: { at: number; n: number } | null;
+    /** position of a restored player: the audio element seeks there once the file is loaded */
+      restoreAt: { trackId: string; at: number } | null;
     nowPlayingOpen: boolean;
     /** the full-screen player shows the lyrics instead of the cover */
     lyricsOpen: boolean;
@@ -38,7 +40,9 @@ interface PlayerState {
   playNext: (tracks: Track[]) => void;
   enqueue: (tracks: Track[]) => void;
   removeAt: (i: number) => void;
-  updateTrack: (t: Partial<Track> & { id: string }) => void;
+    updateTrack: (t: Partial<Track> & { id: string }) => void;
+    /** takes over a stored player (reload, other device), paused at its position */
+    restore: (p: Pick<PlayerState, "queue" | "original" | "index" | "shuffle" | "repeat" | "context"> & { position: number }) => void;
     setNowPlaying: (open: boolean) => void;
     setLyrics: (open: boolean) => void;
   }
@@ -73,8 +77,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   muted: false,
   position: 0,
   duration: 0,
-  context: null,
-  seekTo: null,
+    context: null,
+    seekTo: null,
+    restoreAt: null,
     nowPlayingOpen: false,
     lyricsOpen: false,
 
@@ -108,7 +113,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     else set({ index: index - 1, position: 0, playing: true });
   },
   jump: (i) => set({ index: i, position: 0, playing: true }),
-  seek: (at) => set({ seekTo: { at, n: ++seekN }, position: at }),
+    seek: (at) => set({ seekTo: { at, n: ++seekN }, position: at, restoreAt: null }),
   setTime: (position, duration) => set({ position, duration }),
   setVolume: (volume) => set({ volume, muted: false }),
   toggleMute: () => set({ muted: !get().muted }),
@@ -149,7 +154,25 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       queue: get().queue.map((q) => (q.id === t.id ? { ...q, ...t } : q)),
       original: get().original.map((q) => (q.id === t.id ? { ...q, ...t } : q)),
     }),
-    setNowPlaying: (nowPlayingOpen) => set({ nowPlayingOpen }),
+      restore: (p) => {
+        const t = p.queue[p.index];
+        if (!t) return;
+        set({
+          queue: p.queue,
+          original: p.original,
+          index: p.index,
+          shuffle: p.shuffle,
+          repeat: p.repeat,
+          context: p.context,
+          playing: false,
+          position: p.position,
+          duration: t.durationMs / 1000,
+                      restoreAt: { trackId: t.id, at: p.position },
+                      // the same file stays loaded (no new metadata): jump there at once
+                      seekTo: { at: p.position, n: ++seekN },
+                    });
+      },
+        setNowPlaying: (nowPlayingOpen) => set({ nowPlayingOpen }),
     setLyrics: (lyricsOpen) => set({ lyricsOpen }),
 }));
 

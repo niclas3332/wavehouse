@@ -30,6 +30,9 @@ func (a *API) registerLibrary() {
 		return OK(w, t)
 	})
 	rt.Handle("PATCH /api/v1/tracks/{id}", Admin, a.updateTrack)
+	rt.Handle("GET /api/v1/me/player", Logged, a.player)
+	rt.Handle("PUT /api/v1/me/player", Logged, a.savePlayer)
+	rt.Handle("PUT /api/v1/me/player/position", Logged, a.savePlayerPosition)
 	rt.Handle("DELETE /api/v1/tracks/{id}", Admin, func(w http.ResponseWriter, r *http.Request) error {
 		if err := a.Lib.DeleteTrack(r.Context(), r.PathValue("id")); err != nil {
 			return err
@@ -467,4 +470,104 @@ func (a *API) origin(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.Redirect(w, r, page, http.StatusFound)
 	return nil
+}
+
+// player returns the stored player with the tracks of the queue (null when
+// none). Deleted tracks are left out; index and position follow.
+func (a *API) player(w http.ResponseWriter, r *http.Request) error {
+	p, err := a.Lib.Player(r.Context(), Me(r).ID)
+	if err != nil || p == nil {
+		if err != nil {
+			return err
+		}
+		return OK(w, nil)
+	}
+	tracks, err := a.Lib.TracksByIDs(r.Context(), Me(r).ID, p.Queue)
+	if err != nil {
+		return err
+	}
+	exists := make(map[string]bool, len(tracks))
+	for _, t := range tracks {
+		exists[t.ID] = true
+	}
+	index, position := 0, p.PositionMs
+	kept := 0
+	for i, id := range p.Queue {
+		if i == p.Index {
+			index = kept
+			if !exists[id] {
+				position = 0 // the song itself is gone: the next one from its start
+			}
+		}
+		if exists[id] {
+			kept++
+		}
+	}
+	if index >= len(tracks) {
+		index = max(0, len(tracks)-1)
+	}
+	original := make([]string, 0, len(p.Original))
+	for _, id := range p.Original {
+		if exists[id] {
+			original = append(original, id)
+		}
+	}
+	return OK(w, map[string]any{
+		"queue": tracks, "original": original, "index": index, "positionMs": position,
+		"shuffle": p.Shuffle, "repeat": p.Repeat, "context": p.Context, "updatedAt": p.UpdatedAt,
+	})
+}
+
+func (a *API) savePlayer(w http.ResponseWriter, r *http.Request) error {
+	var p library.PlayerState
+	if err := DecodeJSON(r, &p); err != nil {
+		return err
+	}
+	if len(p.Queue) > library.MaxQueue || len(p.Original) > library.MaxQueue {
+		return BadRequest("the queue may have at most %d songs", library.MaxQueue)
+	}
+	if p.Queue == nil {
+		p.Queue = []string{}
+	}
+	if p.Original == nil {
+		p.Original = []string{}
+	}
+	if p.Index < 0 || (len(p.Queue) > 0 && p.Index >= len(p.Queue)) || p.PositionMs < 0 {
+		return BadRequest("index or position out of range")
+	}
+	if p.Repeat != "off" && p.Repeat != "all" && p.Repeat != "one" {
+		p.Repeat = "off"
+	}
+	if len(p.Context) > 2000 {
+		return BadRequest("context too long")
+	}
+	at, err := a.Lib.SavePlayer(r.Context(), Me(r).ID, &p)
+	if err != nil {
+		return err
+	}
+	return OK(w, map[string]any{"updatedAt": at})
+}
+
+// savePlayerPosition stores song and position only (small: also sent while
+// the page closes).
+func (a *API) savePlayerPosition(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		TrackID    string `json:"trackId"`
+		Index      int    `json:"index"`
+		PositionMs int    `json:"positionMs"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if body.Index < 0 || body.PositionMs < 0 {
+		return BadRequest("index or position out of range")
+	}
+	at, err := a.Lib.SavePlayerPosition(r.Context(), Me(r).ID, body.TrackID, body.Index, body.PositionMs)
+	if errors.Is(err, library.ErrQueueChanged) {
+		return Errorf(http.StatusConflict, "QUEUE_CHANGED", "%s", err.Error())
+	}
+	if err != nil {
+		return err
+	}
+	return OK(w, map[string]any{"updatedAt": at})
 }

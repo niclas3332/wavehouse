@@ -24,6 +24,7 @@ import { useServerEvents } from "../lib/events";
 import { useOffline } from "../lib/offline";
 import { useUser } from "../lib/session";
 import { AudioEngine } from "../player/AudioEngine";
+import { usePlayerSync } from "../player/sync";
 import { NowPlaying, PlayerBar } from "../player/Player";
 import { PreviewDock } from "./catalog";
 import { GlobalDialogs, useDialogs } from "./dialogs";
@@ -45,7 +46,8 @@ export function Layout() {
   const user = useUser();
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const loc = useLocation();
-  useServerEvents(!!user);
+    useServerEvents(!!user);
+    usePlayerSync(user?.id);
   const loadOffline = useOffline((s) => s.load);
   useEffect(() => {
     void loadOffline();

@@ -394,3 +394,20 @@ export interface LogEntry {
   msg: string;
   attrs: Record<string, string>;
 }
+
+/** The player as the server keeps it (queue as track ids). */
+export interface SavedPlayer {
+  queue: string[];
+  original: string[];
+  index: number;
+  positionMs: number;
+  shuffle: boolean;
+  repeat: "off" | "all" | "one";
+  context: { label: string; href: string } | null;
+}
+
+/** The stored player with the tracks of the queue. */
+export interface PlayerSnapshot extends Omit<SavedPlayer, "queue"> {
+  queue: Track[];
+  updatedAt: string;
+}

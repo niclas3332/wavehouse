@@ -1,4 +1,4 @@
-import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry } from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry, PlayerSnapshot, SavedPlayer } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -11,11 +11,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   let res: Response;
   try {
     res = await fetch("/api/v1" + path, {
       method,
+      keepalive, // also sent while the page closes (max. 64 KB)
       credentials: "same-origin",
       headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -77,7 +78,11 @@ export const api = {
   },
     track: (id: string) => get<Track>(`/tracks/${enc(id)}`),
       lyrics: (id: string) => get<Lyrics>(`/tracks/${enc(id)}/lyrics`),
-      recordPlays: (plays: unknown[]) => post<void>("/plays", { plays }),
+            recordPlays: (plays: unknown[]) => post<void>("/plays", { plays }),
+        player: () => get<PlayerSnapshot | null>("/me/player"),
+          savePlayer: (p: SavedPlayer, keepalive = false) => request<{ updatedAt: string }>("PUT", "/me/player", p, keepalive),
+        savePlayerPosition: (p: { trackId: string; index: number; positionMs: number }, keepalive = false) =>
+          request<{ updatedAt: string }>("PUT", "/me/player/position", p, keepalive),
       myStats: (range: StatsRange) => get<UserStats>(`/me/stats?range=${range}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
       serverStats: () => get<ServerStats>(`/admin/stats?tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),
