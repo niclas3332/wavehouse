@@ -151,7 +151,12 @@ export function Layout() {
                       <DockContext.Provider value={dockHeight}>
                         <div
                           className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8"
-                          style={{ paddingBottom: dockHeight + 40, paddingTop: headerHeight ? headerHeight + 16 : undefined }}
+                          style={{
+                            paddingBottom: dockHeight + 40,
+                            paddingTop: headerHeight ? headerHeight + 16 : undefined,
+                            // always 1 px to scroll: a short page also takes the swipe, so the page itself never moves
+                            minHeight: "calc(100% + 1px)",
+                          }}
                         >
                           <Outlet />
                         </div>
@@ -220,7 +225,7 @@ function MobileHeader({ onElement }: { onElement: (el: HTMLElement | null) => vo
     // fixed above the scroll area; its glass also covers the iPhone status bar, the content starts below it
     <div
       ref={onElement}
-      className="glass absolute inset-x-0 top-0 z-30 flex items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:hidden"
+      className="glass absolute inset-x-0 top-0 z-30 flex touch-none items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:hidden"
     >
       <Brand />
       <div className="flex">
