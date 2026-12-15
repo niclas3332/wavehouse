@@ -31,6 +31,8 @@
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
+  /* no bouncing past the top or bottom: browsers read this from html for the page */
+  html,
   body {
     overscroll-behavior: none;
   }

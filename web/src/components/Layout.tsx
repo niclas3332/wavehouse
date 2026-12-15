@@ -146,7 +146,7 @@ export function Layout() {
           </div>
         </aside>
 
-        <main ref={setScrollEl} className="min-w-0 flex-1 overflow-y-auto scroll-thin">
+        <main ref={setScrollEl} className="min-w-0 flex-1 overflow-y-auto overscroll-none scroll-thin">
                     <ScrollContext.Provider value={scrollEl}>
                       <DockContext.Provider value={dockHeight}>
                         <div
