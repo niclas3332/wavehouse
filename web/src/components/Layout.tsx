@@ -285,7 +285,7 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
             </RDialog.Content>
           </RDialog.Portal>
         </RDialog.Root>
-        <NavLink to="/" className="glass pointer-events-auto flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5" aria-label={t("nav.home")}>
+        <NavLink to="/" className="pointer-events-auto flex items-center gap-2" aria-label={t("nav.home")}>
           <img src="/icons/icon.svg" alt="" className="size-7" />
           <span className="font-display text-base font-extrabold tracking-tight">wavehouse</span>
         </NavLink>
