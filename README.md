@@ -6,6 +6,25 @@
 
 wavehouse downloads the songs of your playlists from YouTube Music, SoundCloud and Bandcamp, removes silence at the start and end and stores them as M4A. Playlists come from YouTube, from your Spotify account via [YourSpotify-MCP](https://github.com/niclas3332/yourspotify-mcp) or a direct Spotify login, or you search and add songs yourself.
 
+## Screenshots
+
+<img src="docs/screenshots/desktop-home.png" alt="Home">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop-playlist.png" alt="Playlist"><br><sub>Playlist</sub></td>
+<td width="50%"><img src="docs/screenshots/desktop-player.png" alt="Player"><br><sub>Player</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop-search.png" alt="Search"><br><sub>Search</sub></td>
+<td width="50%"><img src="docs/screenshots/desktop-library.png" alt="Library"><br><sub>Library</sub></td>
+</tr>
+</table>
+
+### On mobile
+
+<p><img src="docs/screenshots/mobile-home.png" alt="Home on mobile" width="23%"> <img src="docs/screenshots/mobile-playlist.png" alt="Playlist on mobile" width="23%"> <img src="docs/screenshots/mobile-search.png" alt="Search on mobile" width="23%"> <img src="docs/screenshots/mobile-player.png" alt="Player on mobile" width="23%"></p>
+
 ## Features
 
 - **Sources:** YouTube and YouTube Music playlists (kept in sync), the playlists and liked songs of a [YourSpotify-MCP](https://github.com/niclas3332/yourspotify-mcp) server (no Spotify Premium needed), a direct Spotify login, single songs from the search, your own files.
