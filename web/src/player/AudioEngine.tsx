@@ -3,6 +3,7 @@ import { coverUrl, streamUrl } from "../api/client";
 import { useOffline } from "../lib/offline";
 import { flushPlays, PlaySession } from "../lib/plays";
 import { watchAirPlay } from "./airplay";
+import { playingFromAudio } from "./audioState";
 import { attachLevels } from "./levels";
 import { currentTrack, usePlayer } from "./store";
 import { isOutput, useConnect } from "./sync";
@@ -162,10 +163,15 @@ export function AudioEngine() {
         void attachLevels(e.currentTarget); // equalizer bars
         errors.current = 0;
         switching.current = false;
-        if (!usePlayer.getState().playing) usePlayer.getState().setPlaying(true);
+        if (playingFromAudio("play", e.currentTarget.paused, usePlayer.getState().playing)) usePlayer.getState().setPlaying(true);
       }}
       onPause={(e) => {
-        if (outputRef.current && !switching.current && !e.currentTarget.ended && usePlayer.getState().playing)
+        if (
+          outputRef.current &&
+          !switching.current &&
+          !e.currentTarget.ended &&
+          playingFromAudio("pause", e.currentTarget.paused, usePlayer.getState().playing) === false
+        )
           usePlayer.getState().setPlaying(false);
       }}
             onEnded={() => {
