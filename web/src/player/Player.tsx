@@ -25,7 +25,9 @@ import { Cover } from "../components/ui";
 import { duration, quality, bpmText } from "../lib/format";
 import { LyricsView } from "./Lyrics";
 import type { Track } from "../api/types";
+import { haptic } from "../lib/haptics";
 import { DeviceMenu, RemoteLine } from "./Devices";
+import { SwipeCover } from "./SwipeCover";
 import { currentTrack, usePlayer } from "./store";
 import { remoteDevice, setRemoteVolume, useConnect } from "./sync";
 
@@ -95,11 +97,17 @@ function Controls({ big }: { big?: boolean }) {
         className={clsx("icon-btn", shuffle && "text-accent hover:text-accent")}
         aria-pressed={shuffle}
         aria-label={t("player.shuffle")}
-        onClick={() => p().toggleShuffle()}
+        onClick={() => {
+          haptic();
+          p().toggleShuffle();
+        }}
       >
         <Shuffle className="size-4" />
       </button>
-      <button className="icon-btn text-ink" aria-label={t("player.previous")} onClick={() => p().prev()}>
+      <button className="icon-btn text-ink" aria-label={t("player.previous")} onClick={() => {
+          haptic();
+          p().prev();
+        }}>
         <SkipBack className={clsx(big ? "size-7" : "size-5", "fill-current")} />
       </button>
       <button
@@ -108,7 +116,10 @@ function Controls({ big }: { big?: boolean }) {
           big ? "size-16" : "size-10",
         )}
         aria-label={playing ? t("player.pause") : t("player.play")}
-        onClick={() => p().toggle()}
+        onClick={() => {
+          haptic();
+          p().toggle();
+        }}
       >
         {playing ? (
           <Pause className={clsx(big ? "size-7" : "size-5", "fill-current")} />
@@ -116,13 +127,19 @@ function Controls({ big }: { big?: boolean }) {
           <Play className={clsx(big ? "size-7" : "size-5", "translate-x-px fill-current")} />
         )}
       </button>
-      <button className="icon-btn text-ink" aria-label={t("player.next")} onClick={() => p().next()}>
+      <button className="icon-btn text-ink" aria-label={t("player.next")} onClick={() => {
+          haptic();
+          p().next();
+        }}>
         <SkipForward className={clsx(big ? "size-7" : "size-5", "fill-current")} />
       </button>
       <button
         className={clsx("icon-btn", repeat !== "off" && "text-accent hover:text-accent")}
         aria-label={t(`player.repeat.${repeat}`)}
-        onClick={() => p().cycleRepeat()}
+        onClick={() => {
+          haptic();
+          p().cycleRepeat();
+        }}
       >
         <RepeatIcon className="size-4" />
       </button>
@@ -244,7 +261,10 @@ export function PlayerBar() {
                         <button
                           className="icon-btn text-ink"
             aria-label={playing ? t("player.pause") : t("player.play")}
-            onClick={() => usePlayer.getState().toggle()}
+            onClick={() => {
+              haptic();
+              usePlayer.getState().toggle();
+            }}
           >
             {playing ? <Pause className="size-6 fill-current" /> : <Play className="size-6 fill-current" />}
           </button>
@@ -325,7 +345,10 @@ function PlayButton() {
     <button
       className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-night"
       aria-label={playing ? t("player.pause") : t("player.play")}
-      onClick={() => usePlayer.getState().toggle()}
+      onClick={() => {
+        haptic();
+        usePlayer.getState().toggle();
+      }}
     >
       {playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 translate-x-px fill-current" />}
     </button>
@@ -389,6 +412,7 @@ export function NowPlaying() {
     const showLyrics = usePlayer((s) => s.lyricsOpen);
     const setLyrics = usePlayer((s) => s.setLyrics);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
       if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -414,6 +438,7 @@ export function NowPlaying() {
       role="dialog"
       aria-modal="true"
       aria-label={t("player.nowPlaying")}
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-night"
     >
       {/* blurred cover as light, not as decoration */}
@@ -466,8 +491,10 @@ export function NowPlaying() {
         {panel ? (
                     <div className="-mx-6 min-h-0 flex-1">{panelFor("px-6")}</div>
         ) : (
-          <Cover
-            trackId={track.hasCover ? track.id : null}
+          <SwipeCover
+            track={track}
+            dialog={dialogRef}
+            onClose={() => setOpen(false)}
             className="mx-auto aspect-square w-full max-w-[46dvh] rounded-2xl shadow-2xl shadow-black/50"
           />
         )}

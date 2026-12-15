@@ -49,6 +49,7 @@ import { originURL } from "./catalog";
 import { useDialogs } from "./dialogs";
 import { Cover } from "./ui";
 import { Equalizer } from "../player/Equalizer";
+import { haptic } from "../lib/haptics";
 
 /** The scrolling main area (for virtual lists). */
 export const ScrollContext = createContext<HTMLElement | null>(null);
@@ -624,6 +625,7 @@ export function LikeButton({ track, big }: { track: Track; big?: boolean }) {
       aria-label={liked ? t("track.unlike") : t("track.like")}
       onClick={() => {
         const next = !liked;
+        haptic();
         setLiked(next);
         usePlayer.getState().updateTrack({ id: track.id, liked: next });
         api.like(track.id, next).then(
@@ -659,10 +661,10 @@ export function TrackMenu({ track, onRemove, onSelectMode }: { track: Track; onR
           sideOffset={4}
           className="glass-strong z-50 min-w-56 rounded-xl p-1"
         >
-          <Menu.Item className={item} onSelect={() => { usePlayer.getState().playNext([track]); toast(t("queue.addedNext")); }}>
+          <Menu.Item className={item} onSelect={() => { haptic(); usePlayer.getState().playNext([track]); toast(t("queue.addedNext")); }}>
             <ListStart className="size-4 text-muted" /> {t("queue.playNext")}
           </Menu.Item>
-          <Menu.Item className={item} onSelect={() => { usePlayer.getState().enqueue([track]); toast(t("queue.added")); }}>
+          <Menu.Item className={item} onSelect={() => { haptic(); usePlayer.getState().enqueue([track]); toast(t("queue.added")); }}>
             <ListEnd className="size-4 text-muted" /> {t("queue.add")}
           </Menu.Item>
           <Menu.Item className={item} onSelect={() => dialogs({ addTo: [track] })}>
