@@ -247,7 +247,7 @@ function SidebarPlaylists() {
                 clsx("flex items-center gap-3 rounded-lg px-3 py-1.5", isActive ? "bg-surface" : "hover:bg-surface/60")
               }
             >
-              <Cover trackId={p.coverTrackId} src={p.coverTrackId ? null : p.imageUrl} className="size-9 rounded" />
+              <Cover trackId={p.coverTrackId} src={p.imageUrl} className="size-9 rounded" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{p.name}</span>
                 <span className="block truncate text-xs text-faint">{t(`source.${p.source}`)}</span>

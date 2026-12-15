@@ -228,7 +228,7 @@ export function PlaylistPage() {
       <CollectionHeader
         kind={manual ? t("playlist.kind") : t("playlist.kindImported", { source: t(`source.${p.source}`) })}
         title={p.name}
-        cover={<MosaicCover ids={p.imageUrl && !manual ? [] : covers} src={p.imageUrl} />}
+        cover={<MosaicCover ids={p.imageUrl ? [] : covers} src={p.imageUrl} />}
         tracks={tracks}
         playOrder={shownTracks}
         context={context}

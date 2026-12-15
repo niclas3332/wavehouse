@@ -81,7 +81,7 @@ function AddToPlaylistDialog() {
               className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised"
               onClick={() => add.mutate({ id: p.id, name: p.name })}
             >
-              <Cover trackId={p.coverTrackId} className="size-10 rounded-md" />
+              <Cover trackId={p.coverTrackId} src={p.imageUrl} className="size-10 rounded-md" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{p.name}</span>
                 <span className="block text-xs text-muted">{t("track.count", { count: p.itemCount })}</span>

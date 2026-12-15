@@ -97,7 +97,7 @@ export function PlaylistTile({ p }: { p: Playlist }) {
     <Link to={`/playlist/${p.id}`} className="group block min-w-0">
       <Cover
         trackId={p.coverTrackId}
-        src={p.coverTrackId ? null : p.imageUrl}
+        src={p.imageUrl}
         className="aspect-square w-full rounded-xl transition-transform group-hover:-translate-y-0.5"
       />
       <div className="mt-2 truncate font-semibold">{p.name}</div>
