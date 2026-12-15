@@ -139,10 +139,18 @@ function ReviewList({ items }: { items?: ExternalItem[] }) {
 function ReviewCard({ it }: { it: ExternalItem }) {
   const { t } = useTranslation();
   const a = useItemActions();
+  // the song at Spotify, to compare it with the candidates by ear
+  const spotify = it.source === "spotify" && /^[A-Za-z0-9]{22}$/.test(it.externalId) ? `https://open.spotify.com/track/${it.externalId}` : "";
+  const spotifyLabel = t("catalog.openAt", { service: t("source.spotify") });
   return (
     <article className="panel max-md:p-3">
       <div className="flex items-center gap-3">
         <ItemHead it={it} />
+        {spotify && (
+          <a href={spotify} target="_blank" rel="noreferrer" className="btn btn-ghost text-muted max-md:px-2" aria-label={spotifyLabel}>
+            <ExternalLink className="size-4" /> <span className="max-md:hidden">{spotifyLabel}</span>
+          </a>
+        )}
         <button
           className="btn btn-ghost text-muted max-md:px-2"
           onClick={() => a.skip.mutate(it.id)}
