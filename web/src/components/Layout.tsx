@@ -31,7 +31,7 @@ import { usePlayerSync } from "../player/sync";
 import { NowPlaying, PlayerBar } from "../player/Player";
 import { PreviewDock } from "./catalog";
 import { GlobalDialogs, useDialogs } from "./dialogs";
-import { Toaster, UpdatePrompt } from "./Toaster";
+import { Toaster, UpdatePrompt, useOnline } from "./Toaster";
 import { DockContext, ScrollContext } from "./TrackList";
 import { Cover } from "./ui";
 
@@ -343,6 +343,7 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
 
 function MobileNav() {
   const { t } = useTranslation();
+  const online = useOnline();
   const items = [
     { to: "/", label: t("nav.home"), icon: Home, end: true },
     { to: "/search", label: t("nav.search"), icon: Search },
@@ -369,6 +370,8 @@ function MobileNav() {
           )}
         </NavLink>
       ))}
+      {/* like Spotify: the offline notice sits below the tabs, the top edge is under the status bar */}
+      {!online && <p className="col-span-4 pb-1 text-center text-[11px] font-semibold text-accent">{t("offline.banner")}</p>}
     </nav>
   );
 }

@@ -393,7 +393,9 @@
     "usage": "{{used}} used · {{free}} free",
     "iosHint": "On iPhone and iPad, Safari may delete downloads of web apps that were not opened for a few weeks. Add wavehouse to the home screen to keep them longer.",
     "emptyTitle": "No songs on this device",
-    "emptyText": "Download playlists or single songs to listen without a connection."
+    "emptyText": "Download playlists or single songs to listen without a connection.",
+    "missingTitle": "Not available offline",
+    "missingText": "Open this page once with an internet connection, then it works offline too."
   },
   "cookies": {
     "ownTitle": "Your cookies.txt for YouTube",

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { useToasts } from "../lib/toast";
@@ -31,6 +31,20 @@ export function Toaster() {
   );
 }
 
+const subscribe = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+
+/** Whether the browser has a network connection. */
+export function useOnline() {
+  return useSyncExternalStore(subscribe, () => navigator.onLine);
+}
+
 /** Asks to reload when a new version of the app is installed. */
 export function UpdatePrompt() {
   const { t } = useTranslation();
@@ -42,21 +56,11 @@ export function UpdatePrompt() {
       if (reg) setInterval(() => void reg.update(), 60 * 60 * 1000);
     },
   });
-  const [online, setOnline] = useState(navigator.onLine);
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
+  const online = useOnline();
   return (
     <>
       {!online && (
-        <div className="bg-accent px-4 py-1 text-center text-xs font-semibold text-night">{t("offline.banner")}</div>
+        <div className="bg-accent px-4 py-1 text-center max-md:hidden text-xs font-semibold text-night">{t("offline.banner")}</div>
       )}
       {needRefresh && (
         <div className="glass flex items-center justify-center gap-3 rounded-none border-x-0 border-t-0 px-4 py-2 text-sm">

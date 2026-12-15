@@ -6,7 +6,7 @@ import { SERVICES } from "../api/types";
 import { ServiceDot } from "../components/catalog";
 import { CollectionHeader, MosaicCover } from "../components/CollectionHeader";
 import { TrackList } from "../components/TrackList";
-import { Spinner } from "../components/ui";
+import { LoadError, Spinner } from "../components/ui";
 
 /** All songs of an album or an artist. */
 export function Collection({ kind }: { kind: "album" | "artist" }) {
@@ -14,7 +14,7 @@ export function Collection({ kind }: { kind: "album" | "artist" }) {
   const [params] = useSearchParams();
   const name = params.get("name") ?? "";
   const artist = params.get("artist") ?? "";
-  const { data, isPending } = useQuery({
+  const { data, isPending, error } = useQuery({
     queryKey: ["tracks", kind, name, artist],
     queryFn: () =>
       kind === "album" ? api.tracks({ album: name, artist: artist || undefined, sort: "title" }) : api.tracks({ artist: name, sort: "album" }),
@@ -41,6 +41,8 @@ export function Collection({ kind }: { kind: "album" | "artist" }) {
             {kind === "artist" && name && <SearchServices name={name} />}
             {isPending ? (
         <Spinner className="text-accent" />
+      ) : !data ? (
+        <LoadError error={error} />
       ) : (
         <TrackList rows={tracks.map((tr) => ({ key: tr.id, track: tr }))} context={{ label: name, href }} showAlbum={kind === "artist"} />
       )}

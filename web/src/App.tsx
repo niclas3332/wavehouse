@@ -29,8 +29,9 @@ export function App() {
       </div>
     );
   }
-  // offline without a cached answer: show the downloaded songs
-  if (me.isError) {
+  // offline and never logged in on this device: show the downloaded songs
+  // (with stored data the app starts normally, the failed refresh keeps the stored user)
+  if (me.isError && !me.data) {
     return (
       <Routes>
         <Route element={<Layout />}>

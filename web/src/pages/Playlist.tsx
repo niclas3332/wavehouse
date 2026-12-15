@@ -4,12 +4,12 @@ import { ArrowDownUp, Check, MoreHorizontal, Pencil, RefreshCw, Search, Trash2, 
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { PendingItem, PlaylistItem } from "../api/types";
 import { CollectionHeader, MosaicCover } from "../components/CollectionHeader";
 import { LimitPicker } from "../components/LimitPicker";
 import { ScrollContext, TrackList, type Row } from "../components/TrackList";
-import { Confirm, Dialog, Spinner, StatusDot } from "../components/ui";
+import { Confirm, Dialog, LoadError, Spinner, StatusDot } from "../components/ui";
 import { errorText } from "../i18n";
 import { dateTime, duration } from "../lib/format";
 import { haptic } from "../lib/haptics";
@@ -180,7 +180,8 @@ export function PlaylistPage() {
     };
 
   if (isPending) return <Spinner className="text-accent" />;
-  if (error || !data) return <NotFound />;
+  // stored data stays visible when a refresh fails (offline)
+  if (!data) return error instanceof ApiError && (error.status === 404 || error.status === 400) ? <NotFound /> : <LoadError error={error} />;
   const { playlist: p, items } = data;
   const manual = p.source === "manual";
   const tracks = items.filter((x) => x.track).map((x) => x.track!);

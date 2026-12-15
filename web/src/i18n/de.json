@@ -393,7 +393,9 @@
     "usage": "{{used}} belegt · {{free}} frei",
     "iosHint": "Auf iPhone und iPad kann Safari Downloads von Web-Apps löschen, die einige Wochen nicht geöffnet wurden. Lege wavehouse auf den Home-Bildschirm, damit sie länger bleiben.",
     "emptyTitle": "Keine Songs auf diesem Gerät",
-    "emptyText": "Lade Playlists oder einzelne Songs herunter, um ohne Verbindung zu hören."
+    "emptyText": "Lade Playlists oder einzelne Songs herunter, um ohne Verbindung zu hören.",
+    "missingTitle": "Offline nicht verfügbar",
+    "missingText": "Öffne diese Seite einmal mit Internet, dann geht sie auch offline."
   },
   "cookies": {
     "ownTitle": "Deine cookies.txt für YouTube",

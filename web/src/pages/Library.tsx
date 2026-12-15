@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { TrackList } from "../components/TrackList";
-import { Cover, Empty, Spinner, Tabs } from "../components/ui";
+import { Cover, Empty, LoadError, Spinner, Tabs } from "../components/ui";
 
 type Tab = "songs" | "albums" | "artists";
 
@@ -79,13 +79,14 @@ export function LibraryPage() {
 
 function Songs({ search, sort }: { search: string; sort: string }) {
   const { t } = useTranslation();
-  const { data, isPending } = useQuery({
+  const { data, isPending, error } = useQuery({
     queryKey: ["tracks", { search, sort }],
     queryFn: () => api.tracks({ search, sort }),
     placeholderData: (prev) => prev,
   });
   if (isPending) return <Spinner className="text-accent" />;
-  if (!data?.tracks.length) {
+  if (!data) return <LoadError error={error} />;
+  if (!data.tracks.length) {
     return (
       <Empty
         icon={<LibraryIcon className="size-7" />}
@@ -107,7 +108,8 @@ const match = (s: string, q: string) => s.toLowerCase().includes(q.toLowerCase()
 
 function Albums({ search }: { search: string }) {
   const { t } = useTranslation();
-  const { data } = useQuery({ queryKey: ["albums"], queryFn: api.albums });
+  const { data, error } = useQuery({ queryKey: ["albums"], queryFn: api.albums });
+  if (!data && error) return <LoadError error={error} />;
   const list = (data ?? []).filter((a) => !search || match(a.name, search) || match(a.artist ?? "", search));
   if (data && list.length === 0) return <p className="text-sm text-muted">{t("library.noResults", { q: search })}</p>;
   return (
@@ -129,7 +131,8 @@ function Albums({ search }: { search: string }) {
 
 function Artists({ search }: { search: string }) {
   const { t } = useTranslation();
-  const { data } = useQuery({ queryKey: ["artists"], queryFn: api.artists });
+  const { data, error } = useQuery({ queryKey: ["artists"], queryFn: api.artists });
+  if (!data && error) return <LoadError error={error} />;
   const list = (data ?? []).filter((a) => !search || match(a.name, search));
   if (data && list.length === 0) return <p className="text-sm text-muted">{t("library.noResults", { q: search })}</p>;
   return (

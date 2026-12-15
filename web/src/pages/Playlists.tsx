@@ -4,12 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { useDialogs } from "../components/dialogs";
-import { Empty, PageTitle } from "../components/ui";
+import { Empty, LoadError, PageTitle } from "../components/ui";
 import { PlaylistTile } from "./Home";
 
 export function Playlists() {
   const { t } = useTranslation();
-  const { data } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
+  const { data, error } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
   const dialogs = useDialogs((s) => s.set);
   return (
     <div>
@@ -19,6 +19,11 @@ export function Playlists() {
           <Plus className="size-4" /> {t("playlist.new")}
         </button>
       </div>
+      {!data && error && (
+        <div className="mb-6">
+          <LoadError error={error} />
+        </div>
+      )}
       {data?.length === 0 && (
         <Empty
           icon={<Import className="size-7" />}

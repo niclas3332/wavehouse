@@ -1,9 +1,10 @@
 import * as RDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { Music2, X } from "lucide-react";
+import { Music2, TriangleAlert, WifiOff, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { coverUrl } from "../api/client";
+import { ApiError, coverUrl } from "../api/client";
+import { errorText } from "../i18n";
 import { imgSrc } from "../lib/img";
 
 /** Square cover of a track (or a fallback). */
@@ -171,6 +172,15 @@ export function Empty({ icon, title, text, action }: { icon: ReactNode; title: s
       {action}
     </div>
   );
+}
+
+/** A page whose data could not be loaded: offline without a stored copy, or a server error. */
+export function LoadError({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  if (error instanceof ApiError && error.status === 0) {
+    return <Empty icon={<WifiOff className="size-7" />} title={t("offline.missingTitle")} text={t("offline.missingText")} />;
+  }
+  return <Empty icon={<TriangleAlert className="size-7" />} title={errorText(error)} />;
 }
 
 export function Spinner({ className }: { className?: string }) {

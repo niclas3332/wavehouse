@@ -45,7 +45,6 @@ export function SettingsPage() {
     const logout = async () => {
     await api.logout().catch(() => undefined);
     usePlayer.getState().setPlaying(false);
-    navigator.serviceWorker?.controller?.postMessage({ type: "LOGOUT" });
     qc.clear();
     qc.setQueryData(["me"], null);
   };

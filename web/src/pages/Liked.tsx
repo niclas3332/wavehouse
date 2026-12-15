@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { CollectionHeader } from "../components/CollectionHeader";
 import { TrackList } from "../components/TrackList";
-import { Empty, Spinner } from "../components/ui";
+import { Empty, LoadError, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { toastError } from "../lib/toast";
 import type { Track } from "../api/types";
@@ -18,7 +18,7 @@ export function Liked() {
     const qc = useQueryClient();
     const sort = SORTS.includes(params.get("sort") ?? "") ? params.get("sort")! : "custom";
     const key = ["tracks", "liked", sort];
-    const { data, isPending } = useQuery({ queryKey: key, queryFn: () => api.tracks({ liked: true, sort }) });
+    const { data, isPending, error } = useQuery({ queryKey: key, queryFn: () => api.tracks({ liked: true, sort }) });
     /** New own order (keys are track ids): shown at once, then stored. */
     const reorder = (ids: string[]) => {
       const old = qc.getQueryData<{ tracks: Track[]; total: number }>(key);
@@ -64,6 +64,8 @@ export function Liked() {
       )}
       {isPending ? (
         <Spinner className="text-accent" />
+      ) : !data ? (
+        <LoadError error={error} />
       ) : tracks.length === 0 ? (
         <Empty icon={<Heart className="size-7" />} title={t("liked.emptyTitle")} text={t("liked.emptyText")} />
       ) : (

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createStore, del, entries, set as idbSet, clear } from "idb-keyval";
-import { coverUrl, streamUrl } from "../api/client";
+import { api, coverUrl, streamUrl } from "../api/client";
+import { queryClient } from "./queryClient";
 import type { Track } from "../api/types";
 
 /** Cache Storage name for offline audio and covers. The service worker reads it. */
@@ -27,6 +28,7 @@ export const useOffline = create<OfflineState>((set, get) => ({
     set({ tracks: Object.fromEntries(all), loaded: true });
   },
   save: async (tracks, onError) => {
+    keepPagesForOffline();
     const todo = tracks.filter((t) => !get().tracks[t.id] && !get().busy[t.id]);
     if (todo.length === 0) return 0;
     void navigator.storage?.persist?.();
@@ -72,6 +74,24 @@ export const useOffline = create<OfflineState>((set, get) => ({
     set({ tracks: {} });
   },
 }));
+
+/**
+ * Loads the main pages' data now (same keys as the pages), so they work offline even when they were
+ * never opened online. The query client keeps them in IndexedDB.
+ */
+function keepPagesForOffline() {
+  if (!navigator.onLine) return;
+  const pages: [unknown[], () => Promise<unknown>][] = [
+    [["playlists"], api.playlists],
+    [["tracks", "liked", "custom"], () => api.tracks({ liked: true, sort: "custom" })],
+    [["tracks", { search: "", sort: "recent" }], () => api.tracks({ search: "", sort: "recent" })],
+    [["tracks", "recent"], () => api.tracks({ sort: "recent", limit: 30 })],
+    [["albums"], api.albums],
+    [["artists"], api.artists],
+    [["stats"], api.stats],
+  ];
+  for (const [queryKey, queryFn] of pages) void queryClient.prefetchQuery({ queryKey, queryFn });
+}
 
 /** Space used and available for this site (estimate). */
 export async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {

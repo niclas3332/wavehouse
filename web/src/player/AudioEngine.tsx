@@ -99,14 +99,15 @@ export function AudioEngine() {
       artwork: track.hasCover ? [{ src: coverUrl(track.id), sizes: "600x600", type: "image/jpeg" }] : [],
     });
     const p = usePlayer.getState;
-    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+    const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
       ["play", () => p().setPlaying(true)],
       ["pause", () => p().setPlaying(false)],
       ["previoustrack", () => p().prev()],
       ["nexttrack", () => p().next()],
       ["seekto", (d) => d.seekTime !== undefined && p().seek(d.seekTime)],
-      ["seekbackward", (d) => p().seek(Math.max(0, p().position - (d.seekOffset ?? 10)))],
-      ["seekforward", (d) => p().seek(p().position + (d.seekOffset ?? 10))],
+      // no seekbackward/seekforward: with them iOS shows ±10 s buttons instead of previous/next song
+      ["seekbackward", null],
+      ["seekforward", null],
     ];
     for (const [action, h] of handlers) {
       try {

@@ -16,6 +16,10 @@ export function useMe() {
       }
     },
     staleTime: 5 * 60_000,
+    // failed (offline): the offline page mounts more users of this query; loading again on mount set it
+    // back to "pending" (spinner), which unmounted the page again: an endless request loop.
+    // It loads again when the connection is back.
+    retryOnMount: false,
   });
   const qc = useQueryClient();
   useEffect(() => {

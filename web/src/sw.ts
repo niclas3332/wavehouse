@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
+import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
-import { NetworkFirst, StaleWhileRevalidate } from "workbox-strategies";
+import { StaleWhileRevalidate } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
 import { createPartialResponse } from "workbox-range-requests";
 
@@ -11,6 +12,9 @@ const AUDIO_CACHE = "wh-audio"; // filled by the page (offline downloads)
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
+// control open pages as soon as this worker is active: otherwise the first session after install
+// bypasses the worker and nothing lands in the offline cache
+clientsClaim();
 
 // app shell for all page routes
 registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//, /^\/metrics/] }));
@@ -41,27 +45,9 @@ registerRoute(
   },
 );
 
-// library data: network first, last answer when offline
-const apiFirst = new NetworkFirst({
-  cacheName: "wh-api",
-  networkTimeoutSeconds: 5,
-  plugins: [new ExpirationPlugin({ maxEntries: 200 })],
-});
-registerRoute(
-  ({ url, request }) =>
-    request.method === "GET" &&
-    /^\/api\/v1\/(me|stats|playlists(\/[^/]+)?|tracks|artists|albums)$/.test(url.pathname),
-  async (opts) => {
-    // known offline: the last answer at once, without waiting for the network timeout
-    if (!self.navigator.onLine) {
-      const cached = await (await caches.open("wh-api")).match(opts.request);
-      if (cached) return cached;
-    }
-    return apiFirst.handle(opts);
-  },
-);
+// library data is kept by the page (TanStack Query in IndexedDB); remove the old API cache
+self.addEventListener("activate", (event) => event.waitUntil(caches.delete("wh-api")));
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") void self.skipWaiting();
-  if (event.data?.type === "LOGOUT") event.waitUntil(caches.delete("wh-api"));
 });
