@@ -593,6 +593,14 @@
       "clear": "Leeren",
       "none": "Keine Warnungen oder Fehler seit dem Start.",
       "noMatch": "Kein Eintrag passt."
+    },
+    "cast": {
+      "title": "Gekoppelte Lautsprecher",
+      "text": "Lautsprecher wie ein Apple TV werden einmal mit einem Code gekoppelt. Vergiss eine Kopplung, um neu zu koppeln.",
+      "none": "Keine gekoppelten Lautsprecher.",
+      "since": "Gekoppelt {{when}}",
+      "forget": "Vergessen",
+      "forgotten": "Kopplung vergessen"
     }
   },
   "notFound": {
@@ -638,7 +646,14 @@
     "ORDER_OUTDATED": "Die Liste hat sich inzwischen geändert und wurde neu geladen. Bitte verschiebe die Songs noch einmal.",
     "JOB_DONE": "Der Job ist schon fertig.",
     "BODY_TOO_LARGE": "Die Daten sind für diese Aktion zu groß. Eine cookies.txt darf bis zu 20 MB haben.",
-    "INVALID_DATE": "Dieses Datum ist ungültig."
+    "INVALID_DATE": "Dieses Datum ist ungültig.",
+    "CAST_BUSY": "Auf diesem Lautsprecher spielt gerade ein anderer Nutzer.",
+    "CAST_UNKNOWN": "Der Lautsprecher ist nicht mehr im Netzwerk.",
+    "CAST_OFF": "Lautsprecher sind auf diesem Server ausgeschaltet.",
+    "CAST_LOST": "Der Lautsprecher ist nicht erreichbar. wavehouse ist pausiert.",
+    "CAST_PAIRING": "Das Koppeln mit dem Lautsprecher ist fehlgeschlagen. Wähle ihn erneut, um den Code einzugeben.",
+    "CAST_PIN_TIMEOUT": "Kein Code eingegeben. Wähle den Lautsprecher erneut, um ihn zu koppeln.",
+    "CAST_DROPPED": "{{name}} spielt nicht mehr. Die anderen Lautsprecher spielen weiter."
   },
   "devices": {
     "title": "Wiedergabe auf",
@@ -652,7 +667,14 @@
     "airplay": "AirPlay",
     "airplayHint": "Auf einem Lautsprecher oder Apple TV abspielen",
     "airplayOn": "Läuft über AirPlay",
-    "soloHint": "Dieses Gerät spielt für sich. Deine anderen Geräte sehen und steuern es nicht."
+    "soloHint": "Dieses Gerät spielt für sich. Deine anderen Geräte sehen und steuern es nicht.",
+    "speakers": "Lautsprecher",
+    "busy": "Wird von {{name}} genutzt",
+    "speakerVolume": "Lautstärke von {{name}}",
+    "takenOver": "Eine andere App hat den Lautsprecher übernommen. wavehouse ist pausiert.",
+    "pinTitle": "Code eingeben",
+    "pinText": "Gib den Code ein, den {{name}} anzeigt.",
+    "pinSend": "Koppeln"
   },
   "lyrics": {
     "title": "Songtext",

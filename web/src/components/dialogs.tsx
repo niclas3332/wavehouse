@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import type { Track } from "../api/types";
 import { errorText } from "../i18n";
 import { toast, toastError } from "../lib/toast";
+import { CastPinDialog } from "../player/Devices";
 import { usePlayer } from "../player/store";
 import { Confirm, Cover, Dialog } from "./ui";
 
@@ -34,6 +35,7 @@ export function GlobalDialogs() {
       <NewPlaylistDialog />
       <EditTrackDialog />
       <DeleteTrackDialog />
+      <CastPinDialog />
     </>
   );
 }

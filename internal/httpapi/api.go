@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/niclas3332/wavehouse/internal/auth"
+	"github.com/niclas3332/wavehouse/internal/cast"
 	"github.com/niclas3332/wavehouse/internal/catalog"
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/direct"
@@ -33,6 +34,7 @@ type API struct {
 	Direct  *direct.Tracker // failures of the services' web APIs
 	Yt      *ytdlp.Runner
 	Events  *events.Broker
+	Cast    *cast.Manager // speakers in the home network (nil: CAST_DEVICES off)
 	Log     *slog.Logger
 	Logs    *logbuf.Buffer // last warnings and errors (nil: none kept)
 	Version string
@@ -46,6 +48,7 @@ func (a *API) Register() {
 	a.registerSources() // sources_routes.go: YourSpotify, Spotify, YouTube import, downloads, review, uploads
 	a.registerCatalog() // catalog_routes.go: search, artist and album pages of the music services, pictures
 	a.registerStats()   // stats_routes.go: plays, listening stats, storage
+	a.registerCast()    // cast_routes.go: stream URLs of Chromecasts, speaker codes, pairings
 	// player_routes.go: shared player of all devices
 	a.Events.OnDeviceGone = a.deviceGone
 	a.Router.Handle("GET /api/v1/events", Logged, func(w http.ResponseWriter, r *http.Request) error {

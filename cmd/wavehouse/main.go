@@ -27,6 +27,7 @@ import (
 	"github.com/niclas3332/wavehouse/internal/audio"
 	"github.com/niclas3332/wavehouse/internal/auth"
 	"github.com/niclas3332/wavehouse/internal/bandcamp"
+	"github.com/niclas3332/wavehouse/internal/cast"
 	"github.com/niclas3332/wavehouse/internal/catalog"
 	"github.com/niclas3332/wavehouse/internal/config"
 	"github.com/niclas3332/wavehouse/internal/db"
@@ -129,6 +130,13 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		Jobs: js, Catalog: cat,
 		Images: images.New(filepath.Join(cfg.DataDir, "cache", "images")), Direct: tracker,
 		Yt: yt, Events: broker, Log: log, Logs: logs, Version: Version}
+	if cfg.CastDevices {
+		api.Cast = cast.NewManager(lib, broker, log, cfg.FFmpegPath, cfg.CastBaseURL, cfg.HTTPAddr, cfg.AppSecret)
+		broker.Speakers = api.Cast.Registry.Devices
+		api.Cast.Start(ctx)
+	} else {
+		log.Info("speakers off (CAST_DEVICES=false)")
+	}
 	api.Register()
 	// no device is connected after a start: the one that still plays reports again
 	if err := lib.ReleasePlayers(ctx); err != nil {
@@ -176,6 +184,9 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	if api.Cast != nil {
+		api.Cast.Close()
+	}
 	_ = js.Stop(shutdownCtx)
 	return nil
 }

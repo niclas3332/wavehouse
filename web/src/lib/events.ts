@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Device, Downloads, PlayerEvent } from "../api/types";
-import { deviceQuery, onDevicesEvent, onPlayerEvent, onStreamOpen, useConnect } from "../player/sync";
+import type { CastEvent, Device, Downloads, PlayerEvent, SpeakerVolumes } from "../api/types";
+import { deviceQuery, onCastEvent, onDevicesEvent, onPlayerEvent, onStreamOpen, useConnect } from "../player/sync";
 
 const topics: Record<string, string[][]> = {
   library: [["tracks"], ["artists"], ["albums"], ["stats"], ["playlist"], ["home"], ["mediaStates"]],
@@ -50,6 +50,8 @@ export function useServerEvents(enabled: boolean) {
               const e = JSON.parse(msg.data) as { topic: string; data?: { ref: string; percent: number } };
         if (e.topic === "player") return onPlayerEvent(e.data as unknown as PlayerEvent);
         if (e.topic === "devices") return onDevicesEvent(e.data as unknown as Device[]);
+        if (e.topic === "cast") return onCastEvent(e.data as unknown as CastEvent);
+        if (e.topic === "volumes") return void qc.setQueryData(["speakerVolumes"], e.data as unknown as SpeakerVolumes);
         if (e.topic === "progress" && e.data) {
           const { ref, percent } = e.data;
           qc.setQueryData<Downloads>(["downloads"], (d) => {

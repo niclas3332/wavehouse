@@ -2,7 +2,10 @@ import { createStore, get, set } from "idb-keyval";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { ApiError, api } from "../api/client";
-import type { Device, PlayerEvent, PlayerPush, PlayerView, Track } from "../api/types";
+import type { CastEvent, Device, PlayerEvent, PlayerPush, PlayerView, Track } from "../api/types";
+import i18n, { errorText } from "../i18n";
+import { toast, toastError } from "../lib/toast";
+import { activeDevice, toggleSpeaker } from "./speakers";
 import { currentTrack, usePlayer, type PlayerState } from "./store";
 
 /*
@@ -83,9 +86,9 @@ export const useConnect = create<ConnectState>(() => ({
 /** This device plays the sound. */
 export const isOutput = (c: ConnectState) => c.solo || c.active === deviceId;
 
-/** The other device that plays the sound (undefined: this one or none). */
+/** The other device that plays the sound (undefined: this one or none); several speakers show as one. */
 export const remoteDevice = (c: ConnectState) =>
-  !c.solo && c.active && c.active !== deviceId ? c.devices.find((d) => d.id === c.active) : undefined;
+  !c.solo && c.active && c.active !== deviceId ? activeDevice(c.active, c.devices) : undefined;
 
 /** Query of the event stream: lists this device (none while independent). */
 export const deviceQuery = (solo: boolean) =>
@@ -208,6 +211,7 @@ async function push(closing = false, forceQueue = false): Promise<void> {
     repeat: s.repeat,
     context: s.context,
     seek: flags.seek || withQueue,
+    baseVersion: known,
   };
   if (output) body.volume = effectiveVolume();
   else if (pendingVolume !== undefined) body.volume = pendingVolume;
@@ -357,14 +361,33 @@ export function onStreamOpen() {
 export async function transferTo(target: string) {
   const c = useConnect.getState();
   if (c.solo || target === c.active) return;
-  // the sound plays here: the server gets the exact place first
-  if (isOutput(c)) await push();
+  // the sound plays here, or a change waits: the server gets it first (a
+  // speaker takes the queue and the place from the server)
+  if (isOutput(c) || pushTimer) await push();
   useConnect.setState({ active: target });
   try {
         apply(await api.transferPlayer(target), { seek: true });
-  } catch {
+  } catch (e) {
+    if (target.startsWith("cast-")) toastError(errorText(e));
     void pull();
   }
+}
+
+/** Ticks or unticks a speaker: the ticked speakers play together. */
+export function toggleSpeakerTo(id: string) {
+  const c = useConnect.getState();
+  return transferTo(toggleSpeaker(c.active, c.devices, id, deviceId));
+}
+
+/** A speaker that asks for the code it shows (Apple TV); null: none. */
+export const useCastPin = create<{ speaker: string | null }>(() => ({ speaker: null }));
+
+/** A "cast" event: a speaker failed, was taken by another app or asks for its code. */
+export function onCastEvent(e: CastEvent) {
+  if (e.code === "CAST_PIN") return useCastPin.setState({ speaker: e.speaker });
+  if (useCastPin.getState().speaker === e.speaker) useCastPin.setState({ speaker: null });
+  if (e.code === "CAST_TAKEOVER") return toast(i18n.t("devices.takenOver"));
+  toastError(i18n.t(`errors.${e.code}`, { defaultValue: i18n.t("errors.UNKNOWN"), name: e.name }));
 }
 
 /** Volume of the device that plays elsewhere. */
@@ -460,7 +483,7 @@ export function usePlayerSync(user: string | undefined) {
       else if (Math.abs(s.position - lastLocalSave) >= 5) void saveLocal();
       if (c.solo) return;
       // play pressed while no device plays the sound: this one takes it
-      if (s.playing && !prev.playing && !output && !c.devices.some((d) => d.id === c.active)) {
+      if (s.playing && !prev.playing && !output && !activeDevice(c.active, c.devices)) {
         useConnect.setState({ active: deviceId });
       }
       if (changed || seeked) {

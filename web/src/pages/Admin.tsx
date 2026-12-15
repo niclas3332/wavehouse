@@ -46,6 +46,7 @@ export function Admin() {
             <CookiesForm scope="global" load={api.globalCookies} save={api.setGlobalCookies} remove={api.deleteGlobalCookies} />
           </Section>
           <YtDlp />
+          <CastPairings />
         </>
       )}
       {tab === "queue" && <QueueTab />}
@@ -367,6 +368,45 @@ function MatchSettings() {
           {t("common.save")}
         </button>
       </form>
+    </Section>
+  );
+}
+
+/** Speakers that were paired with a code (Apple TV): forgetting one asks for the code again. */
+function CastPairings() {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["castPairings"], queryFn: api.castPairings });
+  const forget = useMutation({
+    mutationFn: api.deleteCastPairing,
+    onSuccess: () => {
+      toast(t("admin.cast.forgotten"));
+      void qc.invalidateQueries({ queryKey: ["castPairings"] });
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  return (
+    <Section title={t("admin.cast.title")} text={t("admin.cast.text")}>
+      {!data ? (
+        <Spinner />
+      ) : data.length === 0 ? (
+        <p className="text-sm text-muted">{t("admin.cast.none")}</p>
+      ) : (
+        <ul className="divide-y divide-line/50 rounded-xl bg-night">
+          {data.map((p) => (
+            <li key={p.speakerId} className="flex items-center gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{p.name || p.speakerId}</span>
+                <span className="block text-xs text-muted">{t("admin.cast.since", { when: dateTime(p.createdAt, i18n.language) })}</span>
+              </span>
+              <button className="btn btn-ghost" disabled={forget.isPending} onClick={() => forget.mutate(p.speakerId)}>
+                <Trash2 className="size-4" />
+                {t("admin.cast.forget")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

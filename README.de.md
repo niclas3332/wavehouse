@@ -67,4 +67,5 @@ wavehouse ist ein Werkzeug für deine eigene, private Musiksammlung. Beachte die
 
 ## Lizenz
 
-[MIT](LICENSE)
+[GPL-3.0](LICENSE). Der AirPlay-2-Sender in `internal/airplay` stammt aus
+[saundo](https://github.com/4202217/saundo) (GPL-3.0); siehe [NOTICE](NOTICE).

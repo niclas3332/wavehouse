@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/niclas3332/wavehouse/internal/cast"
 	"github.com/niclas3332/wavehouse/internal/events"
 	"github.com/niclas3332/wavehouse/internal/library"
 )
@@ -73,13 +74,7 @@ func browserFromHints(h string) string {
 }
 
 // playerView is the player as devices see it; position is the one of now.
-func playerView(p *library.PlayerState) map[string]any {
-	return map[string]any{
-		"index": p.Index, "positionMs": p.Position(), "playing": p.Playing, "shuffle": p.Shuffle, "repeat": p.Repeat,
-		"context": p.Context, "activeDevice": p.ActiveDevice, "volume": p.Volume, "version": p.Version,
-		"queueVersion": p.QueueVersion, "trackId": trackAt(p.Queue, p.Index),
-	}
-}
+func playerView(p *library.PlayerState) map[string]any { return p.View() }
 
 func trackAt(queue []string, i int) string {
 	if i >= 0 && i < len(queue) {
@@ -156,6 +151,9 @@ func (a *API) savePlayer(w http.ResponseWriter, r *http.Request) error {
 		Context    json.RawMessage `json:"context"`
 		Volume     *float64        `json:"volume"`
 		Seek       bool            `json:"seek"`
+		// BaseVersion is the version the device knew; an older one keeps the
+		// server's song and position (a speaker may have moved on)
+		BaseVersion int64 `json:"baseVersion"`
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
@@ -188,7 +186,7 @@ func (a *API) savePlayer(w http.ResponseWriter, r *http.Request) error {
 	p, err := a.Lib.UpdatePlayer(r.Context(), user, &library.PlayerUpdate{
 		Device: body.Device, Queue: body.Queue, Original: body.Original, TrackID: body.TrackID, Index: body.Index,
 		PositionMs: body.PositionMs, Playing: body.Playing, Shuffle: body.Shuffle, Repeat: body.Repeat,
-		Context: body.Context, Volume: body.Volume,
+		Context: body.Context, Volume: body.Volume, BaseVersion: body.BaseVersion, Seek: body.Seek,
 		Online: func(d string) bool { return a.Events.Online(user, d) },
 	})
 	if errors.Is(err, library.ErrQueueChanged) {
@@ -197,7 +195,26 @@ func (a *API) savePlayer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	a.publishPlayer(user, p, body.Device, body.Seek)
+	if p.Playing && a.Cast != nil && library.IsCastDevice(p.ActiveDevice) {
+		// a speaker paused for long has no renderer any more: start it again
+		if err := a.Cast.Wake(r.Context(), user, Me(r).Username); err != nil {
+			a.Log.Warn("waking a speaker failed", "speaker", p.ActiveDevice, "err", err)
+			code := "CAST_LOST"
+			if errors.Is(err, cast.ErrBusy) {
+				code = "CAST_BUSY"
+			}
+			if np, rerr := a.Lib.ReleaseDevice(r.Context(), user, p.ActiveDevice); rerr == nil && np != nil {
+				a.Events.Publish(events.Event{Topic: "cast", UserID: user,
+					Data: map[string]any{"speaker": p.ActiveDevice, "code": code}})
+				p = np
+			}
+		}
+	}
+	by := body.Device
+	if body.BaseVersion > 0 && body.BaseVersion < p.Version-1 {
+		by = "" // a stale push: the device itself takes the server's song too
+	}
+	a.publishPlayer(user, p, by, body.Seek)
 	return OK(w, playerView(p))
 }
 
@@ -210,18 +227,69 @@ func (a *API) transferPlayer(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	user := Me(r).ID
-	if body.Device != "" && !a.Events.Online(user, body.Device) {
-		return NotFound("device not connected")
-	}
-	p, err := a.Lib.TransferPlayer(r.Context(), user, body.Device)
-	if err != nil {
-		return err
+	var p *library.PlayerState
+	var err error
+	if library.IsCastDevice(body.Device) {
+		if a.Cast == nil {
+			return Errorf(http.StatusServiceUnavailable, "CAST_OFF", "speakers are turned off on this server")
+		}
+		p, err = a.Cast.Transfer(r.Context(), user, Me(r).Username, body.Device)
+		switch {
+		case errors.Is(err, cast.ErrBusy):
+			return Errorf(http.StatusConflict, "CAST_BUSY", "the speaker is used by another user")
+		case errors.Is(err, cast.ErrUnknown):
+			return Errorf(http.StatusNotFound, "CAST_UNKNOWN", "the speaker is not in the network")
+		case err != nil:
+			a.Log.Warn("connecting to a speaker failed", "speaker", body.Device, "err", err)
+			return Errorf(http.StatusBadGateway, "CAST_LOST", "the speaker cannot be reached")
+		}
+	} else {
+		if body.Device != "" && !a.Events.Online(user, body.Device) {
+			return NotFound("device not connected")
+		}
+		if p, err = a.Lib.TransferPlayer(r.Context(), user, body.Device); err != nil {
+			return err
+		}
+		if a.Cast != nil {
+			a.Cast.StopUser(user) // the sound left the speaker
+		}
 	}
 	if p == nil {
 		return NotFound("no player yet")
 	}
 	a.publishPlayer(user, p, "", true)
 	return OK(w, playerView(p))
+}
+
+// speakerVolumes is the volume of each speaker of the group the user plays
+// on (device "" when the user plays on no group).
+func (a *API) speakerVolumes(w http.ResponseWriter, r *http.Request) error {
+	device, vols := "", map[string]float64{}
+	if a.Cast != nil {
+		if d, v := a.Cast.SpeakerVolumes(Me(r).ID); d != "" {
+			device, vols = d, v
+		}
+	}
+	return OK(w, map[string]any{"device": device, "volumes": vols})
+}
+
+// setSpeakerVolume sets the volume of one speaker of the group the user
+// plays on; the others keep theirs.
+func (a *API) setSpeakerVolume(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Speaker string  `json:"speaker"`
+		Volume  float64 `json:"volume"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		return err
+	}
+	if body.Volume < 0 || body.Volume > 1 {
+		return BadRequest("volume out of range")
+	}
+	if a.Cast == nil || !a.Cast.SetSpeakerVolume(Me(r).ID, body.Speaker, body.Volume) {
+		return NotFound("speaker in a playing group")
+	}
+	return NoContent(w)
 }
 
 // deviceGone pauses the player when its active device went away without a

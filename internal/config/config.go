@@ -41,6 +41,13 @@ type Config struct {
 	MetricsToken string // METRICS_TOKEN: enables /metrics with bearer token
 	MaxUploadMB  int    // MAX_UPLOAD_MB per file (default 500)
 	Telemetry    bool   // TELEMETRY: anonymous usage ping once a day (default off)
+
+	// CAST_DEVICES: play on speakers in the home network (AirPlay 2,
+	// Chromecast); off for servers outside a home network (default on)
+	CastDevices bool
+	// CAST_BASE_URL: how Chromecasts reach this server (default
+	// http://<LAN IP>:<port of HTTP_ADDR>)
+	CastBaseURL string
 }
 
 // Load reads the environment.
@@ -65,6 +72,8 @@ func Load() *Config {
 		MetricsToken:        os.Getenv("METRICS_TOKEN"),
 		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 500),
 		Telemetry:           envBool("TELEMETRY", false),
+		CastDevices:         envBool("CAST_DEVICES", true),
+		CastBaseURL:         strings.TrimRight(os.Getenv("CAST_BASE_URL"), "/"),
 	}
 	if c.MediaDir == "" {
 		c.MediaDir = filepath.Join(c.DataDir, "media")

@@ -479,6 +479,8 @@ export interface PlayerPush {
   context: { label: string; href: string } | null;
   volume?: number;
   seek: boolean;
+  /** player version this device knew: an older one keeps the server's song */
+  baseVersion: number;
 }
 
 /** An open app that can play the sound. */
@@ -486,4 +488,32 @@ export interface Device {
   id: string;
   browser: string;
   os: string;
+  /** speakers only: AirPlay or Chromecast, shown name, the device's own name, another user playing on it */
+  kind?: "airplay" | "chromecast";
+  name?: string;
+  detail?: string;
+  busy?: string;
+  /** speakers only: plays only on its own, not together with other speakers */
+  alone?: boolean;
+}
+
+/** Volume of each speaker of the group that plays (0…1 by speaker id); device "" when no group plays. */
+export interface SpeakerVolumes {
+  device: string;
+  volumes: Record<string, number>;
+}
+
+/** A "cast" event: something happened on a speaker (code: errors.<code> or a state). */
+export interface CastEvent {
+  speaker: string;
+  code: string;
+  /** CAST_DROPPED: the speaker that left the group */
+  name?: string;
+}
+
+/** A stored pairing with a speaker that asked for a code. */
+export interface CastPairing {
+  speakerId: string;
+  name: string;
+  createdAt: string;
 }

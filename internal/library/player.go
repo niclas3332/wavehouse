@@ -41,6 +41,13 @@ type PlayerUpdate struct {
 	Repeat     string
 	Context    json.RawMessage
 	Volume     *float64 // nil: keep
+	// BaseVersion is the player version the device knew (0: unknown, taken as
+	// current). A push based on an older version keeps the song and position
+	// of the server (a speaker may have moved on meanwhile).
+	BaseVersion int64
+	// Seek: the position is a jump; while a speaker plays, other positions
+	// are ignored (the speaker knows the position, not the tab)
+	Seek bool
 	// Online tells whether a device is connected now (the active device may
 	// only stay active while it is)
 	Online func(device string) bool
@@ -85,11 +92,28 @@ func (s *Service) UpdatePlayer(ctx context.Context, userID string, u *PlayerUpda
 	}
 	queue, original := u.Queue, u.Original
 	queueChanged := queue != nil
+	stale := u.BaseVersion > 0 && cur != nil && u.BaseVersion < cur.Version
+	index, position := u.Index, u.PositionMs
 	if queue == nil {
-		if cur == nil || u.Index < 0 || u.Index >= len(cur.Queue) || cur.Queue[u.Index] != u.TrackID {
+		if !stale && (cur == nil || u.Index < 0 || u.Index >= len(cur.Queue) || cur.Queue[u.Index] != u.TrackID) {
 			return nil, ErrQueueChanged
 		}
 		queue, original = cur.Queue, cur.Original
+	}
+	if stale {
+		// keep the song that plays now, found again in a new queue
+		index, position = cur.Index, cur.Position()
+		if queueChanged {
+			index = 0
+			if cur.Index >= 0 && cur.Index < len(cur.Queue) {
+				for i, id := range queue {
+					if id == cur.Queue[cur.Index] {
+						index = i
+						break
+					}
+				}
+			}
+		}
 	}
 	active := ""
 	var version, queueVersion int64
@@ -107,6 +131,9 @@ func (s *Service) UpdatePlayer(ctx context.Context, userID string, u *PlayerUpda
 	if active == "" && u.Playing {
 		active = u.Device
 	}
+	if !stale && !u.Seek && cur != nil && IsCastDevice(active) && sameSong(cur, queue, index) {
+		position = cur.Position() // the speaker knows where the song is
+	}
 	var ctxArg any
 	if len(u.Context) > 0 && string(u.Context) != "null" {
 		ctxArg = u.Context
@@ -118,7 +145,7 @@ func (s *Service) UpdatePlayer(ctx context.Context, userID string, u *PlayerUpda
 			shuffle = $7, repeat = $8, context = $9, active_device = $10, volume = coalesce($11, player_state.volume),
 			version = $12, queue_version = $13, updated_at = now()
 		RETURNING `+playerCols,
-		userID, queue, original, u.Index, u.PositionMs, u.Playing, u.Shuffle, u.Repeat, ctxArg, active, u.Volume,
+		userID, queue, original, index, position, u.Playing, u.Shuffle, u.Repeat, ctxArg, active, u.Volume,
 		version+1, queueVersion))
 	if err != nil {
 		return nil, err
@@ -163,6 +190,12 @@ func (s *Service) TracksByIDs(ctx context.Context, userID string, ids []string) 
 	return collectTracks(rows)
 }
 
+// sameSong tells whether queue[index] is the song that plays in cur.
+func sameSong(cur *PlayerState, queue []string, index int) bool {
+	return cur.Index >= 0 && cur.Index < len(cur.Queue) && index >= 0 && index < len(queue) &&
+		cur.Queue[cur.Index] == queue[index]
+}
+
 func equal(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -173,6 +206,20 @@ func equal(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// View is the player as devices see it (the "player" event and the API
+// answer without the queue); the position is the one of now.
+func (p *PlayerState) View() map[string]any {
+	track := ""
+	if p.Index >= 0 && p.Index < len(p.Queue) {
+		track = p.Queue[p.Index]
+	}
+	return map[string]any{
+		"index": p.Index, "positionMs": p.Position(), "playing": p.Playing, "shuffle": p.Shuffle, "repeat": p.Repeat,
+		"context": p.Context, "activeDevice": p.ActiveDevice, "volume": p.Volume, "version": p.Version,
+		"queueVersion": p.QueueVersion, "trackId": track,
+	}
 }
 
 // Position returns the position now (it goes on while playing).

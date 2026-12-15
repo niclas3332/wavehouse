@@ -593,6 +593,14 @@
       "clear": "Clear",
       "none": "No warnings or errors since the start.",
       "noMatch": "No entry matches."
+    },
+    "cast": {
+      "title": "Paired speakers",
+      "text": "Speakers like an Apple TV pair once with a code. Forget a pairing to pair again.",
+      "none": "No paired speakers.",
+      "since": "Paired {{when}}",
+      "forget": "Forget",
+      "forgotten": "Pairing forgotten"
     }
   },
   "notFound": {
@@ -638,7 +646,14 @@
     "ORDER_OUTDATED": "The list changed in the meantime and was reloaded. Please move the songs again.",
     "JOB_DONE": "The job has finished already.",
     "BODY_TOO_LARGE": "The data is too large for this action. A cookies.txt may have up to 20 MB.",
-    "INVALID_DATE": "This date is not valid."
+    "INVALID_DATE": "This date is not valid.",
+    "CAST_BUSY": "Another user plays on this speaker.",
+    "CAST_UNKNOWN": "The speaker is no longer in the network.",
+    "CAST_OFF": "Speakers are turned off on this server.",
+    "CAST_LOST": "The speaker cannot be reached. wavehouse paused.",
+    "CAST_PAIRING": "Pairing with the speaker failed. Pick it again to enter the code.",
+    "CAST_PIN_TIMEOUT": "No code entered. Pick the speaker again to pair it.",
+    "CAST_DROPPED": "{{name}} stopped playing. The other speakers play on."
   },
   "devices": {
     "title": "Play on",
@@ -652,7 +667,14 @@
     "airplay": "AirPlay",
     "airplayHint": "Play on a speaker or Apple TV",
     "airplayOn": "Playing over AirPlay",
-    "soloHint": "This device plays on its own. Your other devices neither see nor control it."
+    "soloHint": "This device plays on its own. Your other devices neither see nor control it.",
+    "speakers": "Speakers",
+    "busy": "Used by {{name}}",
+    "speakerVolume": "Volume of {{name}}",
+    "takenOver": "Another app took the speaker. wavehouse paused.",
+    "pinTitle": "Enter the code",
+    "pinText": "Enter the code shown on {{name}}.",
+    "pinSend": "Pair"
   },
   "lyrics": {
     "title": "Lyrics",

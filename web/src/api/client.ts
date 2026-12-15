@@ -1,4 +1,4 @@
-import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry, Device, PlayerPush, PlayerSnapshot, PlayerView, StatsCalendar, StatsDay, ArtistStats } from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, StatsCalendar, StatsDay, ArtistStats, QueueOverview, LogEntry, CastPairing, Device, PlayerPush, PlayerSnapshot, PlayerView, SpeakerVolumes } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -82,6 +82,11 @@ export const api = {
           player: () => get<PlayerSnapshot | null>("/me/player"),
           savePlayer: (p: PlayerPush, keepalive = false) => request<PlayerView>("PUT", "/me/player", p, keepalive),
           transferPlayer: (device: string) => post<PlayerView>("/me/player/transfer", { device }),
+          castPin: (speaker: string, pin: string) => post<void>("/me/player/pin", { speaker, pin }),
+          speakerVolumes: () => get<SpeakerVolumes>("/me/player/volumes"),
+          setSpeakerVolume: (speaker: string, volume: number) => put<void>("/me/player/volumes", { speaker, volume }),
+          castPairings: () => get<CastPairing[]>("/admin/cast/pairings"),
+          deleteCastPairing: (id: string) => request<void>("DELETE", `/admin/cast/pairings/${encodeURIComponent(id)}`),
           devices: () => get<Device[]>("/me/devices"),
       myStats: (range: StatsRange) => get<UserStats>(`/me/stats?range=${range}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
       myCalendar: (year: number) => get<StatsCalendar>(`/me/stats/calendar?year=${year}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),

@@ -33,6 +33,8 @@ func (a *API) registerLibrary() {
 	rt.Handle("GET /api/v1/me/player", Logged, a.player)
 	rt.Handle("PUT /api/v1/me/player", Logged, a.savePlayer)
 	rt.Handle("POST /api/v1/me/player/transfer", Logged, a.transferPlayer)
+	rt.Handle("GET /api/v1/me/player/volumes", Logged, a.speakerVolumes)
+	rt.Handle("PUT /api/v1/me/player/volumes", Logged, a.setSpeakerVolume)
 	rt.Handle("GET /api/v1/me/devices", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		return OK(w, a.Events.Devices(Me(r).ID))
 	})
