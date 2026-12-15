@@ -465,10 +465,12 @@ func (w *downloadWorker) Work(ctx context.Context, job *river.Job[DownloadArgs])
 	defer s.setProgress(ref.String(), -1)
 	err := w.download(ctx, a, ref)
 	var pe *PausedError
-	if errors.As(err, &pe) && a.ItemID > 0 {
+	paused := errors.As(err, &pe)
+	if (paused || ytdlp.IsUnavailable(err)) && a.ItemID > 0 {
 		// the service is paused (rate limit, refused downloads): take the song
-		// from another service when one has it
-		switched, serr := s.switchService(ctx, a.ItemID, ref, a.UserID)
+		// from another service when one has it; only this song cannot be
+		// loaded (age check, removed …): take the next candidate
+		switched, serr := s.switchService(ctx, a.ItemID, ref, a.UserID, !paused)
 		if serr != nil {
 			s.Log.Warn("look for another service", "ref", ref, "err", serr)
 		}

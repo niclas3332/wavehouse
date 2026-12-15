@@ -186,6 +186,17 @@ func IsForbidden(err error) bool {
 	return errors.As(err, &e) && forbiddenRe.MatchString(e.Output)
 }
 
+// unavailableRe matches the messages for one song that cannot be loaded
+// (age check, private, removed, not in this country, members only, gone).
+var unavailableRe = regexp.MustCompile(`(?i)confirm your age|video unavailable|private video|has been removed|not made this video available|members-only|HTTP Error 404`)
+
+// IsUnavailable reports whether a run failed because this one song cannot be
+// loaded. Other songs of the service still work, so the service is not paused.
+func IsUnavailable(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && unavailableRe.MatchString(e.Output)
+}
+
 // IsRateLimit reports whether a failed run was blocked by a rate limit.
 func IsRateLimit(err error) bool {
 	var e *Error

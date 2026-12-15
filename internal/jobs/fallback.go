@@ -53,7 +53,9 @@ func without(list []matcher.Candidate, services map[string]bool) []matcher.Candi
 // candidates, then with a new search at the other services the admin turned
 // on. A passing song is queued for download in place of ref. One search runs
 // at a time, so a paused queue does not start many searches at once.
-func (s *Service) switchService(ctx context.Context, itemID int64, ref media.Ref, userID string) (bool, error) {
+// onlyRef: ref alone cannot be loaded (age check, removed …); it is dropped
+// from the candidates and other songs of its service stay allowed.
+func (s *Service) switchService(ctx context.Context, itemID int64, ref media.Ref, userID string, onlyRef bool) (bool, error) {
 	s.switchMu.Lock()
 	defer s.switchMu.Unlock()
 	it, err := s.Lib.Item(ctx, itemID)
@@ -72,12 +74,27 @@ func (s *Service) switchService(ctx context.Context, itemID int64, ref media.Ref
 	if err != nil {
 		return false, err
 	}
-	paused[ref.Service()] = true
+	if !onlyRef {
+		paused[ref.Service()] = true
+	}
+	// drop removes ref when it alone cannot be loaded
+	drop := func(list []matcher.Candidate) []matcher.Candidate {
+		if !onlyRef {
+			return list
+		}
+		out := make([]matcher.Candidate, 0, len(list))
+		for _, c := range list {
+			if c.Ref != ref.String() {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
 	target := targetOf(it)
-	stored := without(it.Candidates, paused)
+	stored := without(drop(it.Candidates), paused)
 	matcher.Sort(stored)
 	pick := matcher.Pick(stored, ms)
-	all := it.Candidates
+	all := drop(it.Candidates)
 	if pick == nil && s.Catalog != nil {
 		var results []ytdlp.Info
 		query := matcher.Query(target)
@@ -93,7 +110,7 @@ func (s *Service) switchService(ctx context.Context, itemID int64, ref media.Ref
 		}
 		seen := map[string]bool{}
 		merged := []matcher.Candidate{}
-		for _, c := range append(matcher.Rank(target, results, ms), it.Candidates...) {
+		for _, c := range drop(append(matcher.Rank(target, results, ms), it.Candidates...)) {
 			if !seen[c.Ref] {
 				seen[c.Ref] = true
 				merged = append(merged, c)
@@ -121,7 +138,7 @@ func (s *Service) switchService(ctx context.Context, itemID int64, ref media.Ref
 	if err := s.Lib.SetItemMatch(ctx, it.ID, keep, media.Ref(choice.Ref)); err != nil {
 		return false, err
 	}
-	s.Log.Info("service paused: song taken from another service", "item", it.ID, "from", ref, "to", choice.Ref)
+	s.Log.Info("song taken from another candidate", "item", it.ID, "from", ref, "to", choice.Ref, "only_ref", onlyRef)
 	s.publish("downloads", "")
 	return true, s.insert(ctx, DownloadArgs{ItemID: it.ID, Ref: choice.Ref, UserID: userID})
 }
