@@ -1,7 +1,15 @@
-/** A bar per period; the height shows the value. Plain HTML, no chart library. */
-export function Bars({ items, label }: { items: { key: string; label: string; value: number; title: string }[]; label: string }) {
+/** A bar per period; the height shows the value. Plain HTML, no chart library.
+ * every: a label on every nth bar (default: at most ~7 axis labels). */
+export function Bars({
+  items,
+  label,
+  every = Math.ceil(items.length / 7),
+}: {
+  items: { key: string; label: string; value: number; title: string }[];
+  label: string;
+  every?: number;
+}) {
   const max = Math.max(1, ...items.map((i) => i.value));
-  const every = Math.ceil(items.length / 7); // at most ~7 axis labels
   return (
     <figure aria-label={label}>
       <div className="flex h-36 items-end gap-[3px]">

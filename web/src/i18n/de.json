@@ -637,7 +637,8 @@
     "IMAGE_FAILED": "Das Bild konnte nicht geladen werden.",
     "ORDER_OUTDATED": "Die Liste hat sich inzwischen geändert und wurde neu geladen. Bitte verschiebe die Songs noch einmal.",
     "JOB_DONE": "Der Job ist schon fertig.",
-    "BODY_TOO_LARGE": "Die Daten sind für diese Aktion zu groß. Eine cookies.txt darf bis zu 20 MB haben."
+    "BODY_TOO_LARGE": "Die Daten sind für diese Aktion zu groß. Eine cookies.txt darf bis zu 20 MB haben.",
+    "INVALID_DATE": "Dieses Datum ist ungültig."
   },
   "devices": {
     "title": "Wiedergabe auf",
@@ -696,7 +697,23 @@
     "emptyTitle": "Noch keine Wiedergaben",
     "emptyText": "Ein Song zählt als gehört nach 30 Sekunden oder wenn er zu Ende ist. Offline gehörte Songs werden später gesendet.",
     "playsLabel_one": "Wiedergabe",
-    "playsLabel_other": "Wiedergaben"
+    "playsLabel_other": "Wiedergaben",
+    "calendar": "Kalender",
+    "byHour": "Nach Uhrzeit",
+    "byWeekday": "Nach Wochentag",
+    "previousYear": "Voriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "previousDay": "Voriger Tag",
+    "nextDay": "Nächster Tag",
+    "dayList": "Gehörte Songs",
+    "dayEmpty": "An diesem Tag hast du nichts gehört.",
+    "dayContext": "Statistik · {{date}}",
+    "skippedMark": "Übersprungen",
+    "artistPage": "Zur Künstlerseite",
+    "artistEmpty": "In diesem Zeitraum hast du nichts von diesem Künstler gehört.",
+    "firstAt": "Zuerst gehört am {{date}}",
+    "lastAt": "Zuletzt gehört am {{date}}",
+    "yourStats": "Deine Statistik"
   },
   "select": {
     "start": "Auswählen",

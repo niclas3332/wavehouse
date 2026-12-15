@@ -35,6 +35,10 @@ export function Collection({ kind }: { kind: "album" | "artist" }) {
             <Link to={`/artist?name=${encodeURIComponent(artist)}`} className="font-semibold text-ink hover:underline">
               {artist}
             </Link>
+          ) : kind === "artist" && name ? (
+            <Link to={`/stats/artist?name=${encodeURIComponent(name)}`} className="cursor-pointer font-semibold text-ink hover:underline">
+              {t("stats.yourStats")}
+            </Link>
           ) : undefined
         }
             />

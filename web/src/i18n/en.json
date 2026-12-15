@@ -637,7 +637,8 @@
     "IMAGE_FAILED": "The picture could not be loaded.",
     "ORDER_OUTDATED": "The list changed in the meantime and was reloaded. Please move the songs again.",
     "JOB_DONE": "The job has finished already.",
-    "BODY_TOO_LARGE": "The data is too large for this action. A cookies.txt may have up to 20 MB."
+    "BODY_TOO_LARGE": "The data is too large for this action. A cookies.txt may have up to 20 MB.",
+    "INVALID_DATE": "This date is not valid."
   },
   "devices": {
     "title": "Play on",
@@ -696,7 +697,23 @@
     "emptyTitle": "No plays yet",
     "emptyText": "A song counts as played after 30 seconds or when it ends. Plays while offline are sent later.",
     "playsLabel_one": "play",
-    "playsLabel_other": "plays"
+    "playsLabel_other": "plays",
+    "calendar": "Calendar",
+    "byHour": "By hour",
+    "byWeekday": "By weekday",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "dayList": "Played songs",
+    "dayEmpty": "No plays on this day.",
+    "dayContext": "Statistics · {{date}}",
+    "skippedMark": "Skipped",
+    "artistPage": "Open artist page",
+    "artistEmpty": "No plays of this artist in this time.",
+    "firstAt": "First heard {{date}}",
+    "lastAt": "Last heard {{date}}",
+    "yourStats": "Your statistics"
   },
   "select": {
     "start": "Select",

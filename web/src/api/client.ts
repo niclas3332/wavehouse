@@ -1,4 +1,4 @@
-import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry, Device, PlayerPush, PlayerSnapshot, PlayerView } from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, QueueOverview, LogEntry, Device, PlayerPush, PlayerSnapshot, PlayerView, StatsCalendar, StatsDay, ArtistStats } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -84,6 +84,10 @@ export const api = {
           transferPlayer: (device: string) => post<PlayerView>("/me/player/transfer", { device }),
           devices: () => get<Device[]>("/me/devices"),
       myStats: (range: StatsRange) => get<UserStats>(`/me/stats?range=${range}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+      myCalendar: (year: number) => get<StatsCalendar>(`/me/stats/calendar?year=${year}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+      myDay: (date: string) => get<StatsDay>(`/me/stats/day?date=${enc(date)}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+      myArtist: (name: string, range: StatsRange) =>
+        get<ArtistStats>(`/me/stats/artist?name=${enc(name)}&range=${range}&tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
       serverStats: () => get<ServerStats>(`/admin/stats?tz=${enc(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     saveLyrics: (id: string, body: string) => put<Lyrics>(`/tracks/${enc(id)}/lyrics`, { body }),
     reloadLyrics: (id: string) => post<void>(`/tracks/${enc(id)}/lyrics/reload`),

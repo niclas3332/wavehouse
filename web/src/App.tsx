@@ -10,6 +10,7 @@ import { ImportPage } from "./pages/Import";
 import { LibraryPage } from "./pages/Library";
 import { Liked } from "./pages/Liked";
 import { StatsPage } from "./pages/Stats";
+import { StatsArtistPage, StatsCalendarPage, StatsDayPage } from "./pages/StatsPages";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { OfflinePage } from "./pages/Offline";
@@ -55,6 +56,9 @@ export function App() {
         <Route path="library" element={<LibraryPage />} />
         <Route path="liked" element={<Liked />} />
         <Route path="stats" element={<StatsPage />} />
+        <Route path="stats/calendar" element={<StatsCalendarPage />} />
+        <Route path="stats/day/:date" element={<StatsDayPage />} />
+        <Route path="stats/artist" element={<StatsArtistPage />} />
         <Route path="playlists" element={<Navigate to="/library?tab=playlists" replace />} />
         <Route path="playlist/:id" element={<PlaylistPage />} />
         <Route path="album" element={<Collection kind="album" />} />

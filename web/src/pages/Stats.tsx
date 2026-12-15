@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChartNoAxesColumn } from "lucide-react";
+import { CalendarDays, ChartNoAxesColumn } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
@@ -12,7 +12,16 @@ import { buckets } from "../lib/buckets";
 import { longDuration } from "../lib/format";
 import { usePlayer } from "../player/store";
 
-const RANGES: StatsRange[] = ["4w", "6m", "all"];
+export const RANGES: StatsRange[] = ["4w", "6m", "all"];
+
+/** "2 h 14 min" / "47 min" for a listening time. */
+export function useListenTime() {
+  const { t } = useTranslation();
+  return (ms: number) => {
+    const d = longDuration(ms);
+    return d.h > 0 ? t("time.hm", d) : t("time.m", d);
+  };
+}
 
 /** The listening of the signed-in user. */
 export function StatsPage() {
@@ -20,19 +29,19 @@ export function StatsPage() {
   const [params, setParams] = useSearchParams();
   const range = (RANGES as string[]).includes(params.get("range") ?? "") ? (params.get("range") as StatsRange) : "4w";
   const { data, isPending, error } = useQuery({ queryKey: ["myStats", range], queryFn: () => api.myStats(range) });
-  const time = (ms: number) => {
-    const d = longDuration(ms);
-    return d.h > 0 ? t("time.hm", d) : t("time.m", d);
-  };
+  const time = useListenTime();
   return (
     <div>
       <PageTitle sub={t("stats.sub")}>{t("stats.title")}</PageTitle>
-      <div className="mb-8">
+      <div className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Tabs<StatsRange>
           value={range}
           onChange={(v) => setParams(v === "4w" ? {} : { range: v }, { replace: true })}
           items={RANGES.map((r) => ({ value: r, label: t(`stats.range.${r}`) }))}
         />
+        <Link to="/stats/calendar" className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+          <CalendarDays className="size-4" /> {t("stats.calendar")}
+        </Link>
       </div>
       {isPending ? (
         <Spinner className="text-accent" />
@@ -67,6 +76,26 @@ export function StatsPage() {
               })}
             />
           </section>
+          {/* hours and weekdays: missing in answers stored before they existed */}
+          {data.hours && data.weekdays && (
+          <div className="grid gap-12 md:grid-cols-2">
+            <section>
+              <h2 className="mb-4 text-xl font-bold">{t("stats.byHour")}</h2>
+              <HourBars hours={data.hours} />
+            </section>
+            <section>
+              <h2 className="mb-4 text-xl font-bold">{t("stats.byWeekday")}</h2>
+              <Bars
+                label={t("stats.byWeekday")}
+                items={data.weekdays.map((ms, i) => {
+                  const day = new Date(2024, 0, 1 + i); // 1 January 2024 was a Monday
+                  const label = day.toLocaleDateString(i18n.language, { weekday: "short" });
+                  return { key: String(i), label, value: ms, title: `${day.toLocaleDateString(i18n.language, { weekday: "long" })}: ${time(ms)}` };
+                })}
+              />
+            </section>
+          </div>
+          )}
           <div className="grid gap-12 lg:grid-cols-[3fr_2fr]">
             <section>
               <h2 className="mb-3 text-xl font-bold">{t("stats.topSongs")}</h2>
@@ -78,10 +107,10 @@ export function StatsPage() {
                 {data.topArtists.map((a, i) => (
                   <li key={a.artist} className="flex items-baseline gap-3 rounded-lg px-2 py-1.5 hover:bg-surface">
                     <span className="w-6 text-right text-sm text-faint tabular-nums">{i + 1}</span>
-                    <Link to={`/artist?name=${encodeURIComponent(a.artist)}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                    <Link to={`/stats/artist?name=${encodeURIComponent(a.artist)}`} className="min-w-0 cursor-pointer truncate font-medium hover:underline">
                       {a.artist}
                     </Link>
-                    <span className="shrink-0 text-sm text-muted tabular-nums">{t("stats.plays", { count: a.count })}</span>
+                    <span className="ml-auto shrink-0 text-sm text-muted tabular-nums">{t("stats.plays", { count: a.count })}</span>
                   </li>
                 ))}
               </ol>
@@ -97,6 +126,19 @@ export function StatsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Listening per hour of day: 24 bars, labels at 0, 6, 12 and 18. */
+export function HourBars({ hours }: { hours: number[] }) {
+  const { t } = useTranslation();
+  const time = useListenTime();
+  return (
+    <Bars
+      label={t("stats.byHour")}
+      every={6}
+      items={hours.map((ms, h) => ({ key: String(h), label: String(h), value: ms, title: `${h}:00–${h + 1}:00: ${time(ms)}` }))}
+    />
   );
 }
 

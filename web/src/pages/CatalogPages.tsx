@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, ListPlus, Lock, Plus } from "lucide-react";
+import { ChartNoAxesColumn, Check, ExternalLink, ListPlus, Lock, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
@@ -122,6 +122,9 @@ export function CatalogArtistPage() {
             <div className="mt-5 flex flex-wrap gap-2">
               <AddAll songs={shown} />
               <OpenAt service={artist.service} url={artist.url} />
+              <Link to={`/stats/artist?name=${encodeURIComponent(artist.name)}`} className="btn btn-ghost cursor-pointer">
+                <ChartNoAxesColumn className="size-4" /> {t("stats.yourStats")}
+              </Link>
             </div>
           </div>
         </div>

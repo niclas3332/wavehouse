@@ -339,6 +339,38 @@ export interface UserStats {
   topTracks: TrackCount[];
   topArtists: { artist: string; count: number; ms: number }[];
   skipped: TrackCount[];
+  /** ms per hour of day 0–23 */
+  hours: number[];
+  /** ms per weekday, Monday first */
+  weekdays: number[];
+}
+
+/** Days of one year with plays. */
+export interface StatsCalendar {
+  year: number;
+  days: { date: string; ms: number; plays: number }[];
+}
+
+/** All plays of one day. */
+export interface StatsDay {
+  date: string;
+  ms: number;
+  plays: number;
+  /** ms per hour of day 0–23 */
+  hours: number[];
+  items: { track: Track; startedAt: string; msPlayed: number; skipped: boolean }[];
+}
+
+/** Listening of one artist. */
+export interface ArtistStats {
+  artist: string;
+  ms: number;
+  plays: number;
+  /** first and last play over all time */
+  firstAt: string | null;
+  lastAt: string | null;
+  days: DayTotal[];
+  topTracks: TrackCount[];
 }
 
 export interface SourceSize {
