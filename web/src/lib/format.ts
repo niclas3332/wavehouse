@@ -41,3 +41,12 @@ export function quality(t: { sourceCodec: string | null; sourceKbps: number | nu
 export function bpmText(t: { bpm: number | null }): string {
   return t.bpm ? `${Math.round(t.bpm)} BPM` : "";
 }
+
+/** Version as shown in the app: "1.0.0" → "v1.0.0", git describe "1.0.0-2-gabc1234" → "v1.0.0+2". */
+export function formatVersion(version: string): string {
+  const describe = /^(\d+\.\d+\.\d+)-(\d+)-g[0-9a-f]+$/.exec(version);
+  if (describe) return `v${describe[1]}+${describe[2]}`;
+  if (/^[0-9a-f]{40}$/.test(version)) return `Build ${version.slice(0, 7)}`;
+  if (version === "dev") return "dev";
+  return `v${version}`;
+}

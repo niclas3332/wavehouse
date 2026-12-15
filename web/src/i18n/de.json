@@ -692,5 +692,10 @@
   "order": {
     "drag": "„{{title}}“ verschieben",
     "dragHint": "Ziehen zum Verschieben. Pfeiltasten verschieben um eins."
+  },
+  "releaseNotes": {
+    "title": "Versionshinweise",
+    "open": "Versionshinweise anzeigen",
+    "installed": "Installiert: {{version}}"
   }
 }

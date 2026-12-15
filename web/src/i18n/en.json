@@ -692,5 +692,10 @@
   "order": {
     "drag": "Move “{{title}}”",
     "dragHint": "Drag to move. Arrow keys move by one."
+  },
+  "releaseNotes": {
+    "title": "Release notes",
+    "open": "Show release notes",
+    "installed": "Installed: {{version}}"
   }
 }

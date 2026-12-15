@@ -30,6 +30,7 @@ import { AudioEngine } from "../player/AudioEngine";
 import { usePlayerSync } from "../player/sync";
 import { NowPlaying, PlayerBar } from "../player/Player";
 import { PreviewDock } from "./catalog";
+import { VersionLink } from "./ReleaseNotes";
 import { GlobalDialogs, useDialogs } from "./dialogs";
 import { Toaster, UpdatePrompt, useOnline } from "./Toaster";
 import { DockContext, ScrollContext } from "./TrackList";
@@ -146,6 +147,7 @@ export function Layout() {
             >
               <Settings className="size-4" /> {t("nav.settings")}
             </NavLink>
+            <VersionLink />
           </div>
         </aside>
 
@@ -333,6 +335,7 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
               <nav className="flex flex-col">{links.map(entry)}</nav>
               <span className="flex-1" />
               <nav className="flex flex-col border-t border-line pt-2">{bottom.map(entry)}</nav>
+              <VersionLink />
             </RDialog.Content>
           </RDialog.Portal>
         </RDialog.Root>
