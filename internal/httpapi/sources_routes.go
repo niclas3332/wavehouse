@@ -267,6 +267,8 @@ func (a *API) importSourcePlaylists(w http.ResponseWriter, r *http.Request) erro
 			Image string `json:"image"`
 		} `json:"playlists"`
 		Limit int `json:"limit"` // only the newest N songs (0: all)
+		// the liked songs of Spotify feed the liked songs here (default true)
+		AsLikes *bool `json:"asLikes"`
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
@@ -292,6 +294,14 @@ func (a *API) importSourcePlaylists(w http.ResponseWriter, r *http.Request) erro
 		pl, err := a.Lib.ImportPlaylist(r.Context(), Me(r).ID, kind, p.ID, name, p.Image, body.Limit)
 		if err != nil {
 			return err
+		}
+		if p.ID == sources.LikedID && (kind == "yourspotify" || kind == "spotify") {
+			want := body.AsLikes == nil || *body.AsLikes
+			if want != pl.AsLikes {
+				if err := a.Lib.SetAsLikes(r.Context(), Me(r).ID, pl.ID, want); err != nil {
+					return err
+				}
+			}
 		}
 		if err := a.Jobs.SyncPlaylist(r.Context(), pl.ID, false); err != nil {
 			return err

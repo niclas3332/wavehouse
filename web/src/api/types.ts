@@ -73,6 +73,8 @@ export interface Playlist {
   coverTrackId: string | null;
   /** imported playlists: only the newest N songs (null: all) */
   itemLimit: number | null;
+  /** feeds the liked songs and is not listed as a playlist */
+  asLikes: boolean;
 }
 
 export type ItemStatus = "pending" | "matching" | "downloading" | "done" | "needs_review" | "failed" | "skipped" | "cancelled";

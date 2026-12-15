@@ -32,12 +32,13 @@ type Playlist struct {
 	DurationMs   int64      `json:"durationMs"`   // of the ready items
 	CoverTrackID *string    `json:"coverTrackId"` // first ready track with a cover
 	ItemLimit    *int       `json:"itemLimit"`    // imported playlists: only the newest N songs (nil: all)
+	AsLikes      bool       `json:"asLikes"`      // feeds the liked songs and is not listed as a playlist
 	OwnerID      string     `json:"-"`
 	imagePath    *string
 }
 
 const playlistCols = `p.id, p.name, p.description, p.image_url, p.source, p.source_ref, p.sync_enabled, p.last_synced_at,
-	p.sync_error, p.created_at, p.owner_id, p.item_limit, p.image_path, coalesce(p.image_source, ''),
+	p.sync_error, p.created_at, p.owner_id, p.item_limit, p.image_path, coalesce(p.image_source, ''), p.as_likes,
 	(SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id),
 	(SELECT count(*) FROM playlist_items i LEFT JOIN external_items e ON e.id = i.external_item_id
 		WHERE i.playlist_id = p.id AND coalesce(i.track_id, e.track_id) IS NOT NULL),
@@ -51,7 +52,7 @@ func scanPlaylist(row pgx.Row) (Playlist, error) {
 	var p Playlist
 	var source string
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.ImageURL, &p.Source, &p.SourceRef, &p.SyncEnabled, &p.LastSyncedAt,
-		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemLimit, &p.imagePath, &source,
+		&p.SyncError, &p.CreatedAt, &p.OwnerID, &p.ItemLimit, &p.imagePath, &source, &p.AsLikes,
 		&p.ItemCount, &p.ReadyCount, &p.DurationMs, &p.CoverTrackID)
 	switch {
 	case p.imagePath != nil:
@@ -93,7 +94,7 @@ func (s *Service) SetPlaylistImage(ctx context.Context, id, rel, source string) 
 
 // Playlists lists the playlists of a user.
 func (s *Service) Playlists(ctx context.Context, userID string) ([]Playlist, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT `+playlistCols+` FROM playlists p WHERE p.owner_id = $1
+	rows, err := s.Pool.Query(ctx, `SELECT `+playlistCols+` FROM playlists p WHERE p.owner_id = $1 AND NOT p.as_likes
 		ORDER BY lower(p.name), p.id`, userID)
 	if err != nil {
 		return nil, err
@@ -234,6 +235,12 @@ func (s *Service) DeletePlaylist(ctx context.Context, userID, id string) error {
 
 // errNotManual: tracks can only be added to or removed from manual playlists.
 var errNotManual = errors.New("only manual playlists can be changed; imported playlists follow their source")
+
+// errNotImported: only imported playlists can feed the liked songs.
+var errNotImported = errors.New("only imported playlists can be used as liked songs")
+
+// IsNotImported reports the error of using a manual playlist as liked songs.
+func IsNotImported(err error) bool { return errors.Is(err, errNotImported) }
 
 // IsNotManual reports the error of changing an imported playlist.
 func IsNotManual(err error) bool { return errors.Is(err, errNotManual) }

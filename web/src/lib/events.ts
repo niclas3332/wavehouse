@@ -8,7 +8,7 @@ const topics: Record<string, string[][]> = {
     downloads: [["downloads"], ["stats"], ["playlist"], ["playlists"], ["mediaStates"], ["adminJobs"]],
     jobs: [["adminJobs"]],
   review: [["review"], ["stats"]],
-  playlists: [["playlists"], ["playlist"]],
+  playlists: [["playlists"], ["playlist"], ["likeSources"]],
   uploads: [["uploads"]],
     pauses: [["pauses"]],
     lyrics: [["lyrics"]],

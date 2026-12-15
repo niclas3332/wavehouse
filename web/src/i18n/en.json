@@ -97,6 +97,19 @@
     "emptyTitle": "No liked songs yet",
     "emptyText": "Tap the heart next to a song to find it here."
   },
+  "likes": {
+    "useAsLiked": "Use as liked songs",
+    "useTitle": "Use as liked songs?",
+    "useText": "The songs of “{{name}}” become your liked songs, in the same order, and new ones follow with every sync. The playlist leaves your playlist list; you find its settings on Liked songs.",
+    "useDone": "Your liked songs now follow this playlist",
+    "importHint": "Its songs become your liked songs and the playlist is not listed on its own.",
+    "fedBy": "Follows",
+    "notSynced": "Not synced yet",
+    "stop": "Stop using as liked songs",
+    "stopTitle": "Stop using as liked songs?",
+    "stopText": "“{{name}}” shows up as a playlist again. Your liked songs stay as they are; new songs at the source are no longer added.",
+    "limitHint": "Older songs stay in your liked songs. Only songs you remove at the source leave them."
+  },
   "track": {
     "count_one": "{{count}} song",
     "count_other": "{{count}} songs",

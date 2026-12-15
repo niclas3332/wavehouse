@@ -401,12 +401,30 @@ func collectGroups(rows pgx.Rows, withArtist bool) ([]Group, error) {
 
 // SetLike likes or unlikes a track.
 func (s *Service) SetLike(ctx context.Context, userID, trackID string, liked bool) error {
-	var err error
-	if liked {
-		_, err = s.Pool.Exec(ctx, `INSERT INTO likes (user_id, track_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, trackID)
-	} else {
-		_, err = s.Pool.Exec(ctx, `DELETE FROM likes WHERE user_id = $1 AND track_id = $2`, userID, trackID)
-	}
+	err := db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if liked {
+			// liked by hand: a removed song may come from its sources again, and
+			// a later removal at the source does not touch it
+			if _, err := tx.Exec(ctx, `DELETE FROM like_removals r USING external_items e
+				WHERE r.user_id = $1 AND r.external_item_id = e.id AND e.track_id = $2`, userID, trackID); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO likes (user_id, track_id) VALUES ($1, $2)
+				ON CONFLICT (user_id, track_id) DO UPDATE SET origin = 'user'`, userID, trackID)
+			return err
+		}
+		// remember songs of feeding playlists, so a sync does not add them again
+		if _, err := tx.Exec(ctx, `INSERT INTO like_removals (user_id, external_item_id)
+			SELECT DISTINCT $1::text, e.id FROM external_items e JOIN playlists p ON p.owner_id = $1 AND p.as_likes
+			WHERE e.track_id = $2 AND (
+				EXISTS (SELECT 1 FROM playlist_items i WHERE i.playlist_id = p.id AND i.external_item_id = e.id)
+				OR EXISTS (SELECT 1 FROM source_members m WHERE m.playlist_id = p.id AND m.source = e.source AND m.external_id = e.external_id))
+			ON CONFLICT DO NOTHING`, userID, trackID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM likes WHERE user_id = $1 AND track_id = $2`, userID, trackID)
+		return err
+	})
 	if err != nil && strings.Contains(err.Error(), "likes_track_id_fkey") {
 		return ErrNotFound
 	}

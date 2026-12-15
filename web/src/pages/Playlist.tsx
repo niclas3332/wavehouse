@@ -1,6 +1,6 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownUp, Check, MoreHorizontal, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { ArrowDownUp, Check, Heart, MoreHorizontal, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
@@ -102,6 +102,7 @@ export function PlaylistPage() {
   const { data, isPending, error } = useQuery({ queryKey: ["playlist", id], queryFn: () => api.playlist(id) });
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [likesOpen, setLikesOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useSort(id);
   // phones: search and sort are hidden until the page is pulled down at the top, like Spotify
@@ -149,7 +150,8 @@ export function PlaylistPage() {
     onError: (e) => toastError(errorText(e)),
   });
   const update = useMutation({
-    mutationFn: (p: { name?: string; description?: string; syncEnabled?: boolean; itemLimit?: number }) => api.updatePlaylist(id, p),
+    mutationFn: (p: { name?: string; description?: string; syncEnabled?: boolean; itemLimit?: number; asLikes?: boolean }) =>
+      api.updatePlaylist(id, p),
     onSuccess: invalidate,
     onError: (e) => toastError(errorText(e)),
   });
@@ -265,6 +267,11 @@ export function PlaylistPage() {
                       <span className={p.syncEnabled ? "text-mint" : "text-faint"}>{p.syncEnabled ? t("common.on") : t("common.off")}</span>
                     </Menu.CheckboxItem>
                   )}
+                  {!manual && !p.asLikes && (
+                    <Menu.Item className={item} onSelect={() => setLikesOpen(true)}>
+                      <Heart className="size-4 text-muted" /> {t("likes.useAsLiked")}
+                    </Menu.Item>
+                  )}
                   <Menu.Separator className="my-1 h-px bg-line" />
                   <Menu.Item className={`${item} text-coral`} onSelect={() => setDeleteOpen(true)}>
                     <Trash2 className="size-4" /> {t("playlist.delete")}
@@ -317,6 +324,27 @@ export function PlaylistPage() {
               if (!manual && v.itemLimit !== (p.itemLimit ?? 0)) toast(t("playlist.syncStarted"));
             },
           })
+        }
+      />
+      <Confirm
+        open={likesOpen}
+        onOpenChange={setLikesOpen}
+        title={t("likes.useTitle")}
+        text={t("likes.useText", { name: p.name })}
+        confirm={t("likes.useAsLiked")}
+        danger={false}
+        onConfirm={() =>
+          update.mutate(
+            { asLikes: true },
+            {
+              onSuccess: () => {
+                void qc.invalidateQueries({ queryKey: ["tracks"] });
+                void qc.invalidateQueries({ queryKey: ["likeSources"] });
+                toast(t("likes.useDone"));
+                nav("/liked");
+              },
+            },
+          )
         }
       />
       <Confirm

@@ -97,6 +97,19 @@
     "emptyTitle": "Noch keine Lieblingssongs",
     "emptyText": "Tippe auf das Herz neben einem Song, dann findest du ihn hier."
   },
+  "likes": {
+    "useAsLiked": "Als Lieblingssongs nutzen",
+    "useTitle": "Als Lieblingssongs nutzen?",
+    "useText": "Die Songs von „{{name}}“ werden deine Lieblingssongs, in derselben Reihenfolge, und neue kommen bei jedem Abgleich dazu. Die Playlist verschwindet aus deiner Playlist-Liste; ihre Einstellungen findest du unter Lieblingssongs.",
+    "useDone": "Deine Lieblingssongs folgen jetzt dieser Playlist",
+    "importHint": "Ihre Songs werden deine Lieblingssongs, und die Playlist erscheint nicht extra in der Liste.",
+    "fedBy": "Folgt",
+    "notSynced": "Noch nicht abgeglichen",
+    "stop": "Nicht mehr als Lieblingssongs nutzen",
+    "stopTitle": "Nicht mehr als Lieblingssongs nutzen?",
+    "stopText": "„{{name}}“ erscheint wieder als Playlist. Deine Lieblingssongs bleiben, wie sie sind; neue Songs der Quelle kommen nicht mehr dazu.",
+    "limitHint": "Ältere Songs bleiben in deinen Lieblingssongs. Nur Songs, die du in der Quelle entfernst, fallen raus."
+  },
   "track": {
     "count_one": "{{count}} Song",
     "count_other": "{{count}} Songs",

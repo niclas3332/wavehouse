@@ -226,18 +226,22 @@ function SourcePicker({ kind }: { kind: string }) {
   });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [limit, setLimit] = useState(0);
+  const [asLikes, setAsLikes] = useState(true);
+  const likedPicked = (data ?? []).some((p) => p.isLiked && picked.has(p.id));
   const run = useMutation({
     mutationFn: () =>
       api.importSourcePlaylists(
         kind,
         (data ?? []).filter((p) => picked.has(p.id)).map((p) => ({ id: p.id, name: p.name, image: p.image })),
         limit,
+        asLikes,
       ),
     onSuccess: (r) => {
       toast(t("import.started", { count: r.playlistIds.length }));
       setPicked(new Set());
       void qc.invalidateQueries({ queryKey: ["sourcePlaylists", kind] });
       void qc.invalidateQueries({ queryKey: ["playlists"] });
+      void qc.invalidateQueries({ queryKey: ["likeSources"] });
     },
     onError: (e) => toastError(errorText(e)),
   });
@@ -313,6 +317,15 @@ function SourcePicker({ kind }: { kind: string }) {
       {picked.size > 0 && (
         <div className="mt-3">
           <LimitPicker id={`${kind}-limit`} value={limit} onChange={setLimit} />
+        </div>
+      )}
+      {likedPicked && (
+        <div className="mt-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-accent" checked={asLikes} onChange={(e) => setAsLikes(e.target.checked)} />
+            {t("likes.useAsLiked")}
+          </label>
+          <p className="mt-1 text-xs text-muted">{t("likes.importHint")}</p>
         </div>
       )}
       <div className="mt-3 flex items-center gap-3">

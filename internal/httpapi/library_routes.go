@@ -210,6 +210,13 @@ func (a *API) registerPlaylists() {
 	rt.Handle("PUT /api/v1/playlists/{id}/order", Logged, a.reorderPlaylist)
 	rt.Handle("POST /api/v1/playlists/{id}/items/remove", Logged, a.removeFromPlaylistMany)
 	rt.Handle("PUT /api/v1/me/likes/order", Logged, a.reorderLikes)
+	rt.Handle("GET /api/v1/me/likes/sources", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		list, err := a.Lib.LikeSources(r.Context(), Me(r).ID)
+		if err != nil {
+			return err
+		}
+		return OK(w, list)
+	})
 	rt.Handle("POST /api/v1/playlists/{id}/sync", Logged, a.syncPlaylist)
 	rt.Handle("GET /api/v1/playlists/{id}/image", Logged, func(w http.ResponseWriter, r *http.Request) error {
 		p, err := a.Lib.Playlist(r.Context(), Me(r).ID, r.PathValue("id"))
@@ -263,6 +270,7 @@ func (a *API) updatePlaylist(w http.ResponseWriter, r *http.Request) error {
 		Description *string `json:"description"`
 		SyncEnabled *bool   `json:"syncEnabled"`
 		ItemLimit   *int    `json:"itemLimit"` // 0: all songs
+		AsLikes     *bool   `json:"asLikes"`   // imported playlists: feed the liked songs
 	}
 	if err := DecodeJSON(r, &body); err != nil {
 		return err
@@ -283,6 +291,14 @@ func (a *API) updatePlaylist(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if body.AsLikes != nil {
+		if err := a.Lib.SetAsLikes(r.Context(), Me(r).ID, id, *body.AsLikes); err != nil {
+			return playlistChangeError(err)
+		}
+		changed = changed || *body.AsLikes // a sync learns the full song list of the source
+		a.Events.Publish(events.Event{Topic: "playlists", UserID: Me(r).ID})
+		a.Events.Publish(events.Event{Topic: "library", UserID: Me(r).ID})
+	}
 	if changed {
 		if err := a.Jobs.SyncPlaylist(r.Context(), id, false); err != nil {
 			return err
@@ -294,6 +310,9 @@ func (a *API) updatePlaylist(w http.ResponseWriter, r *http.Request) error {
 func playlistChangeError(err error) error {
 	if library.IsNotManual(err) {
 		return Errorf(http.StatusBadRequest, "NOT_MANUAL", "%v", err)
+	}
+	if library.IsNotImported(err) {
+		return Errorf(http.StatusBadRequest, "NOT_IMPORTED", "%v", err)
 	}
 	return err
 }

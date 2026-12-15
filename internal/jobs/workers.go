@@ -176,6 +176,11 @@ func (w *syncWorker) sync(ctx context.Context, t *library.SyncTarget, refresh bo
 	default:
 		return nil
 	}
+	if t.AsLikes { // the full list decides which likes are gone at the source
+		if err := s.Lib.SyncLikeMembers(ctx, t.ID, items); err != nil {
+			return err
+		}
+	}
 	items = library.Newest(items, t.ItemLimit)
 	pending, err := s.Lib.ReplaceItems(ctx, t.ID, t.OwnerID, name, image, version, items)
 	if err != nil {

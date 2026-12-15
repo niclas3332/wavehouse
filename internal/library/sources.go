@@ -113,14 +113,15 @@ type SyncTarget struct {
 	SourceRef     string
 	SourceVersion string
 	ItemLimit     int // 0: all
+	AsLikes       bool
 }
 
 // SyncTarget loads the sync data of a playlist.
 func (s *Service) SyncTarget(ctx context.Context, id string) (*SyncTarget, error) {
 	var t SyncTarget
-	err := s.Pool.QueryRow(ctx, `SELECT id, owner_id, source, source_ref, source_version, coalesce(item_limit, 0)
+	err := s.Pool.QueryRow(ctx, `SELECT id, owner_id, source, source_ref, source_version, coalesce(item_limit, 0), as_likes
 		FROM playlists WHERE id = $1`, id).
-		Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion, &t.ItemLimit)
+		Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion, &t.ItemLimit, &t.AsLikes)
 	if err != nil {
 		return nil, db.NotFound(err)
 	}
@@ -130,7 +131,7 @@ func (s *Service) SyncTarget(ctx context.Context, id string) (*SyncTarget, error
 // DueSyncTargets returns imported playlists with sync on whose last sync is
 // older than the interval.
 func (s *Service) DueSyncTargets(ctx context.Context, interval time.Duration) ([]SyncTarget, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, owner_id, source, source_ref, source_version, coalesce(item_limit, 0) FROM playlists
+	rows, err := s.Pool.Query(ctx, `SELECT id, owner_id, source, source_ref, source_version, coalesce(item_limit, 0), as_likes FROM playlists
 		WHERE sync_enabled AND source <> 'manual' AND (last_synced_at IS NULL OR last_synced_at < $1)
 		ORDER BY last_synced_at NULLS FIRST`, time.Now().Add(-interval))
 	if err != nil {
@@ -138,7 +139,7 @@ func (s *Service) DueSyncTargets(ctx context.Context, interval time.Duration) ([
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (SyncTarget, error) {
 		var t SyncTarget
-		return t, r.Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion, &t.ItemLimit)
+		return t, r.Scan(&t.ID, &t.OwnerID, &t.Source, &t.SourceRef, &t.SourceVersion, &t.ItemLimit, &t.AsLikes)
 	})
 }
 
@@ -293,6 +294,10 @@ func (s *Service) ReplaceItems(ctx context.Context, playlistID, userID, name, im
 		_, err = tx.Exec(ctx, `UPDATE playlists SET name = CASE WHEN $2 = '' THEN name ELSE $2 END,
 			image_url = coalesce($3, image_url), source_version = $4, last_synced_at = now(), sync_error = '', updated_at = now()
 			WHERE id = $1`, playlistID, name, img, version)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, feedLikesOfPlaylist, playlistID)
 		return err
 	})
 	return pending, err
@@ -396,6 +401,10 @@ func (s *Service) ChooseMedia(ctx context.Context, id int64, ref media.Ref) erro
 func (s *Service) LinkTrack(ctx context.Context, ref media.Ref, trackID string) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE external_items SET track_id = $2, status = 'done', error = '', updated_at = now()
 		WHERE media_ref = $1 AND status IN ('pending', 'matching', 'downloading', 'failed', 'cancelled')`, ref.String(), trackID)
+	if err != nil {
+		return err
+	}
+	_, err = s.Pool.Exec(ctx, feedLikesOfRef, ref.String())
 	return err
 }
 
