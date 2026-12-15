@@ -27,7 +27,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=${VERSION}"
 FROM debian:trixie-slim
 # aubiotrack is taken alone from aubio-tools: the package itself pulls in Python and numpy (+70 MB)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates tzdata curl libaubio5 libjack-jackd2-0 \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates tzdata curl libaubio5 libjack-jackd2-0 libcap2-bin \
  && cd /tmp && apt-get download aubio-tools && dpkg-deb -x aubio-tools_*.deb aubio \
  && install -m 755 aubio/usr/bin/aubiotrack /usr/local/bin/aubiotrack && rm -rf /tmp/aubio* \
  && rm -rf /var/lib/apt/lists/*
@@ -38,6 +38,10 @@ RUN mkdir -p /opt/yt-dlp \
  && chmod 755 /opt/yt-dlp/yt-dlp \
  && apt-get purge -y curl && apt-get autoremove -y
 COPY --from=server /out/wavehouse /app/wavehouse
+# speakers: the PTP clock of HomePods uses UDP 319/320; user 99 may bind them in any network mode (also host,
+# where --sysctl net.ipv4.ip_unprivileged_port_start is not allowed)
+RUN setcap cap_net_bind_service=+ep /app/wavehouse \
+ && apt-get purge -y libcap2-bin && apt-get autoremove -y
 RUN mkdir -p /app/data /app/media && chown -R 99:100 /app/data /app/media
 ENV HTTP_ADDR=:8080 \
     DATA_DIR=/app/data \

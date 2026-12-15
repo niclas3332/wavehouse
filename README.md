@@ -39,6 +39,7 @@ wavehouse downloads the songs of your playlists from YouTube Music, SoundCloud a
 - **Matching** of Spotify songs by ISRC, title, artist and length; unsure matches wait in a review list.
 - **Audio:** best stream of the service, silence trimmed, AAC 256 kbit/s, tags and cover, BPM.
 - **Player:** one player per account for all devices, queue, lock screen controls, AirPlay, lyrics.
+- **Speakers:** the server plays on AirPlay 2 speakers (HomePod, stereo pairs, Apple TV) and Chromecasts in the home network, several AirPlay speakers in sync, each with its own volume.
 - **Offline:** playlists and songs on the device (installable web app).
 - Several users with a shared library; English and German.
 

@@ -39,6 +39,7 @@ wavehouse lädt die Songs deiner Playlists von YouTube Music, SoundCloud und Ban
 - **Zuordnung** von Spotify-Songs über ISRC, Titel, Künstler und Länge; unsichere Treffer warten in einer Prüfliste.
 - **Audio:** bester Stream des Dienstes, Stille entfernt, AAC 256 kbit/s, Tags und Cover, BPM.
 - **Player:** ein Player pro Konto für alle Geräte, Warteschlange, Steuerung auf dem Sperrbildschirm, AirPlay, Songtexte.
+- **Lautsprecher:** der Server spielt auf AirPlay-2-Lautsprechern (HomePod, Stereopaare, Apple TV) und Chromecasts im Heimnetz, mehrere AirPlay-Lautsprecher synchron, jeder mit eigener Lautstärke.
 - **Offline:** Playlists und Songs auf dem Gerät (installierbare Web-App).
 - Mehrere Benutzer mit gemeinsamer Bibliothek; Englisch und Deutsch.
 

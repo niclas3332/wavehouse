@@ -18,5 +18,7 @@ All settings are environment variables. Matching, downloads and sync intervals a
 | `METRICS_TOKEN` | – | Turns on `/metrics` for Prometheus with `Authorization: Bearer <token>` |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | – | Direct Spotify source, see [Sources](sources.md#spotify) |
 | `TELEMETRY` | off | `true` sends an anonymous usage ping once a day, see [Telemetry](telemetry.md) |
+| `CAST_DEVICES` | `true` | Play on AirPlay 2 speakers and Chromecasts in the home network, see [Speakers](installation.md#speakers) |
+| `CAST_BASE_URL` | `http://<LAN IP>:<port>` | Address Chromecasts fetch the songs from |
 | `TZ` | – | Time zone of the container |
 | `HTTP_ADDR` | `:8080` | Address the server listens on |

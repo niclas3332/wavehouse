@@ -18,5 +18,7 @@ Alle Einstellungen sind Umgebungsvariablen. Zuordnung, Downloads und Abgleich-In
 | `METRICS_TOKEN` | – | Schaltet `/metrics` für Prometheus mit `Authorization: Bearer <token>` an |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | – | Direkte Spotify-Quelle, siehe [Quellen](sources.de.md#spotify) |
 | `TELEMETRY` | aus | `true` sendet einmal am Tag einen anonymen Nutzungs-Ping, siehe [Telemetrie](telemetry.de.md) |
+| `CAST_DEVICES` | `true` | Auf AirPlay-2-Lautsprechern und Chromecasts im Heimnetz spielen, siehe [Lautsprecher](installation.de.md#lautsprecher) |
+| `CAST_BASE_URL` | `http://<LAN-IP>:<Port>` | Adresse, von der Chromecasts die Songs holen |
 | `TZ` | – | Zeitzone des Containers |
 | `HTTP_ADDR` | `:8080` | Adresse, auf der der Server lauscht |

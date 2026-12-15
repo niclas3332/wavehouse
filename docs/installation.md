@@ -32,6 +32,18 @@ Songs are stored in `./media`, covers, yt-dlp and caches in `./data`, the databa
 
 **Update:** Docker → wavehouse → Update.
 
+## Speakers
+
+wavehouse finds AirPlay 2 speakers and Chromecasts itself (`CAST_DEVICES`, on by default). For that the container needs:
+
+- **An address in the home network:** `network_mode: host` (Unraid template default: host) or a LAN network (macvlan/`br0`/`eth0` on Unraid with its own IP). In host mode the app listens on port 8080 of the server; change it with `HTTP_ADDR`. In a plain Docker bridge network the server finds no speakers. Chromecasts fetch the songs from `http://<this IP>:8080`; set `CAST_BASE_URL` if they must use another address.
+- **The time ports 319 and 320** for HomePods and stereo pairs. The image gives the server the right to open them (`cap_net_bind_service`), although it does not run as root. Do not start it with `cap_drop: ALL` or `no-new-privileges`: then the server does not start.
+- With its own IP the container may reach the database over the LAN: allow that address in PostgreSQL's `pg_hba.conf`.
+
+A reverse proxy in another Docker network can still reach the app: connect the container to that network too (Unraid: Post Arguments `&& docker network connect <network> wavehouse`).
+
+Servers outside a home network set `CAST_DEVICES=false`.
+
 ## Behind a reverse proxy
 
 - Set `BASE_URL` to the public `https://` address: it turns on secure cookies.
