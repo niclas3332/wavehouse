@@ -23,7 +23,14 @@ wavehouse downloads the songs of your playlists from YouTube Music, SoundCloud a
 
 ### On mobile
 
-<p><img src="docs/screenshots/mobile-home.png" alt="Home on mobile" width="23%"> <img src="docs/screenshots/mobile-playlist.png" alt="Playlist on mobile" width="23%"> <img src="docs/screenshots/mobile-search.png" alt="Search on mobile" width="23%"> <img src="docs/screenshots/mobile-player.png" alt="Player on mobile" width="23%"></p>
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/mobile-home.png" alt="Home"><br><sub>Home</sub></td>
+<td width="25%"><img src="docs/screenshots/mobile-playlist.png" alt="Playlist"><br><sub>Playlist</sub></td>
+<td width="25%"><img src="docs/screenshots/mobile-search.png" alt="Search"><br><sub>Search</sub></td>
+<td width="25%"><img src="docs/screenshots/mobile-player.png" alt="Player"><br><sub>Player</sub></td>
+</tr>
+</table>
 
 ## Features
 

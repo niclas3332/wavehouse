@@ -23,7 +23,14 @@ wavehouse lädt die Songs deiner Playlists von YouTube Music, SoundCloud und Ban
 
 ### Mobil
 
-<p><img src="docs/screenshots/mobile-home.png" alt="Startseite mobil" width="23%"> <img src="docs/screenshots/mobile-playlist.png" alt="Playlist mobil" width="23%"> <img src="docs/screenshots/mobile-search.png" alt="Suche mobil" width="23%"> <img src="docs/screenshots/mobile-player.png" alt="Player mobil" width="23%"></p>
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/mobile-home.png" alt="Startseite"><br><sub>Startseite</sub></td>
+<td width="25%"><img src="docs/screenshots/mobile-playlist.png" alt="Playlist"><br><sub>Playlist</sub></td>
+<td width="25%"><img src="docs/screenshots/mobile-search.png" alt="Suche"><br><sub>Suche</sub></td>
+<td width="25%"><img src="docs/screenshots/mobile-player.png" alt="Player"><br><sub>Player</sub></td>
+</tr>
+</table>
 
 ## Funktionen
 
