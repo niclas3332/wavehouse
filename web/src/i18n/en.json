@@ -271,7 +271,7 @@
     }
   },
   "catalog": {
-    "sub": "Find songs, albums and artists on YouTube Music, SoundCloud and Bandcamp. Listen to a preview first, then add what you like.",
+    "sub": "Find songs, albums, artists and playlists on YouTube Music, SoundCloud and Bandcamp. Listen to a preview first, then add what you like.",
     "placeholder": "What do you want to hear?",
     "where": "Where to search",
     "everywhere": "Everywhere",
@@ -282,7 +282,8 @@
     "kind": {
       "Album": "Album",
       "Single": "Single",
-      "EP": "EP"
+      "EP": "EP",
+      "Playlist": "Playlist"
     },
     "startTitle": "Search the music services",
     "startText": "Press play on a cover to hear the song in the service’s own player. Nothing is downloaded until you add it.",
@@ -335,7 +336,12 @@
       "and": " and ",
       "text": "{{what}} hidden: they cannot be downloaded (DRM, preview only or blocked).",
       "change": "Show them"
-    }
+    },
+    "playlists": "Playlists",
+    "playlistImported": "“{{title}}” is being imported",
+    "copyOnce": "The songs are copied once into your own playlist. Later changes at SoundCloud are not taken over.",
+    "firstSongs": "Showing the first {{count}} of {{total}} songs. The import gets all of them.",
+    "moreFailed": "Could not load more results."
   },
   "downloads": {
     "sub": "Songs that are searched, downloaded or need your decision. The list updates live.",

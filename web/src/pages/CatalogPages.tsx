@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ExternalLink, ListPlus, Lock, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type CatalogSong, type Service } from "../api/types";
 import {
@@ -16,6 +16,7 @@ import {
   useMediaStates,
   useVisible,
 } from "../components/catalog";
+import { LimitPicker } from "../components/LimitPicker";
 import { Cover, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { imgSrc } from "../lib/img";
@@ -234,6 +235,117 @@ export function CatalogAlbumPage() {
             <HiddenNote songs={hiddenSongs} albums={0} />
             <Protected songs={songs} />
             <CatalogSongList songs={songs} showAlbum={false} />
+    </div>
+  );
+}
+
+/** A playlist of YouTube Music or SoundCloud. YouTube playlists are imported
+ * and stay synced; SoundCloud playlists are copied once into an own playlist. */
+export function CatalogPlaylistPage() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const p = useServiceParams();
+  const [limit, setLimit] = useState(0);
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: ["catalogPlaylist", p?.service, p?.id],
+    queryFn: () => api.catalogPlaylist(p!.service, p!.id),
+    enabled: !!p && p.service !== "bandcamp",
+    staleTime: 10 * 60_000,
+  });
+  const visible = useVisible(data?.songs);
+  const { data: playlists } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
+  const done = (id?: string) => {
+    toast(t("catalog.playlistImported", { title: data!.album.title }));
+    void qc.invalidateQueries({ queryKey: ["playlists"] });
+    void qc.invalidateQueries({ queryKey: ["mediaStates"] });
+    if (id) nav(`/playlist/${id}`);
+  };
+  const youtube = useMutation({
+    mutationFn: () =>
+      api.importUrl(`https://music.youtube.com/playlist?list=${encodeURIComponent(data!.album.id)}`, {
+        name: data!.album.title,
+        image: data!.album.cover,
+        limit,
+      }),
+    onSuccess: (r) => done(r.playlistId),
+    onError: (e) => toastError(errorText(e)),
+  });
+  const soundcloud = useMutation({
+    mutationFn: () =>
+      api.importSongs(
+        data!.songs
+          .filter((s) => !s.unavailable)
+          .map((s) => ({ ref: s.ref, title: s.title, artist: s.artist, durationMs: s.durationMs, cover: s.cover })),
+        { name: data!.album.title, image: data!.album.cover },
+      ),
+    onSuccess: (r) => done(r.playlistId),
+    onError: (e) => toastError(errorText(e)),
+  });
+  if (!p || p.service === "bandcamp") return <NotFound />;
+  if (isPending)
+    return (
+      <div className="flex items-center gap-3 text-sm text-muted">
+        <Spinner className="text-accent" /> <SlowHint />
+      </div>
+    );
+  if (error) return <LoadError error={error} retry={() => void refetch()} />;
+  const { album } = data;
+  const { songs, hiddenSongs } = visible;
+  const total = Math.max(album.trackCount ?? 0, data.songs.length);
+  const imported =
+    album.service === "youtube" ? playlists?.find((pl) => pl.source === "youtube" && listId(pl.sourceRef) === album.id) : undefined;
+  const addable = data.songs.some((s) => !s.unavailable);
+  const busy = youtube.isPending || soundcloud.isPending;
+  return (
+    <div>
+      <header className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:gap-7">
+        <Cover src={album.cover || null} className="size-40 shrink-0 self-center rounded-xl shadow-2xl shadow-black/40 md:size-52 md:self-auto" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3 text-sm text-muted">
+            <span>{t("catalog.kind.Playlist")}</span>
+            <ServiceBadge service={album.service} />
+          </div>
+          <h1 className="mt-1 text-3xl leading-[0.95] font-extrabold tracking-[-0.03em] break-words md:text-6xl">{album.title}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted">
+            {album.artist && <span className="font-semibold text-ink">{album.artist}</span>}
+            <span>{t("track.count", { count: total })}</span>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {imported ? (
+              <Link to={`/playlist/${imported.id}`} className="btn btn-ghost text-mint">
+                <Check className="size-4" /> {t("catalog.openPlaylist")}
+              </Link>
+            ) : (
+              addable && (
+                <button
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => (album.service === "youtube" ? youtube.mutate() : soundcloud.mutate())}
+                >
+                  {busy ? <Spinner /> : <ListPlus className="size-4" />}
+                  {t("catalog.importAlbum")}
+                </button>
+              )
+            )}
+            <OpenAt service={album.service} url={album.url} />
+          </div>
+          {!imported && addable && album.service === "youtube" && (
+            <div className="mt-4 max-w-sm">
+              <LimitPicker id="catalog-pl-limit" value={limit} onChange={setLimit} />
+            </div>
+          )}
+          {!imported && addable && album.service === "soundcloud" && (
+            <p className="mt-3 max-w-prose text-xs text-muted">{t("catalog.copyOnce")}</p>
+          )}
+        </div>
+      </header>
+      <HiddenNote songs={hiddenSongs} albums={0} />
+      <Protected songs={data.songs} />
+      <CatalogSongList songs={songs} />
+      {total > data.songs.length && (
+        <p className="mt-4 text-sm text-muted">{t("catalog.firstSongs", { count: data.songs.length, total })}</p>
+      )}
     </div>
   );
 }

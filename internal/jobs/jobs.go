@@ -172,19 +172,19 @@ func (s *Service) Skip(ctx context.Context, itemID int64) error {
 }
 
 // AddSong downloads a single song of a service into the library.
-func (s *Service) AddSong(ctx context.Context, userID string, ref media.Ref, meta library.SongMeta) error {
+func (s *Service) AddSong(ctx context.Context, userID string, ref media.Ref, meta library.SongMeta) (int64, error) {
 	id, status, err := s.Lib.AddSingle(ctx, userID, ref, meta)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if status == "done" {
-		return nil
+		return id, nil
 	}
 	if err := s.Lib.SetItemStatus(ctx, id, "downloading", ""); err != nil {
-		return err
+		return 0, err
 	}
 	s.publish("downloads", "")
-	return s.insert(ctx, DownloadArgs{ItemID: id, Ref: ref.String(), UserID: userID})
+	return id, s.insert(ctx, DownloadArgs{ItemID: id, Ref: ref.String(), UserID: userID})
 }
 
 // Search searches songs on YouTube Music: first directly through its web

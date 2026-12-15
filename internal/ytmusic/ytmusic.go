@@ -29,6 +29,8 @@ const (
 	filterSongs   = "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
 	filterAlbums  = "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
 	filterArtists = "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+	// community playlists
+	filterPlaylists = "EgeKAQQoAEABMABqChAEEAMQCRAFEAo%3D"
 )
 
 // Client searches YouTube Music.
@@ -71,57 +73,82 @@ type Album struct {
 
 // Songs searches songs and returns up to n results.
 func (c *Client) Songs(ctx context.Context, query string, n int) ([]Song, error) {
-	rows, err := c.search(ctx, query, filterSongs)
-	if err != nil {
-		return nil, err
-	}
-	out := []Song{}
-	for _, r := range rows {
-		if s, ok := parseSong(r); ok {
-			out = append(out, s)
-			if len(out) == n {
-				break
-			}
-		}
-	}
-	return out, nil
+	list, _, err := c.SongsPage(ctx, query, "")
+	return first(list, n), err
+}
+
+// SongsPage returns one page of a song search and the token of the next page
+// ("" when there is none). token "" asks for the first page.
+func (c *Client) SongsPage(ctx context.Context, query, token string) ([]Song, string, error) {
+	return searchPage(c, ctx, query, filterSongs, token, parseSong)
 }
 
 // Albums searches albums, singles and EPs and returns up to n results.
 func (c *Client) Albums(ctx context.Context, query string, n int) ([]Album, error) {
-	rows, err := c.search(ctx, query, filterAlbums)
-	if err != nil {
-		return nil, err
-	}
-	out := []Album{}
-	for _, r := range rows {
-		if a, ok := parseAlbum(r); ok {
-			out = append(out, a)
-			if len(out) == n {
-				break
-			}
-		}
-	}
-	return out, nil
+	list, _, err := c.AlbumsPage(ctx, query, "")
+	return first(list, n), err
 }
 
-// search posts the query and returns all result rows
-// (musicResponsiveListItemRenderer objects).
-func (c *Client) search(ctx context.Context, query, params string) ([]map[string]any, error) {
+// AlbumsPage returns one page of an album search (see SongsPage).
+func (c *Client) AlbumsPage(ctx context.Context, query, token string) ([]Album, string, error) {
+	return searchPage(c, ctx, query, filterAlbums, token, parseAlbum)
+}
+
+// PlaylistsPage returns one page of a search for community playlists (see SongsPage).
+func (c *Client) PlaylistsPage(ctx context.Context, query, token string) ([]Playlist, string, error) {
+	return searchPage(c, ctx, query, filterPlaylists, token, parsePlaylist)
+}
+
+func first[T any](list []T, n int) []T {
+	if n > 0 && len(list) > n {
+		return list[:n]
+	}
+	return list
+}
+
+func searchPage[T any](c *Client, ctx context.Context, query, params, token string, parse func(map[string]any) (T, bool)) ([]T, string, error) {
+	rows, next, err := c.search(ctx, query, params, token)
+	if err != nil {
+		return nil, "", err
+	}
+	out := []T{}
+	for _, r := range rows {
+		if v, ok := parse(r); ok {
+			out = append(out, v)
+		}
+	}
+	return out, next, nil
+}
+
+// search posts the query (or, with a token, asks for the next page) and
+// returns all result rows (musicResponsiveListItemRenderer objects) and the
+// token of the next page.
+func (c *Client) search(ctx context.Context, query, params, token string) ([]map[string]any, string, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
-		return nil, nil
+		return nil, "", nil
 	}
-	root, data, err := c.post(ctx, "search", map[string]any{"query": query, "params": params})
+	payload := map[string]any{"query": query, "params": params}
+	if token != "" {
+		payload = map[string]any{"continuation": token}
+	}
+	root, data, err := c.post(ctx, "search", payload)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var rows []map[string]any
 	collect(root, "musicResponsiveListItemRenderer", &rows)
-	if len(rows) == 0 && !strings.Contains(string(data), "musicShelfRenderer") && !strings.Contains(string(data), "itemSectionRenderer") {
-		return nil, errors.New("youtube music: unknown response format")
+	if len(rows) == 0 && !strings.Contains(string(data), "musicShelfRenderer") && !strings.Contains(string(data), "itemSectionRenderer") &&
+		!strings.Contains(string(data), "musicShelfContinuation") {
+		return nil, "", errors.New("youtube music: unknown response format")
 	}
-	return rows, nil
+	var conts []map[string]any
+	collect(root, "nextContinuationData", &conts)
+	next := ""
+	if len(conts) > 0 {
+		next = str(conts[0]["continuation"])
+	}
+	return rows, next, nil
 }
 
 // post calls an endpoint of the web API (search, browse) and returns the
@@ -390,23 +417,22 @@ type Artist struct {
 
 // Artists searches artists and returns up to n results.
 func (c *Client) Artists(ctx context.Context, query string, n int) ([]Artist, error) {
-	rows, err := c.search(ctx, query, filterArtists)
-	if err != nil {
-		return nil, err
+	list, _, err := c.ArtistsPage(ctx, query, "")
+	return first(list, n), err
+}
+
+// ArtistsPage returns one page of an artist search (see SongsPage).
+func (c *Client) ArtistsPage(ctx context.Context, query, token string) ([]Artist, string, error) {
+	return searchPage(c, ctx, query, filterArtists, token, parseArtist)
+}
+
+func parseArtist(r map[string]any) (Artist, bool) {
+	a := Artist{BrowseID: str(path(r, "navigationEndpoint", "browseEndpoint", "browseId")), Name: joinText(columnRuns(r, 0))}
+	if !strings.HasPrefix(a.BrowseID, "UC") || a.Name == "" {
+		return Artist{}, false
 	}
-	out := []Artist{}
-	for _, r := range rows {
-		a := Artist{BrowseID: str(path(r, "navigationEndpoint", "browseEndpoint", "browseId")), Name: joinText(columnRuns(r, 0))}
-		if !strings.HasPrefix(a.BrowseID, "UC") || a.Name == "" {
-			continue
-		}
-		a.Thumbnail = thumbnail(r, 226)
-		out = append(out, a)
-		if len(out) == n {
-			break
-		}
-	}
-	return out, nil
+	a.Thumbnail = thumbnail(r, 226)
+	return a, true
 }
 
 // ArtistPage is an artist with songs, albums and singles.
@@ -643,4 +669,106 @@ func columnText(v any) []run {
 		out = append(out, run{text: str(path(r, "text"))})
 	}
 	return out
+}
+
+// Playlist is a community playlist.
+type Playlist struct {
+	PlaylistID string `json:"playlistId"` // PL…, without the "VL" of its browse id
+	Title      string `json:"title"`
+	Author     string `json:"author"`
+	Views      string `json:"views"`      // as YouTube shows it ("110M views"), may be empty
+	TrackCount int    `json:"trackCount"` // 0 when unknown (search results)
+	Thumbnail  string `json:"thumbnail"`
+}
+
+var (
+	playlistIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{10,80}$`)
+	tracksRe     = regexp.MustCompile(`^([\d,.]+) (tracks?|songs?)$`)
+)
+
+func parsePlaylist(row map[string]any) (Playlist, bool) {
+	id := strings.TrimPrefix(str(path(row, "navigationEndpoint", "browseEndpoint", "browseId")), "VL")
+	p := Playlist{PlaylistID: id, Title: joinText(columnRuns(row, 0))}
+	if !playlistIDRe.MatchString(id) || p.Title == "" {
+		return Playlist{}, false
+	}
+	gs := groups(columnRuns(row, 1))
+	// "Author • 110M views", in mixed results "Playlist • Author • …"
+	if len(gs) > 1 && strings.EqualFold(joinText(gs[0]), "Playlist") {
+		gs = gs[1:]
+	}
+	if len(gs) > 0 {
+		p.Author = joinText(gs[0])
+	}
+	for _, g := range gs[1:] {
+		t := joinText(g)
+		switch {
+		case strings.HasSuffix(t, " views"):
+			p.Views = t
+		case tracksRe.MatchString(t):
+			p.TrackCount = trackCount(t)
+		}
+	}
+	p.Thumbnail = thumbnail(row, 544)
+	return p, true
+}
+
+func trackCount(t string) int {
+	m := tracksRe.FindStringSubmatch(t)
+	if m == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.NewReplacer(",", "", ".", "").Replace(m[1]))
+	return n
+}
+
+// PlaylistPage is a playlist with its songs (the first answer: up to 100).
+type PlaylistPage struct {
+	Playlist
+	Songs []Song `json:"songs"`
+}
+
+// Playlist loads a community playlist (id PL…, with or without "VL").
+func (c *Client) Playlist(ctx context.Context, id string) (*PlaylistPage, error) {
+	id = strings.TrimPrefix(id, "VL")
+	if !playlistIDRe.MatchString(id) {
+		return nil, errors.New("youtube music: invalid playlist id")
+	}
+	root, _, err := c.post(ctx, "browse", map[string]any{"browseId": "VL" + id})
+	if err != nil {
+		return nil, err
+	}
+	var hdr []map[string]any
+	collect(root, "musicResponsiveHeaderRenderer", &hdr)
+	if len(hdr) == 0 {
+		return nil, errors.New("youtube music: unknown playlist page format")
+	}
+	h := hdr[0]
+	p := &PlaylistPage{Playlist: Playlist{PlaylistID: id, Title: joinText(columnText(path(h, "title")))}, Songs: []Song{}}
+	p.Author = strings.TrimSpace(str(path(h, "facepile", "avatarStackViewModel", "text", "content")))
+	if p.Author == "" {
+		p.Author = joinText(columnText(path(h, "straplineTextOne")))
+	}
+	for _, g := range groups(columnText(path(h, "secondSubtitle"))) {
+		t := joinText(g)
+		switch {
+		case strings.HasSuffix(t, " views"):
+			p.Views = t
+		case tracksRe.MatchString(t):
+			p.TrackCount = trackCount(t)
+		}
+	}
+	p.Thumbnail = thumbnail(h, 544)
+	var shelves []map[string]any
+	collect(root, "musicPlaylistShelfRenderer", &shelves)
+	for _, sh := range shelves {
+		var rows []map[string]any
+		collect(sh, "musicResponsiveListItemRenderer", &rows)
+		for _, r := range rows {
+			if s, ok := parseListSong(r, nil); ok {
+				p.Songs = append(p.Songs, s)
+			}
+		}
+	}
+	return p, nil
 }

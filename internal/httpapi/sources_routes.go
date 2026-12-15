@@ -410,7 +410,7 @@ func (a *API) importURL(w http.ResponseWriter, r *http.Request) error {
 	}
 	meta := library.SongMeta{Title: limit(body.Title, 300), Artist: limit(body.Artist, 300),
 		DurationMs: max(body.DurationMs, 0), CoverURL: httpsURL(body.Cover)}
-	if err := a.Jobs.AddSong(r.Context(), Me(r).ID, ref, meta); err != nil {
+	if _, err := a.Jobs.AddSong(r.Context(), Me(r).ID, ref, meta); err != nil {
 		return err
 	}
 	return OK(w, map[string]any{"type": "song", "ref": ref})

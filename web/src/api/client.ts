@@ -126,14 +126,18 @@ export const api = {
     url: string,
     meta: { title?: string; artist?: string; durationMs?: number; cover?: string; name?: string; image?: string; limit?: number } = {},
   ) => post<{ type: "playlist" | "song"; playlistId?: string; ref?: string }>("/import/url", { url, ...meta }),
-  catalogSearch: (service: Service, type: CatalogKind, q: string) =>
-    get<CatalogResults>(`/catalog/search?service=${service}&type=${type}&q=${enc(q)}`),
+  catalogSearch: (service: Service, type: CatalogKind, q: string, page = "") =>
+    get<CatalogResults>(`/catalog/search?service=${service}&type=${type}&q=${enc(q)}${page ? `&page=${enc(page)}` : ""}`),
+  catalogPlaylist: (service: Service, id: string) => get<CatalogAlbumPage>(`/catalog/playlist?service=${service}&id=${enc(id)}`),
   catalogArtist: (service: Service, id: string) => get<CatalogArtistPage>(`/catalog/artist?service=${service}&id=${enc(id)}`),
   catalogAlbum: (service: Service, id: string) => get<CatalogAlbumPage>(`/catalog/album?service=${service}&id=${enc(id)}`),
     directFailures: () => get<DirectFailure[]>("/admin/direct-apis"),
     /** Adds songs of a service (e.g. a whole album). */
-  importSongs: (songs: { ref: string; title: string; artist: string; durationMs: number; cover: string }[]) =>
-    post<{ added: number }>("/import/songs", { songs }),
+  importSongs: (
+    songs: { ref: string; title: string; artist: string; durationMs: number; cover: string }[],
+    /** also create a playlist with these songs (a SoundCloud playlist, imported once) */
+    playlist?: { name: string; image: string },
+  ) => post<{ added: number; playlistId?: string }>("/import/songs", { songs, playlist }),
   mediaStates: (refs: string[]) => get<Record<string, MediaState>>(`/media/state?refs=${enc(refs.join(","))}`),
 
   downloads: () => get<Downloads>("/downloads"),

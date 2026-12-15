@@ -269,6 +269,37 @@ func (s *Service) AddTracks(ctx context.Context, userID, id string, trackIDs []s
 	})
 }
 
+// AddItems appends source items (songs that may still be downloading) to a
+// manual playlist; they show as their track once it is downloaded.
+func (s *Service) AddItems(ctx context.Context, userID, id string, itemIDs []int64) error {
+	p, err := s.Playlist(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if p.Source != "manual" {
+		return errNotManual
+	}
+	return db.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM playlists WHERE id = $1 FOR UPDATE`, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO playlist_items (playlist_id, position, external_item_id)
+			SELECT $1, (SELECT coalesce(max(position), -1) FROM playlist_items WHERE playlist_id = $1) + n.ord, n.iid
+			FROM unnest($2::bigint[]) WITH ORDINALITY AS n(iid, ord) JOIN external_items e ON e.id = n.iid`, id, itemIDs)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE playlists SET updated_at = now() WHERE id = $1`, id)
+		return err
+	})
+}
+
+// SetPlaylistImageURL sets the picture address of a playlist (a service's image).
+func (s *Service) SetPlaylistImageURL(ctx context.Context, id, u string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE playlists SET image_url = nullif($2, '') WHERE id = $1`, id, u)
+	return err
+}
+
 // RemoveItem removes the entry at a position of a manual playlist.
 func (s *Service) RemoveItem(ctx context.Context, userID, id string, position int) error {
 	p, err := s.Playlist(ctx, userID, id)

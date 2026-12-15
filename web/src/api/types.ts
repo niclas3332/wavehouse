@@ -260,6 +260,8 @@ export interface CatalogAlbum {
     playlistId?: string;
     /** no song of the album can be added (empty, DRM, preview only, blocked); SoundCloud only */
     locked?: boolean;
+    /** number of songs, when the service tells it */
+    trackCount?: number;
   }
 
 export interface CatalogArtist {
@@ -271,12 +273,16 @@ export interface CatalogArtist {
   detail?: string;
 }
 
-export type CatalogKind = "songs" | "albums" | "artists";
+export type CatalogKind = "songs" | "albums" | "artists" | "playlists";
 
 export interface CatalogResults {
   songs?: CatalogSong[];
   albums?: CatalogAlbum[];
   artists?: CatalogArtist[];
+  /** playlists in the album format: kind "Playlist", the author as artist */
+  playlists?: CatalogAlbum[];
+  /** page to ask for to get more results (missing: no more) */
+  next?: string;
 }
 
 export interface CatalogArtistPage {

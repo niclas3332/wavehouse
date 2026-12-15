@@ -1,0 +1,174 @@
+{
+ "continuationContents": {
+  "musicShelfContinuation": {
+   "contents": [
+    {
+     "musicResponsiveListItemRenderer": {
+      "thumbnail": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://yt3.ggpht.com/EQ6ZBklax2xOnzKL4iFuAVJuq8RbHTjw8XhVjoebChBjs8Fwyf8sUqS7qkxH074MF6aVNiyuSbw=s192",
+           "width": 192,
+           "height": 192
+          },
+          {
+           "url": "https://yt3.ggpht.com/EQ6ZBklax2xOnzKL4iFuAVJuq8RbHTjw8XhVjoebChBjs8Fwyf8sUqS7qkxH074MF6aVNiyuSbw=s576",
+           "width": 576,
+           "height": 576
+          },
+          {
+           "url": "https://yt3.ggpht.com/EQ6ZBklax2xOnzKL4iFuAVJuq8RbHTjw8XhVjoebChBjs8Fwyf8sUqS7qkxH074MF6aVNiyuSbw=s1200",
+           "width": 1200,
+           "height": 1200
+          }
+         ]
+        },
+        "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+        "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+       }
+      },
+      "flexColumns": [
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "Hard Phonk Music Playlist"
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+        }
+       },
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "fox454x",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "UC4Pn31-E6nBJ1h1b0qWiP1A",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+               }
+              }
+             }
+            }
+           },
+           {
+            "text": " • "
+           },
+           {
+            "text": "302K views"
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+        }
+       }
+      ],
+      "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "VLPLueiqKflmfq_P3_FrAXr1ho82er7ouK3b",
+        "browseEndpointContextSupportedConfigs": {
+         "browseEndpointContextMusicConfig": {
+          "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+         }
+        }
+       }
+      },
+      "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+     }
+    },
+    {
+     "musicResponsiveListItemRenderer": {
+      "thumbnail": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://yt3.googleusercontent.com/FSq-4lpnQCoeNiZJGW9AKQMpON_vtCXQQ_I3tXVYjWcWgJrEwTA-C9DlV3XoKIKKH1Uckf44gw=s192",
+           "width": 192,
+           "height": 192
+          },
+          {
+           "url": "https://yt3.googleusercontent.com/FSq-4lpnQCoeNiZJGW9AKQMpON_vtCXQQ_I3tXVYjWcWgJrEwTA-C9DlV3XoKIKKH1Uckf44gw=s576",
+           "width": 576,
+           "height": 576
+          },
+          {
+           "url": "https://yt3.googleusercontent.com/FSq-4lpnQCoeNiZJGW9AKQMpON_vtCXQQ_I3tXVYjWcWgJrEwTA-C9DlV3XoKIKKH1Uckf44gw=s1200",
+           "width": 1200,
+           "height": 1200
+          }
+         ]
+        },
+        "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+        "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+       }
+      },
+      "flexColumns": [
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "Chill phonk"
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+        }
+       },
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "Joy Joy",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "UCSqLhsI_yywY4J8xkcjEDrg",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+               }
+              }
+             }
+            }
+           },
+           {
+            "text": " • "
+           },
+           {
+            "text": "2.3M views"
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+        }
+       }
+      ],
+      "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "VLPLobMoov2pwJRQckG20x0h-Km_vcFe1RDL",
+        "browseEndpointContextSupportedConfigs": {
+         "browseEndpointContextMusicConfig": {
+          "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+         }
+        }
+       }
+      },
+      "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+     }
+    }
+   ]
+  }
+ }
+}

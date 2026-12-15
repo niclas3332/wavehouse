@@ -53,11 +53,12 @@ type Album struct {
 	Title      string `json:"title"`
 	Artist     string `json:"artist"`
 	ArtistID   string `json:"artistId,omitempty"`
-	Kind       string `json:"kind"` // Album, Single, EP
+	Kind       string `json:"kind"` // Album, Single, EP, Playlist
 	Year       string `json:"year"`
 	Cover      string `json:"cover"`
 	URL        string `json:"url"`
 	PlaylistID string `json:"playlistId,omitempty"` // YouTube: playlist with the songs (import)
+	TrackCount int    `json:"trackCount,omitempty"` // 0 when unknown
 	// Locked: no song of the album can be added (empty, or all protected by
 	// DRM, preview only or blocked). Only known for SoundCloud.
 	Locked bool `json:"locked,omitempty"`
@@ -73,11 +74,15 @@ type Artist struct {
 	Detail  string `json:"detail,omitempty"` // location or genre
 }
 
-// Results of a search; only the asked kind is filled.
+// Results of a search; only the asked kind is filled. Playlists use the album
+// format with Kind "Playlist" and the author as Artist.
 type Results struct {
-	Songs   []Song   `json:"songs,omitempty"`
-	Albums  []Album  `json:"albums,omitempty"`
-	Artists []Artist `json:"artists,omitempty"`
+	Songs     []Song   `json:"songs,omitempty"`
+	Albums    []Album  `json:"albums,omitempty"`
+	Artists   []Artist `json:"artists,omitempty"`
+	Playlists []Album  `json:"playlists,omitempty"`
+	// Next is the page to ask for to get more results ("" when there are no more).
+	Next string `json:"next,omitempty"`
 }
 
 // ArtistPage is an artist with songs and releases.
@@ -97,7 +102,8 @@ type AlbumPage struct {
 const (
 	KindSongs   = "songs"
 	KindAlbums  = "albums"
-	KindArtists = "artists"
+	KindArtists   = "artists"
+	KindPlaylists = "playlists"
 )
 
 // ErrUnsupported is returned for a kind a service does not offer.
@@ -146,18 +152,51 @@ func remember[T any](s *Service, key string, load func() (T, error)) (T, error) 
 	return v, nil
 }
 
-// Search searches one service for songs, albums or artists.
-func (s *Service) Search(ctx context.Context, service, kind, query string) (*Results, error) {
+// Search searches one service for songs, albums, artists or playlists. page
+// is "" for the first page, else the Next of the page before.
+func (s *Service) Search(ctx context.Context, service, kind, query, page string) (*Results, error) {
 	query = strings.TrimSpace(query)
-	key := "search|" + service + "|" + kind + "|" + strings.ToLower(query)
+	key := "search|" + service + "|" + kind + "|" + strings.ToLower(query) + "|" + page
 	return remember(s, key, func() (*Results, error) {
 		switch service {
 		case media.YouTube:
-			return s.searchYouTube(ctx, kind, query)
+			return s.searchYouTube(ctx, kind, query, page)
 		case media.SoundCloud:
-			return s.searchSoundCloud(ctx, kind, query)
+			offset := 0
+			if page != "" {
+				n, err := strconv.Atoi(page)
+				if err != nil || n <= 0 || n > 10000 {
+					return nil, ErrInvalidID
+				}
+				offset = n
+			}
+			return s.searchSoundCloud(ctx, kind, query, offset)
 		case media.Bandcamp:
+			if kind == KindPlaylists {
+				return nil, ErrUnsupported
+			}
+			if page != "" { // Bandcamp's search has one page only
+				return &Results{}, nil
+			}
 			return s.searchBandcamp(ctx, kind, query)
+		}
+		return nil, ErrUnsupported
+	})
+}
+
+// PlaylistPage loads a playlist of a service (YouTube Music, SoundCloud).
+func (s *Service) PlaylistPage(ctx context.Context, service, id string) (*AlbumPage, error) {
+	return remember(s, "playlist|"+service+"|"+id, func() (*AlbumPage, error) {
+		switch service {
+		case media.YouTube:
+			return s.youtubePlaylist(ctx, id)
+		case media.SoundCloud:
+			p, err := s.soundcloudAlbum(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			p.Album.Kind = "Playlist"
+			return p, nil
 		}
 		return nil, ErrUnsupported
 	})
@@ -207,50 +246,96 @@ func youtubeAlbum(a ytmusic.Album, artistID string) Album {
 		URL: "https://music.youtube.com/browse/" + url.PathEscape(a.BrowseID)}
 }
 
-func (s *Service) searchYouTube(ctx context.Context, kind, q string) (*Results, error) {
+// page is a list of results and the token of the next page.
+type page[T any] struct {
+	list []T
+	next string
+}
+
+func ytPage[T any](load func() ([]T, string, error)) func() (page[T], error) {
+	return func() (page[T], error) {
+		list, next, err := load()
+		return page[T]{list, next}, err
+	}
+}
+
+func (s *Service) searchYouTube(ctx context.Context, kind, q, token string) (*Results, error) {
 	r := &Results{}
 	switch kind {
 	case KindSongs:
-		list, err := direct.Call(s.Direct, ctx, media.YouTube, "search songs", "yt-dlp", func() ([]ytmusic.Song, error) {
-			return s.Music.Songs(ctx, q, 20)
-		})
+		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search songs", "yt-dlp", ytPage(func() ([]ytmusic.Song, string, error) {
+			return s.Music.SongsPage(ctx, q, token)
+		}))
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			if token != "" {
+				return nil, err
+			}
 			return s.searchYouTubeYtDlp(ctx, q)
 		}
-		r.Songs = make([]Song, 0, len(list))
-		for _, x := range list {
+		r.Songs, r.Next = make([]Song, 0, len(p.list)), p.next
+		for _, x := range p.list {
 			r.Songs = append(r.Songs, youtubeSong(x))
 		}
 	case KindAlbums:
-		list, err := direct.Call(s.Direct, ctx, media.YouTube, "search albums", "", func() ([]ytmusic.Album, error) {
-			return s.Music.Albums(ctx, q, 20)
-		})
+		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search albums", "", ytPage(func() ([]ytmusic.Album, string, error) {
+			return s.Music.AlbumsPage(ctx, q, token)
+		}))
 		if err != nil {
 			return nil, err
 		}
-		r.Albums = make([]Album, 0, len(list))
-		for _, a := range list {
+		r.Albums, r.Next = make([]Album, 0, len(p.list)), p.next
+		for _, a := range p.list {
 			r.Albums = append(r.Albums, youtubeAlbum(a, ""))
 		}
 	case KindArtists:
-		list, err := direct.Call(s.Direct, ctx, media.YouTube, "search artists", "", func() ([]ytmusic.Artist, error) {
-			return s.Music.Artists(ctx, q, 12)
-		})
+		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search artists", "", ytPage(func() ([]ytmusic.Artist, string, error) {
+			return s.Music.ArtistsPage(ctx, q, token)
+		}))
 		if err != nil {
 			return nil, err
 		}
-		r.Artists = make([]Artist, 0, len(list))
-		for _, a := range list {
+		r.Artists, r.Next = make([]Artist, 0, len(p.list)), p.next
+		for _, a := range p.list {
 			r.Artists = append(r.Artists, Artist{Service: media.YouTube, ID: a.BrowseID, Name: a.Name, Cover: a.Thumbnail,
 				URL: "https://music.youtube.com/channel/" + url.PathEscape(a.BrowseID)})
+		}
+	case KindPlaylists:
+		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search playlists", "", ytPage(func() ([]ytmusic.Playlist, string, error) {
+			return s.Music.PlaylistsPage(ctx, q, token)
+		}))
+		if err != nil {
+			return nil, err
+		}
+		r.Playlists, r.Next = make([]Album, 0, len(p.list)), p.next
+		for _, x := range p.list {
+			r.Playlists = append(r.Playlists, youtubePlaylist(x))
 		}
 	default:
 		return nil, ErrUnsupported
 	}
 	return r, nil
+}
+
+func youtubePlaylist(p ytmusic.Playlist) Album {
+	return Album{Service: media.YouTube, ID: p.PlaylistID, Title: p.Title, Artist: p.Author, Kind: "Playlist", Cover: p.Thumbnail,
+		URL: "https://music.youtube.com/playlist?list=" + url.QueryEscape(p.PlaylistID), PlaylistID: p.PlaylistID, TrackCount: p.TrackCount}
+}
+
+func (s *Service) youtubePlaylist(ctx context.Context, id string) (*AlbumPage, error) {
+	p, err := direct.Call(s.Direct, ctx, media.YouTube, "playlist page", "", func() (*ytmusic.PlaylistPage, error) {
+		return s.Music.Playlist(ctx, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &AlbumPage{Album: youtubePlaylist(p.Playlist), Songs: []Song{}}
+	for _, x := range p.Songs {
+		out.Songs = append(out.Songs, youtubeSong(x))
+	}
+	return out, nil
 }
 
 // searchYouTubeYtDlp searches songs with yt-dlp (when the web API fails).
@@ -379,7 +464,7 @@ func soundcloudAlbum(p soundcloud.Playlist) Album {
 		artistID = p.User.Permalink
 	}
 	return Album{Service: media.SoundCloud, ID: strconv.FormatInt(p.ID, 10), Title: p.Title, Artist: p.User.Username,
-		ArtistID: artistID, Kind: kind, Year: p.Year(), Cover: p.Cover(), URL: p.PermalinkURL}
+		ArtistID: artistID, Kind: kind, Year: p.Year(), Cover: p.Cover(), URL: p.PermalinkURL, TrackCount: p.TrackCount}
 }
 
 // soundcloudAlbums converts sets and marks those without a song that can be
@@ -408,49 +493,94 @@ func soundcloudSong(i ytdlp.Info) (Song, bool) {
 		Preview: soundcloudPreview(ref.ID())}, true
 }
 
-func (s *Service) searchSoundCloud(ctx context.Context, kind, q string) (*Results, error) {
+// scPage is a page of a SoundCloud search.
+type scPage[T any] struct {
+	list []T
+	more bool
+}
+
+func scSearch[T any](load func() ([]T, bool, error)) func() (scPage[T], error) {
+	return func() (scPage[T], error) {
+		list, more, err := load()
+		return scPage[T]{list, more}, err
+	}
+}
+
+// scNext is the page after offset when there are more results.
+func scNext(offset, n int, more bool) string {
+	if !more {
+		return ""
+	}
+	return strconv.Itoa(offset + n)
+}
+
+func (s *Service) searchSoundCloud(ctx context.Context, kind, q string, offset int) (*Results, error) {
 	r := &Results{}
 	switch kind {
 	case KindSongs:
-		list, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search songs", "yt-dlp", func() ([]soundcloud.Track, error) {
-			return s.SoundCloud.SearchTracks(ctx, q, 30)
-		})
+		const n = 30
+		p, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search songs", "yt-dlp", scSearch(func() ([]soundcloud.Track, bool, error) {
+			return s.SoundCloud.SearchTracks(ctx, q, n, offset)
+		}))
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			if offset > 0 {
+				return nil, err
+			}
 			return s.searchSoundCloudYtDlp(ctx, kind, q)
 		}
-		r.Songs = []Song{}
-		for _, t := range list {
+		r.Songs, r.Next = []Song{}, scNext(offset, n, p.more)
+		for _, t := range p.list {
 			if song, ok := soundcloudTrack(t); ok {
 				r.Songs = append(r.Songs, song)
 			}
 		}
 	case KindArtists:
-		list, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search artists", "yt-dlp", func() ([]soundcloud.User, error) {
-			return s.SoundCloud.SearchUsers(ctx, q, 12)
-		})
+		const n = 20
+		p, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search artists", "yt-dlp", scSearch(func() ([]soundcloud.User, bool, error) {
+			return s.SoundCloud.SearchUsers(ctx, q, n, offset)
+		}))
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			if offset > 0 {
+				return nil, err
+			}
 			return s.searchSoundCloudYtDlp(ctx, kind, q)
 		}
-		r.Artists = []Artist{}
-		for _, u := range list {
+		r.Artists, r.Next = []Artist{}, scNext(offset, n, p.more)
+		for _, u := range p.list {
 			if soundcloudUserRe.MatchString(u.Permalink) {
 				r.Artists = append(r.Artists, soundcloudArtist(u))
 			}
 		}
 	case KindAlbums: // yt-dlp has no album search
-		list, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search albums", "", func() ([]soundcloud.Playlist, error) {
-			return s.SoundCloud.SearchAlbums(ctx, q, 20)
-		})
+		const n = 20
+		p, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search albums", "", scSearch(func() ([]soundcloud.Playlist, bool, error) {
+			return s.SoundCloud.SearchAlbums(ctx, q, n, offset)
+		}))
 		if err != nil {
 			return nil, err
 		}
-		r.Albums = s.soundcloudAlbums(ctx, list)
+		r.Albums, r.Next = s.soundcloudAlbums(ctx, p.list), scNext(offset, n, p.more)
+	case KindPlaylists:
+		// no check for songs that cannot be added: playlists mix many uploaders (one request per 50 songs)
+		const n = 20
+		p, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search playlists", "", scSearch(func() ([]soundcloud.Playlist, bool, error) {
+			return s.SoundCloud.SearchPlaylists(ctx, q, n, offset)
+		}))
+		if err != nil {
+			return nil, err
+		}
+		r.Playlists, r.Next = make([]Album, 0, len(p.list)), scNext(offset, n, p.more)
+		for _, x := range p.list {
+			a := soundcloudAlbum(x)
+			a.Kind = "Playlist"
+			r.Playlists = append(r.Playlists, a)
+		}
 	default:
 		return nil, ErrUnsupported
 	}
@@ -659,7 +789,8 @@ func (s *Service) MatchCandidates(ctx context.Context, service, q string, n int)
 	switch service {
 	case media.SoundCloud:
 		list, err := direct.Call(s.Direct, ctx, media.SoundCloud, "search songs (matching)", "yt-dlp", func() ([]soundcloud.Track, error) {
-			return s.SoundCloud.SearchTracks(ctx, q, n)
+			list, _, err := s.SoundCloud.SearchTracks(ctx, q, n, 0)
+			return list, err
 		})
 		if err != nil {
 			if ctx.Err() != nil {

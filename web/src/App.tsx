@@ -15,7 +15,7 @@ import { NotFound } from "./pages/NotFound";
 import { OfflinePage } from "./pages/Offline";
 import { PlaylistPage } from "./pages/Playlist";
 import { SearchPage } from "./pages/Search";
-import { CatalogAlbumPage, CatalogArtistPage } from "./pages/CatalogPages";
+import { CatalogAlbumPage, CatalogPlaylistPage, CatalogArtistPage } from "./pages/CatalogPages";
 import { SettingsPage } from "./pages/Settings";
 import { UploadPage } from "./pages/Upload";
 
@@ -62,6 +62,7 @@ export function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="catalog/artist/:service/:id" element={<CatalogArtistPage />} />
         <Route path="catalog/album/:service/:id" element={<CatalogAlbumPage />} />
+        <Route path="catalog/playlist/:service/:id" element={<CatalogPlaylistPage />} />
         <Route path="import" element={<ImportPage />} />
         <Route path="downloads" element={<Downloads />} />
         <Route path="upload" element={<UploadPage />} />

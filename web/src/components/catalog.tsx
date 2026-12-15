@@ -60,6 +60,7 @@ export const originURL = (id: string) => `/api/v1/tracks/${encodeURIComponent(id
 
 export const artistHref = (service: Service, id: string) => `/catalog/artist/${service}/${encodeURIComponent(id)}`;
 export const albumHref = (service: Service, id: string) => `/catalog/album/${service}/${encodeURIComponent(id)}`;
+export const playlistHref = (service: Service, id: string) => `/catalog/playlist/${service}/${encodeURIComponent(id)}`;
 
 /** The songs and albums to show (without those that cannot be added, when
  * the user hides them) and how many are hidden. */
@@ -250,12 +251,21 @@ export function AddSong({ song, state, compact }: { song: CatalogSong; state?: M
 
 export function AlbumCard({ album, showService }: { album: CatalogAlbum; showService?: boolean }) {
   const { t } = useTranslation();
+  const playlist = album.kind === "Playlist";
   return (
-    <Link to={albumHref(album.service, album.id)} className="group flex min-w-0 flex-col">
+    <Link
+      to={playlist ? playlistHref(album.service, album.id) : albumHref(album.service, album.id)}
+      className="group flex min-w-0 flex-col"
+    >
       <Cover src={album.cover || null} className="aspect-square w-full rounded-xl transition-transform group-hover:-translate-y-0.5" />
       <div className="mt-2 truncate font-semibold">{album.title}</div>
       <div className="truncate text-sm text-muted">
-        {[album.artist, album.kind && t(`catalog.kind.${album.kind}`, { defaultValue: album.kind }), album.year].filter(Boolean).join(" · ")}
+        {(playlist
+          ? [album.artist, album.trackCount ? t("track.count", { count: album.trackCount }) : t("catalog.kind.Playlist")]
+          : [album.artist, album.kind && t(`catalog.kind.${album.kind}`, { defaultValue: album.kind }), album.year]
+        )
+          .filter(Boolean)
+          .join(" · ")}
       </div>
       {showService && <ServiceBadge service={album.service} className="mt-1" />}
     </Link>

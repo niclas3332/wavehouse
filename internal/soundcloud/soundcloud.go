@@ -226,31 +226,37 @@ func (p *Playlist) Cover() string {
 // Large turns an image URL ("…-large.jpg", 100 px) into the 500 px variant.
 func Large(u string) string { return strings.Replace(u, "-large.", "-t500x500.", 1) }
 
-// SearchTracks searches tracks.
-func (c *Client) SearchTracks(ctx context.Context, q string, n int) ([]Track, error) {
-	var out struct {
-		Collection []Track `json:"collection"`
-	}
-	err := c.get(ctx, "/search/tracks", url.Values{"q": {q}, "limit": {strconv.Itoa(n)}}, &out)
-	return out.Collection, err
+// SearchTracks searches tracks: n results from offset on; more reports a next page.
+func (c *Client) SearchTracks(ctx context.Context, q string, n, offset int) (list []Track, more bool, err error) {
+	return search[Track](c, ctx, "/search/tracks", q, n, offset)
 }
 
-// SearchUsers searches accounts.
-func (c *Client) SearchUsers(ctx context.Context, q string, n int) ([]User, error) {
-	var out struct {
-		Collection []User `json:"collection"`
-	}
-	err := c.get(ctx, "/search/users", url.Values{"q": {q}, "limit": {strconv.Itoa(n)}}, &out)
-	return out.Collection, err
+// SearchUsers searches accounts (see SearchTracks).
+func (c *Client) SearchUsers(ctx context.Context, q string, n, offset int) (list []User, more bool, err error) {
+	return search[User](c, ctx, "/search/users", q, n, offset)
 }
 
-// SearchAlbums searches albums, EPs and singles.
-func (c *Client) SearchAlbums(ctx context.Context, q string, n int) ([]Playlist, error) {
+// SearchAlbums searches albums, EPs and singles (see SearchTracks).
+func (c *Client) SearchAlbums(ctx context.Context, q string, n, offset int) (list []Playlist, more bool, err error) {
+	return search[Playlist](c, ctx, "/search/albums", q, n, offset)
+}
+
+// SearchPlaylists searches playlists, not albums (see SearchTracks).
+func (c *Client) SearchPlaylists(ctx context.Context, q string, n, offset int) (list []Playlist, more bool, err error) {
+	return search[Playlist](c, ctx, "/search/playlists", q, n, offset)
+}
+
+func search[T any](c *Client, ctx context.Context, path, q string, n, offset int) ([]T, bool, error) {
 	var out struct {
-		Collection []Playlist `json:"collection"`
+		Collection []T    `json:"collection"`
+		NextHref   string `json:"next_href"`
 	}
-	err := c.get(ctx, "/search/albums", url.Values{"q": {q}, "limit": {strconv.Itoa(n)}}, &out)
-	return out.Collection, err
+	v := url.Values{"q": {q}, "limit": {strconv.Itoa(n)}}
+	if offset > 0 {
+		v.Set("offset", strconv.Itoa(offset))
+	}
+	err := c.get(ctx, path, v, &out)
+	return out.Collection, out.NextHref != "" && len(out.Collection) > 0, err
 }
 
 // User loads an account by its permalink (soundcloud.com/<permalink>).
