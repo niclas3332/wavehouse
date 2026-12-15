@@ -1,0 +1,22 @@
+**Deutsch** | [English](configuration.md)
+
+# Einstellungen
+
+Alle Einstellungen sind Umgebungsvariablen. Zuordnung, Downloads und Abgleich-Intervalle stellt der Admin in der App unter **Verwaltung** ein.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `DATABASE_URL` | – | PostgreSQL-Verbindung (Pflicht; `compose.yaml` setzt sie) |
+| `APP_SECRET` | – | Mindestens 32 Zeichen; verschlüsselt gespeicherte `cookies.txt`-Dateien und Quellen-Keys (Pflicht, aufbewahren) |
+| `BASE_URL` | – | Adresse, mit der du die App öffnest, z. B. `https://music.example.com` (https schaltet sichere Cookies an) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Erster Admin, wird angelegt, wenn es noch keinen Benutzer gibt |
+| `DATA_DIR` | `/app/data` | Cover, Playlist-Bilder, yt-dlp, Caches, temporäre Dateien |
+| `MEDIA_DIR` | `/app/media` | Audiodateien |
+| `DOWNLOAD_WORKERS` | `4` | Höchstzahl paralleler Downloads pro Dienst, die die Verwaltung einstellen kann |
+| `MAX_UPLOAD_MB` | `500` | Maximale Größe pro hochgeladener Datei |
+| `YTDLP_AUTO_UPDATE` | `true` | yt-dlp bei jedem Start aktualisieren |
+| `METRICS_TOKEN` | – | Schaltet `/metrics` für Prometheus mit `Authorization: Bearer <token>` an |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | – | Direkte Spotify-Quelle, siehe [Quellen](sources.de.md#spotify) |
+| `TELEMETRY` | aus | `true` sendet einmal am Tag einen anonymen Nutzungs-Ping, siehe [Telemetrie](telemetry.de.md) |
+| `TZ` | – | Zeitzone des Containers |
+| `HTTP_ADDR` | `:8080` | Adresse, auf der der Server lauscht |
