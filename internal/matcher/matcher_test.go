@@ -47,3 +47,29 @@ func TestRemixAllowedWhenTargetIsRemix(t *testing.T) {
 		t.Error("a remix must match when the target is that remix")
 	}
 }
+
+func TestQueryKeepsVersion(t *testing.T) {
+	cases := []struct{ title, artist, want string }{
+		{"The Perfect Phonk - Sped Up", "Lorean", "Lorean The Perfect Phonk Sped Up"},
+		{"Blinding Lights - Chromatics Remix", "The Weeknd", "The Weeknd Blinding Lights Chromatics Remix"},
+		{"Yesterday - Remastered 2009", "The Beatles", "The Beatles Yesterday"},
+		{"Song - From the Movie X", "Artist", "Artist Song"},
+	}
+	for _, c := range cases {
+		if got := Query(Target{Title: c.title, Artists: []string{c.artist}}); got != c.want {
+			t.Errorf("Query(%q) = %q, want %q", c.title, got, c.want)
+		}
+	}
+}
+
+func TestSpedUpMatchesSpedUp(t *testing.T) {
+	target := Target{Title: "The Perfect Phonk - Sped Up", Artists: []string{"Lorean"}, DurationMs: 137_552}
+	results := []ytdlp.Info{
+		{ID: "orig", Title: "The Perfect Phonk", Track: "The Perfect Phonk", Artists: []string{"Lorean"}, Duration: 187},
+		{ID: "sped", Title: "The Perfect Phonk (Sped Up)", Track: "The Perfect Phonk (Sped Up)", Artists: []string{"Lorean"}, Duration: 137},
+	}
+	best := Best(Rank(target, results, settings), settings)
+	if best == nil || best.Ref != "youtube:sped" {
+		t.Fatalf("best = %+v, want the sped up version", best)
+	}
+}

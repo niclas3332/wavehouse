@@ -283,7 +283,9 @@ func abs(v int) int {
 	return v
 }
 
-// Query builds the search text for a target.
+// Query builds the search text for a target. A " - …" addition is left out
+// ("- Remastered 2011"), except when it names a version ("- Sped Up",
+// "- Chromatics Remix"): without it the search finds only the original.
 func Query(t Target) string {
 	artist := ""
 	if len(t.Artists) > 0 {
@@ -292,6 +294,19 @@ func Query(t Target) string {
 	title := strings.TrimSpace(suffixRe.ReplaceAllString(t.Title, ""))
 	if title == "" {
 		title = t.Title
+	} else if suffix := suffixRe.FindString(t.Title); namesVersion(suffix) {
+		title += " " + strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(suffix), "-"))
 	}
 	return strings.TrimSpace(artist + " " + title)
+}
+
+// namesVersion tells whether s contains one of the unwanted words (a version).
+func namesVersion(s string) bool {
+	n := " " + normalize(s) + " "
+	for _, w := range unwanted {
+		if strings.Contains(n, " "+w+" ") {
+			return true
+		}
+	}
+	return false
 }
