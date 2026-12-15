@@ -263,11 +263,11 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
       >
         <RDialog.Root open={open} onOpenChange={setOpen}>
           <RDialog.Trigger
-            className="glass pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full text-ink"
+            className="glass pointer-events-auto relative flex size-11 cursor-pointer items-center justify-center rounded-full text-ink"
             aria-label={t("nav.menu")}
           >
-            <Menu className="size-[18px]" />
-            {!!badge && <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-accent" />}
+            <Menu className="size-6" />
+            {!!badge && <span className="absolute top-1 right-1 size-2.5 rounded-full bg-accent" />}
           </RDialog.Trigger>
           <RDialog.Portal>
             <RDialog.Overlay className="drawer-overlay fixed inset-0 z-50 bg-night/60 md:hidden" />
