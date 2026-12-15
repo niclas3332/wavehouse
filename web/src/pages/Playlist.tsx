@@ -199,13 +199,13 @@ export function PlaylistPage() {
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
   // phones: only the search field is hidden until the page is pulled down; the sort stays in its place
   const searchField = (
-            <div className="relative max-w-xs flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+            <div className="relative flex-1 md:max-w-xs">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-faint md:left-3 md:size-4" />
               <input
                 type="text"
                 role="searchbox"
                 enterKeyHint="search"
-                className="field rounded-full py-1.5 pr-8 pl-9"
+                className="field rounded-full py-2.5 pr-9 pl-10 md:py-1.5 md:pr-8 md:pl-9"
                 placeholder={t("playlist.searchIn")}
                 aria-label={t("playlist.searchIn")}
                 value={query}
@@ -213,7 +213,7 @@ export function PlaylistPage() {
                 onKeyDown={(e) => e.key === "Escape" && setQuery("")}
               />
               {query && (
-                <button className="icon-btn absolute top-1/2 right-0.5 size-7 -translate-y-1/2" aria-label={t("common.clear")} onClick={() => setQuery("")}>
+                <button className="icon-btn absolute top-1/2 right-1 size-8 -translate-y-1/2 md:right-0.5 md:size-7" aria-label={t("common.clear")} onClick={() => setQuery("")}>
                   <X className="size-3.5" />
                 </button>
               )}
