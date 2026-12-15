@@ -357,7 +357,7 @@ export function PlaylistPage() {
           api.deletePlaylist(p.id).then(
             () => {
               void qc.invalidateQueries({ queryKey: ["playlists"] });
-              nav("/playlists");
+              nav("/library?tab=playlists");
             },
             (e) => toastError(errorText(e)),
           )

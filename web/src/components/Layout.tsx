@@ -12,7 +12,6 @@ import {
   Menu,
   Plus,
   Search,
-  ListMusic,
   Settings,
   ShieldCheck,
   Upload,
@@ -20,12 +19,13 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "../api/client";
 import { useServerEvents } from "../lib/events";
 import { haptic } from "../lib/haptics";
 import { useOffline } from "../lib/offline";
 import { useUser } from "../lib/session";
+import { useTabs, type TabKey } from "../lib/tabs";
 import { AudioEngine } from "../player/AudioEngine";
 import { usePlayerSync } from "../player/sync";
 import { NowPlaying, PlayerBar } from "../player/Player";
@@ -56,9 +56,42 @@ export function Layout() {
   useEffect(() => {
     void loadOffline();
   }, [loadOffline]);
+  // phone tabs remember their last page and scroll position (lib/tabs)
   useEffect(() => {
-    scrollEl?.scrollTo({ top: 0 });
+    useTabs.getState().visit(loc.pathname, loc.search);
+  }, [loc.pathname, loc.search]);
+  useEffect(() => {
+    if (!scrollEl) return;
+    const y = restoreScroll;
+    restoreScroll = null;
+    scrollEl.scrollTo({ top: 0 });
+    if (!y) return;
+    // the page may still be loading its content: wait until it is long enough, at most 1.5 s
+    const until = performance.now() + 1500;
+    let frame = 0;
+    const tick = () => {
+      if (scrollEl.scrollHeight - scrollEl.clientHeight >= y || performance.now() > until) {
+        scrollEl.scrollTo({ top: y });
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   }, [loc.pathname, scrollEl]);
+  useEffect(() => {
+    if (!scrollEl) return;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => useTabs.getState().saveScroll(Math.round(scrollEl.scrollTop)));
+    };
+    scrollEl.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scrollEl.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [scrollEl]);
   // the player dock floats above the content: content and sidebar keep its height free
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [dockHeight, setDockHeight] = useState(0);
@@ -183,6 +216,9 @@ export function Layout() {
   );
 }
 
+/** Scroll position to restore after the next page change (a tap on a phone tab). */
+let restoreScroll: number | null = null;
+
 function SidebarPlaylists() {
   const { t } = useTranslation();
   const { data } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
@@ -277,7 +313,6 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
   };
   // no bar: only the menu button floats above the content, each on its own small glass; touches between them go to the page
   const links = [
-    { to: "/liked", label: t("nav.liked"), icon: Heart },
     { to: "/stats", label: t("nav.stats"), icon: ChartNoAxesColumn },
     { to: "/import", label: t("nav.import"), icon: Import },
     { to: "/upload", label: t("nav.upload"), icon: Upload },
@@ -291,7 +326,15 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
   const item = ({ isActive }: { isActive: boolean }) =>
     clsx("flex w-fit items-center gap-4 rounded-lg px-3 py-2.5 text-[17px] font-medium", isActive ? "text-ink" : "text-muted hover:text-ink");
   const entry = (n: { to: string; label: string; icon: typeof Home; badge?: number }) => (
-    <NavLink key={n.to} to={n.to} className={item} onClick={() => setOpen(false)}>
+    <NavLink
+      key={n.to}
+      to={n.to}
+      className={item}
+      onClick={() => {
+        useTabs.getState().leave(); // pages of the side menu belong to no tab
+        setOpen(false);
+      }}
+    >
       {({ isActive }) => (
         <>
           <n.icon className={clsx("size-5", isActive && "text-accent")} />
@@ -347,32 +390,48 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
 function MobileNav() {
   const { t } = useTranslation();
   const online = useOnline();
-  const items = [
-    { to: "/", label: t("nav.home"), icon: Home, end: true },
-    { to: "/search", label: t("nav.search"), icon: Search },
-    { to: "/library", label: t("nav.library"), icon: Library },
-    { to: "/playlists", label: t("nav.playlists"), icon: ListMusic },
+  const nav = useNavigate();
+  const loc = useLocation();
+  const { current, target } = useTabs();
+  useTabs((s) => s.urls); // the links follow the remembered pages
+  const items: { tab: TabKey; label: string; icon: typeof Home }[] = [
+    { tab: "home", label: t("nav.home"), icon: Home },
+    { tab: "search", label: t("nav.search"), icon: Search },
+    { tab: "library", label: t("nav.library"), icon: Library },
+    { tab: "liked", label: t("nav.liked"), icon: Heart },
   ];
   return (
     // full width, flush with the bottom edge, no border; frosted, so the content shows through only a little
     <nav className="grid grid-cols-4 bg-night/65 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden">
-      {items.map((n) => (
-        <NavLink
-          key={n.to}
-          to={n.to}
-          end={n.end}
-          className={({ isActive }) =>
-            clsx("relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium", isActive ? "text-ink" : "text-faint")
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <n.icon className={clsx("size-[22px]", isActive && "text-accent")} />
-              {n.label}
-            </>
-          )}
-        </NavLink>
-      ))}
+      {items.map((n) => {
+        const active = current === n.tab;
+        const to = target(n.tab);
+        return (
+          <Link
+            key={n.tab}
+            to={to.url}
+            aria-current={active ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              useTabs.getState().select(n.tab);
+              // tapping the active tab at its root again: only back to the top
+              if (to.url === loc.pathname + loc.search) {
+                document.querySelector("main")?.scrollTo({ top: to.scroll, behavior: "smooth" });
+                return;
+              }
+              restoreScroll = to.scroll;
+              nav(to.url);
+            }}
+            className={clsx(
+              "relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium",
+              active ? "text-ink" : "text-faint",
+            )}
+          >
+            <n.icon className={clsx("size-[22px]", active && "text-accent", active && n.tab === "liked" && "fill-current")} />
+            {n.label}
+          </Link>
+        );
+      })}
       {/* like Spotify: the offline notice sits below the tabs, the top edge is under the status bar */}
       {!online && <p className="col-span-4 pb-1 text-center text-[11px] font-semibold text-accent">{t("offline.banner")}</p>}
     </nav>

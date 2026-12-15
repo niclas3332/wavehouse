@@ -6,13 +6,15 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { TrackList } from "../components/TrackList";
 import { Cover, Empty, LoadError, Spinner, Tabs } from "../components/ui";
+import { PlaylistsTab } from "./Playlists";
 
-type Tab = "songs" | "albums" | "artists";
+type Tab = "playlists" | "songs" | "albums" | "artists";
+const TABS: Tab[] = ["playlists", "songs", "albums", "artists"];
 
 export function LibraryPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as Tab) || "songs";
+  const tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "playlists";
   const q = params.get("q") ?? "";
   const sort = params.get("sort") ?? "recent";
   const search = useDeferredValue(q.trim());
@@ -48,8 +50,9 @@ export function LibraryPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Tabs<Tab>
           value={tab}
-          onChange={(v) => update("tab", v === "songs" ? "" : v)}
+          onChange={(v) => update("tab", v === "playlists" ? "" : v)}
           items={[
+            { value: "playlists", label: t("nav.playlists") },
             { value: "songs", label: t("library.songs") },
             { value: "albums", label: t("library.albums") },
             { value: "artists", label: t("library.artists") },
@@ -70,6 +73,7 @@ export function LibraryPage() {
           </select>
         )}
       </div>
+      {tab === "playlists" && <PlaylistsTab search={search} />}
       {tab === "songs" && <Songs search={search} sort={sort} />}
       {tab === "albums" && <Albums search={search} />}
       {tab === "artists" && <Artists search={search} />}
@@ -99,7 +103,7 @@ function Songs({ search, sort }: { search: string; sort: string }) {
   return (
     <>
       <p className="mb-2 text-sm text-muted">{t("track.count", { count: data.total })}</p>
-      <TrackList rows={data.tracks.map((tr) => ({ key: tr.id, track: tr }))} context={{ label: t("nav.library"), href: "/library" }} />
+      <TrackList rows={data.tracks.map((tr) => ({ key: tr.id, track: tr }))} context={{ label: t("nav.library"), href: "/library?tab=songs" }} />
     </>
   );
 }

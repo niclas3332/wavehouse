@@ -14,7 +14,6 @@ import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { OfflinePage } from "./pages/Offline";
 import { PlaylistPage } from "./pages/Playlist";
-import { Playlists } from "./pages/Playlists";
 import { SearchPage } from "./pages/Search";
 import { CatalogAlbumPage, CatalogArtistPage } from "./pages/CatalogPages";
 import { SettingsPage } from "./pages/Settings";
@@ -56,7 +55,7 @@ export function App() {
         <Route path="library" element={<LibraryPage />} />
         <Route path="liked" element={<Liked />} />
         <Route path="stats" element={<StatsPage />} />
-        <Route path="playlists" element={<Playlists />} />
+        <Route path="playlists" element={<Navigate to="/library?tab=playlists" replace />} />
         <Route path="playlist/:id" element={<PlaylistPage />} />
         <Route path="album" element={<Collection kind="album" />} />
         <Route path="artist" element={<Collection kind="artist" />} />

@@ -65,7 +65,7 @@ export function Home() {
         <section className="mt-8">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-xl font-bold">{t("nav.playlists")}</h2>
-            <Link to="/playlists" className="text-sm font-semibold text-muted hover:text-ink">
+            <Link to="/library?tab=playlists" className="text-sm font-semibold text-muted hover:text-ink">
               {t("common.showAll")}
             </Link>
           </div>
@@ -82,7 +82,7 @@ export function Home() {
           <h2 className="mb-2 text-xl font-bold">{t("home.recent")}</h2>
           <TrackList
             rows={recent.tracks.map((tr) => ({ key: tr.id, track: tr }))}
-            context={{ label: t("home.recent"), href: "/library" }}
+            context={{ label: t("home.recent"), href: "/library?tab=songs" }}
           />
         </section>
       )}

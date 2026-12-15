@@ -138,7 +138,7 @@ function LibraryHits({ term }: { term: string }) {
       <h2 className="mb-3 text-xl font-bold">{t("catalog.inYourLibrary")}</h2>
       <TrackList
         rows={data.tracks.map((tr) => ({ key: tr.id, track: tr }))}
-        context={{ label: t("nav.library"), href: `/library?q=${encodeURIComponent(term)}` }}
+        context={{ label: t("nav.library"), href: `/library?tab=songs&q=${encodeURIComponent(term)}` }}
       />
     </section>
   );
