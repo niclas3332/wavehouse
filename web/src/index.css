@@ -36,6 +36,10 @@
   body {
     overscroll-behavior: none;
   }
+  /* no zoom on a double tap (taps also react without delay) */
+  html {
+    touch-action: manipulation;
+  }
   h1,
   h2,
   h3 {
