@@ -11,6 +11,8 @@ import { PlaylistTile } from "./Home";
 export function PlaylistsTab({ search }: { search: string }) {
   const { t } = useTranslation();
   const { data, error } = useQuery({ queryKey: ["playlists"], queryFn: api.playlists });
+  // the liked songs are a playlist too: no "no playlists" note when there are some
+  const { data: liked } = useQuery({ queryKey: ["tracks", "liked", "count"], queryFn: () => api.tracks({ liked: true, limit: 1 }) });
   const dialogs = useDialogs((s) => s.set);
   const q = search.toLowerCase();
   const list = (data ?? []).filter((p) => !q || p.name.toLowerCase().includes(q));
@@ -21,17 +23,19 @@ export function PlaylistsTab({ search }: { search: string }) {
           <LoadError error={error} />
         </div>
       )}
-      {data?.length === 0 && (
-        <Empty
-          icon={<Import className="size-7" />}
-          title={t("playlist.emptyTitle")}
-          text={t("playlist.emptyText")}
-          action={
-            <Link to="/import" className="btn btn-primary">
-              {t("nav.import")}
-            </Link>
-          }
-        />
+      {data?.length === 0 && liked?.total === 0 && (
+        <div className="mb-6">
+          <Empty
+            icon={<Import className="size-7" />}
+            title={t("playlist.emptyTitle")}
+            text={t("playlist.emptyText")}
+            action={
+              <Link to="/import" className="btn btn-primary">
+                {t("nav.import")}
+              </Link>
+            }
+          />
+        </div>
       )}
       {data && data.length > 0 && q && list.length === 0 && (
         <p className="mb-4 text-sm text-muted">{t("library.noResults", { q: search })}</p>
