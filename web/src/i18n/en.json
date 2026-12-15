@@ -348,6 +348,7 @@
     "score": "Match score (0–100)",
     "openYoutube": "Open on YouTube Music",
     "failedEmptyTitle": "No failed downloads",
+    "changeSource": "Change source",
     "cookiesHint": "YouTube blocked the download. A current cookies.txt in the settings usually helps.",
     "doneEmpty": "Nothing downloaded yet.",
     "quality": "Quality",

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleCheck, ExternalLink, RotateCcw, Search, SkipForward } from "lucide-react";
+import { ArrowLeftRight, CircleCheck, ExternalLink, RotateCcw, Search, SkipForward } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -139,10 +139,6 @@ function ReviewList({ items }: { items?: ExternalItem[] }) {
 function ReviewCard({ it }: { it: ExternalItem }) {
   const { t } = useTranslation();
   const a = useItemActions();
-  const [q, setQ] = useState("");
-  const [manual, setManual] = useState("");
-  const search = useMutation({ mutationFn: () => api.itemSearch(it.id, q.trim()), onError: (e) => toastError(errorText(e)) });
-  const candidates = search.data ?? it.candidates;
   return (
     <article className="panel max-md:p-3">
       <div className="flex items-center gap-3">
@@ -156,6 +152,21 @@ function ReviewCard({ it }: { it: ExternalItem }) {
           <SkipForward className="size-4" /> <span className="max-md:hidden">{t("downloads.skip")}</span>
         </button>
       </div>
+      <SourcePicker it={it} />
+    </article>
+  );
+}
+
+/** Candidates, a new search and a pasted URL: picks the song to download for an item. */
+function SourcePicker({ it }: { it: ExternalItem }) {
+  const { t } = useTranslation();
+  const a = useItemActions();
+  const [q, setQ] = useState("");
+  const [manual, setManual] = useState("");
+  const search = useMutation({ mutationFn: () => api.itemSearch(it.id, q.trim()), onError: (e) => toastError(errorText(e)) });
+  const candidates = search.data ?? it.candidates;
+  return (
+    <>
       <ul className="mt-4 space-y-1 max-md:mt-3">
         {candidates.length === 0 && <li className="text-sm text-muted">{t("downloads.noCandidates")}</li>}
         {candidates.map((c) => (
@@ -201,7 +212,7 @@ function ReviewCard({ it }: { it: ExternalItem }) {
           </button>
         </form>
       </div>
-    </article>
+    </>
   );
 }
 
@@ -284,43 +295,64 @@ function FailedList({ items }: { items?: ExternalItem[] }) {
   const { t } = useTranslation();
   const a = useItemActions();
   if (!items) return <Spinner className="text-accent" />;
-  if (items.length === 0)
-        return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.failedEmptyTitle")} />;
-      return (
-        <>
-        <div className="mb-3 flex justify-end">
-          <button className="btn btn-outline py-1.5 text-sm" disabled={a.retryAll.isPending} onClick={() => a.retryAll.mutate()}>
-            {a.retryAll.isPending ? <Spinner /> : <RotateCcw className="size-4" />} {t("downloads.retryAll", { count: items.length })}
-          </button>
+  if (items.length === 0) return <Empty icon={<CircleCheck className="size-7" />} title={t("downloads.failedEmptyTitle")} />;
+  return (
+    <>
+      <div className="mb-3 flex justify-end">
+        <button className="btn btn-outline py-1.5 text-sm" disabled={a.retryAll.isPending} onClick={() => a.retryAll.mutate()}>
+          {a.retryAll.isPending ? <Spinner /> : <RotateCcw className="size-4" />} {t("downloads.retryAll", { count: items.length })}
+        </button>
+      </div>
+      <ul className="space-y-1">
+        {items.map((it) => (
+          <FailedRow key={it.id} it={it} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function FailedRow({ it }: { it: ExternalItem }) {
+  const { t } = useTranslation();
+  const a = useItemActions();
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="rounded-xl bg-surface px-3 py-2">
+      <div className="flex items-center gap-3 md:flex-wrap">
+        <ItemHead it={it} />
+        <button
+          className={clsx("btn py-1 max-md:px-2.5", open ? "btn-primary" : "btn-outline")}
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={t("downloads.changeSource")}
+        >
+          <ArrowLeftRight className="size-4" /> <span className="max-md:hidden">{t("downloads.changeSource")}</span>
+        </button>
+        <button
+          className="btn btn-outline py-1 max-md:px-2.5"
+          onClick={() => a.retry.mutate(it.id)}
+          disabled={a.retry.isPending}
+          aria-label={t("common.retry")}
+        >
+          <RotateCcw className="size-4" /> <span className="max-md:hidden">{t("common.retry")}</span>
+        </button>
+        <button className="icon-btn" aria-label={t("downloads.skip")} onClick={() => a.skip.mutate(it.id)}>
+          <SkipForward className="size-4" />
+        </button>
+      </div>
+      {it.status === "cancelled" ? (
+        <p className="mt-1 text-xs text-muted">{t("downloads.cancelled")}</p>
+      ) : (
+        <p className="mt-1 text-xs break-words text-coral">{it.error}</p>
+      )}
+      {/403|Sign in|bot/i.test(it.error) && <p className="mt-1 text-xs text-muted">{t("downloads.cookiesHint")}</p>}
+      {open && (
+        <div className="mb-1">
+          <SourcePicker it={it} />
         </div>
-        <ul className="space-y-1">
-      {items.map((it) => (
-        <li key={it.id} className="rounded-xl bg-surface px-3 py-2">
-          <div className="flex items-center gap-3 md:flex-wrap">
-            <ItemHead it={it} />
-            <button
-              className="btn btn-outline py-1 max-md:px-2.5"
-              onClick={() => a.retry.mutate(it.id)}
-              disabled={a.retry.isPending}
-              aria-label={t("common.retry")}
-            >
-              <RotateCcw className="size-4" /> <span className="max-md:hidden">{t("common.retry")}</span>
-            </button>
-            <button className="icon-btn" aria-label={t("downloads.skip")} onClick={() => a.skip.mutate(it.id)}>
-              <SkipForward className="size-4" />
-            </button>
-          </div>
-                    {it.status === "cancelled" ? (
-                      <p className="mt-1 text-xs text-muted">{t("downloads.cancelled")}</p>
-                    ) : (
-                      <p className="mt-1 text-xs break-words text-coral">{it.error}</p>
-                    )}
-                    {/403|Sign in|bot/i.test(it.error) && <p className="mt-1 text-xs text-muted">{t("downloads.cookiesHint")}</p>}
-                  </li>
-                ))}
-              </ul>
-              </>
-            );
+      )}
+    </li>
+  );
 }
 
 function DoneList({ items }: { items?: ExternalItem[] }) {
