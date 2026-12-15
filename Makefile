@@ -13,4 +13,4 @@ test:
 
 # amd64 image, as on Unraid
 image:
-	docker buildx build --platform linux/amd64 --load -t wavehouse:amd64 .
+	docker buildx build --platform linux/amd64 -f deploy/docker/Dockerfile --load -t wavehouse:amd64 .

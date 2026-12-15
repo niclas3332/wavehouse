@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>wavehouse</Name>
+  <Repository>ghcr.io/niclas3332/wavehouse:latest</Repository>
+  <Registry>https://github.com/niclas3332/wavehouse/pkgs/container/wavehouse</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/niclas3332/wavehouse/issues</Support>
+  <Project>https://github.com/niclas3332/wavehouse</Project>
+  <ReadMe>https://github.com/niclas3332/wavehouse#readme</ReadMe>
+  <Overview>Self-hosted music library in the style of a streaming app. wavehouse downloads the songs of your playlists from YouTube Music, SoundCloud and Bandcamp, removes silence, stores them as M4A and plays them in the browser or as an installed app, also offline.[br][br]
+Sources: YouTube playlists, the playlists and liked songs of a YourSpotify-MCP server, a direct Spotify login, single songs from the search, and your own files.[br][br]
+Requirements: a PostgreSQL database (16 or newer, e.g. the official postgres container). Full guide: see the README.</Overview>
+  <Category>MediaApp:Music MediaServer:Music</Category>
+  <WebUI>http://[IP]:[PORT:8080]</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/niclas3332/wavehouse/main/deploy/unraid/wavehouse.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/niclas3332/wavehouse/main/web/public/icons/icon-512.png</Icon>
+  <ExtraParams>--stop-timeout=30</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Requires>A PostgreSQL database (16 or newer).</Requires>
+  <Config Name="Web UI port" Target="8080" Default="8080" Mode="tcp" Description="Port of the web UI" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Base URL" Target="BASE_URL" Default="" Mode="" Description="URL you open the app with, without a slash at the end, e.g. https://music.example.com or http://192.168.1.10:8080. https enables secure cookies." Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="Database URL" Target="DATABASE_URL" Default="" Mode="" Description="PostgreSQL connection, e.g. postgres://wavehouse:PASSWORD@192.168.1.10:5432/wavehouse?sslmode=disable" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="App secret" Target="APP_SECRET" Default="" Mode="" Description="At least 32 random characters (openssl rand -hex 32). Encrypts stored cookies.txt files and source keys: keep it, a new one makes them unreadable." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="Admin username" Target="ADMIN_USERNAME" Default="admin" Mode="" Description="First admin, created only when no user exists yet" Type="Variable" Display="always" Required="true" Mask="false">admin</Config>
+  <Config Name="Admin password" Target="ADMIN_PASSWORD" Default="" Mode="" Description="Password of the first admin" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="Music" Target="/app/media" Default="/mnt/user/wavehouse/media" Mode="rw" Description="Audio files. Put it on a share with space." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/wavehouse/media</Config>
+  <Config Name="App data" Target="/app/data" Default="/mnt/user/appdata/wavehouse" Mode="rw" Description="Covers, playlist pictures, yt-dlp, caches and temporary files" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/wavehouse</Config>
+  <Config Name="Time zone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Time zone of the container" Type="Variable" Display="always" Required="false" Mask="false">Europe/Berlin</Config>
+  <Config Name="Telemetry" Target="TELEMETRY" Default="true" Mode="" Description="Anonymous usage ping once a day to tracked.niclas.xyz, so the author can see how many installations exist: random id, version, CPU architecture and three yes/no values (library has songs, plays in the last 7 days, downloads in the last 7 days). Set to false or remove this variable to turn it off. Details: docs/telemetry.md." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="Download workers" Target="DOWNLOAD_WORKERS" Default="4" Mode="" Description="Most parallel downloads per service the admin page can set" Type="Variable" Display="advanced" Required="false" Mask="false">4</Config>
+  <Config Name="Max upload size" Target="MAX_UPLOAD_MB" Default="500" Mode="" Description="Maximum size per uploaded file in MB" Type="Variable" Display="advanced" Required="false" Mask="false">500</Config>
+  <Config Name="Metrics token" Target="METRICS_TOKEN" Default="" Mode="" Description="Optional: enables /metrics for Prometheus with Authorization: Bearer TOKEN" Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="Spotify client ID" Target="SPOTIFY_CLIENT_ID" Default="" Mode="" Description="Optional: direct Spotify source with your own app from developer.spotify.com, redirect URI BASE_URL/api/v1/sources/spotify/callback" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Spotify client secret" Target="SPOTIFY_CLIENT_SECRET" Default="" Mode="" Description="Optional: secret of the Spotify app" Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

@@ -1,0 +1,50 @@
+# wavehouse with everything it needs: the app and PostgreSQL.
+#
+#   1. cp .env.example .env   and fill in the values
+#   2. docker compose up -d
+#   3. open BASE_URL in the browser and log in with ADMIN_USERNAME / ADMIN_PASSWORD
+#
+# Update: docker compose pull && docker compose up -d
+# The database lives in the volume "db-data"; the app creates its tables itself.
+# Songs are stored in ./media, covers, yt-dlp and caches in ./data.
+
+name: wavehouse
+
+services:
+  app:
+    image: ghcr.io/niclas3332/wavehouse:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:8080"
+    # All optional settings from .env (DOWNLOAD_WORKERS, METRICS_TOKEN, ...).
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://wavehouse:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/wavehouse?sslmode=disable
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
+      BASE_URL: ${BASE_URL:?set BASE_URL in .env}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data:/app/data
+      - ./media:/app/media
+    stop_grace_period: 30s
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wavehouse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: wavehouse
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wavehouse -d wavehouse"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

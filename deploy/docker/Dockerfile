@@ -1,4 +1,7 @@
 # syntax=docker/dockerfile:1
+#
+# wavehouse image (app only; PostgreSQL is external or comes from compose.yaml).
+# Build: docker buildx build --platform linux/amd64 -f deploy/docker/Dockerfile -t wavehouse .
 
 # 1) web UI
 FROM node:22-trixie-slim AS web
