@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { coverUrl, streamUrl } from "../api/client";
 import { useOffline } from "../lib/offline";
 import { flushPlays, PlaySession } from "../lib/plays";
+import { watchAirPlay } from "./airplay";
 import { attachLevels } from "./levels";
 import { currentTrack, usePlayer } from "./store";
 import { isOutput, useConnect } from "./sync";
@@ -40,6 +41,9 @@ export function AudioEngine() {
         document.removeEventListener("visibilitychange", onHide);
       };
     }, []);
+
+    // AirPlay (Safari only): available devices and whether the sound plays on one
+    useEffect(() => (ref.current ? watchAirPlay(ref.current) : undefined), []);
 
     // another song: the listening of the previous one ends
     useEffect(() => {
@@ -126,6 +130,7 @@ export function AudioEngine() {
     <audio
       ref={ref}
       preload="auto"
+      x-webkit-airplay="allow"
       onTimeUpdate={(e) => {
                 const a = e.currentTarget;
                 // still the previous song (the new one is not loaded yet)

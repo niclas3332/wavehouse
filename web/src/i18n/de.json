@@ -629,6 +629,9 @@
     "playingOn": "Wird auf {{name}} abgespielt",
     "none": "Öffne wavehouse auf einem anderen Gerät, um dort abzuspielen.",
     "solo": "Unabhängig abspielen",
+    "airplay": "AirPlay",
+    "airplayHint": "Auf einem Lautsprecher oder Apple TV abspielen",
+    "airplayOn": "Läuft über AirPlay",
     "soloHint": "Dieses Gerät spielt für sich. Deine anderen Geräte sehen und steuern es nicht."
   },
   "lyrics": {

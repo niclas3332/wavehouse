@@ -26,7 +26,7 @@ import { duration, quality, bpmText } from "../lib/format";
 import { LyricsView } from "./Lyrics";
 import type { Track } from "../api/types";
 import { haptic } from "../lib/haptics";
-import { DeviceMenu, RemoteLine } from "./Devices";
+import { AirPlayButton, DeviceMenu, RemoteLine } from "./Devices";
 import { SwipeCover } from "./SwipeCover";
 import { currentTrack, usePlayer } from "./store";
 import { remoteDevice, setRemoteVolume, useConnect } from "./sync";
@@ -222,6 +222,7 @@ export function PlayerBar() {
           <SeekRow />
         </div>
                                 <div className="flex w-[30%] items-center justify-end gap-1">
+                                  <AirPlayButton />
                                   <DeviceMenu />
                                   <button
                     className="icon-btn"
@@ -562,6 +563,7 @@ export function NowPlaying() {
         </div>
                 <div className="flex flex-col items-end gap-1">
                   <div className="flex items-center gap-1">
+                    <AirPlayButton />
                     <DeviceMenu />
                     <Volume />
                   </div>

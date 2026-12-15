@@ -1,10 +1,13 @@
 import { create } from "zustand";
+import { useAirPlay } from "./airplay";
 
 /*
  * Levels of the sound for the equalizer bars: lows, mids and highs of the
  * <audio> element, measured with the Web Audio API.
  * Not on iPhone/iPad: there audio that runs through Web Audio stops when the
  * screen locks; the bars then keep their plain animation.
+ * Not while AirPlay devices are in reach (Safari on macOS): audio that runs
+ * through Web Audio would stay on this device instead of going to AirPlay.
  */
 
 const ios =
@@ -29,7 +32,8 @@ const BANDS: [number, number][] = [
  * so it is only connected once the context runs.
  */
 export async function attachLevels(el: HTMLAudioElement) {
-  if (ios || attached === el || typeof AudioContext === "undefined") return;
+  const airplay = useAirPlay.getState();
+  if (ios || airplay.available || airplay.active || attached === el || typeof AudioContext === "undefined") return;
   try {
     ctx ??= new AudioContext();
     if (ctx.state !== "running") await ctx.resume();

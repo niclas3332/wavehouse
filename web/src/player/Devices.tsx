@@ -1,9 +1,10 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
-import { Check, Laptop, MonitorSpeaker, Smartphone, Tablet, Volume2, X } from "lucide-react";
+import { Airplay, Check, Laptop, MonitorSpeaker, Smartphone, Tablet, Volume2, X } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { Device } from "../api/types";
+import { showAirPlay, useAirPlay } from "./airplay";
 import { deviceId, remoteDevice, setSolo, transferTo, useConnect } from "./sync";
 
 /** Name of a device as the user reads it, e.g. "Chrome on macOS". */
@@ -24,6 +25,7 @@ export function DeviceMenu({ big }: { big?: boolean }) {
   const devices = useConnect((c) => c.devices);
   const active = useConnect((c) => c.active);
   const remote = useConnect(remoteDevice);
+  const airplay = useAirPlay();
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
     // this device first
     const list = [...devices.filter((d) => d.id === deviceId), ...devices.filter((d) => d.id !== deviceId)];
@@ -78,6 +80,18 @@ export function DeviceMenu({ big }: { big?: boolean }) {
               <Menu.Separator className="my-1 h-px bg-line" />
             </>
           )}
+          {airplay.available && (
+            <>
+              <Menu.Item className={clsx(item, airplay.active && "text-accent")} onSelect={showAirPlay}>
+                <Airplay className={clsx("size-5 shrink-0", airplay.active ? "text-accent" : "text-muted")} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{t("devices.airplay")}</span>
+                  <span className="block text-xs text-muted">{t(airplay.active ? "devices.airplayOn" : "devices.airplayHint")}</span>
+                </span>
+              </Menu.Item>
+              <Menu.Separator className="my-1 h-px bg-line" />
+            </>
+          )}
           <Menu.CheckboxItem className={clsx(item, "items-start")} checked={solo} onCheckedChange={(v) => void setSolo(v)}>
             <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border border-line">
               <Menu.ItemIndicator>
@@ -92,6 +106,23 @@ export function DeviceMenu({ big }: { big?: boolean }) {
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+/** AirPlay button next to the devices (desktop); hidden without AirPlay devices. */
+export function AirPlayButton() {
+  const { t } = useTranslation();
+  const airplay = useAirPlay();
+  if (!airplay.available) return null;
+  return (
+    <button
+      className={clsx("icon-btn", airplay.active && "text-accent hover:text-accent")}
+      aria-label={t("devices.airplay")}
+      title={t(airplay.active ? "devices.airplayOn" : "devices.airplayHint")}
+      onClick={showAirPlay}
+    >
+      <Airplay className="size-4" />
+    </button>
   );
 }
 
