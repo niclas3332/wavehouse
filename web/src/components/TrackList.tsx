@@ -340,7 +340,8 @@ interface Props {
 
   return (
         <>
-        <div ref={listRef} role="list" style={{ height: v.getTotalSize(), position: "relative" }}>
+        {/* phones: the rows reach into the page margin, so their content lines up with the page and the margin is not doubled */}
+        <div ref={listRef} role="list" className="max-md:-mx-2" style={{ height: v.getTotalSize(), position: "relative" }}>
           {v.getVirtualItems().map((item) => {
             const row = rows[item.index];
             const t = row.track;
@@ -453,7 +454,7 @@ interface Props {
                                                                     </span>
                                 </span>
                                                 {!selecting && <LikeButton track={t} />}
-                                                <span className="w-11 text-right text-sm text-muted tabular-nums">{duration(t.durationMs)}</span>
+                                                <span className="w-11 text-right text-sm text-muted tabular-nums max-md:hidden">{duration(t.durationMs)}</span>
                                                 {selecting ? (
                                                   <span className="w-9 shrink-0" />
                                                 ) : (

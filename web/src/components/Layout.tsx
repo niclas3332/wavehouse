@@ -64,7 +64,7 @@ export function Layout() {
     ro.observe(dock);
     return () => ro.disconnect();
   }, [dock]);
-  // phone: the header stays above the scroll area (no bounce with the content when pulled past the top)
+  // phone: the floating icons at the top stay above the scroll area; the content starts below them
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   useEffect(() => {
@@ -150,7 +150,7 @@ export function Layout() {
                     <ScrollContext.Provider value={scrollEl}>
                       <DockContext.Provider value={dockHeight}>
                         <div
-                          className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8"
+                          className="mx-auto max-w-6xl px-3 pt-4 md:px-8 md:pt-8"
                           style={{
                             paddingBottom: dockHeight + 40,
                             paddingTop: headerHeight ? headerHeight + 16 : undefined,
@@ -221,31 +221,39 @@ function SidebarPlaylists() {
 
 function MobileHeader({ onElement }: { onElement: (el: HTMLElement | null) => void }) {
   const { t } = useTranslation();
+  // no bar: logo and icons float above the content, each on its own small glass; touches between them go to the page
+  const icon = "glass flex size-9 items-center justify-center rounded-full text-ink";
+  const links = [
+    { to: "/stats", label: t("nav.stats"), icon: ChartNoAxesColumn },
+    { to: "/import", label: t("nav.import"), icon: Import },
+    { to: "/upload", label: t("nav.upload"), icon: Upload },
+    { to: "/offline", label: t("nav.offline"), icon: WifiOff },
+    { to: "/settings", label: t("nav.settings"), icon: Settings },
+  ];
   return (
-    // fixed above the scroll area; its glass also covers the iPhone status bar, the content starts below it
-    <div
-      ref={onElement}
-      className="glass absolute inset-x-0 top-0 z-30 flex touch-none items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:hidden"
-    >
-      <Brand />
-      <div className="flex">
-                <NavLink to="/stats" className="icon-btn" aria-label={t("nav.stats")}>
-                  <ChartNoAxesColumn className="size-5" />
-                </NavLink>
-                <NavLink to="/import" className="icon-btn" aria-label={t("nav.import")}>
-                  <Import className="size-5" />
-                </NavLink>
-        <NavLink to="/upload" className="icon-btn" aria-label={t("nav.upload")}>
-          <Upload className="size-5" />
+    <>
+      {/* only behind the iPhone status bar, so the clock stays readable over the content */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-gradient-to-b from-night/90 to-night/0 md:hidden"
+      />
+      <div
+        ref={onElement}
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-1 md:hidden"
+      >
+        <NavLink to="/" className="glass pointer-events-auto flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5" aria-label={t("nav.home")}>
+          <img src="/icons/icon.svg" alt="" className="size-7" />
+          <span className="font-display text-base font-extrabold tracking-tight">wavehouse</span>
         </NavLink>
-        <NavLink to="/offline" className="icon-btn" aria-label={t("nav.offline")}>
-          <WifiOff className="size-5" />
-        </NavLink>
-        <NavLink to="/settings" className="icon-btn" aria-label={t("nav.settings")}>
-          <Settings className="size-5" />
-        </NavLink>
+        <div className="pointer-events-auto flex gap-1.5">
+          {links.map((l) => (
+            <NavLink key={l.to} to={l.to} className={icon} aria-label={l.label}>
+              <l.icon className="size-[18px]" />
+            </NavLink>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
