@@ -1,17 +1,18 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUp, Check, MoreHorizontal, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import type { PendingItem, PlaylistItem } from "../api/types";
 import { CollectionHeader, MosaicCover } from "../components/CollectionHeader";
 import { LimitPicker } from "../components/LimitPicker";
-import { TrackList, type Row } from "../components/TrackList";
+import { ScrollContext, TrackList, type Row } from "../components/TrackList";
 import { Confirm, Dialog, Spinner, StatusDot } from "../components/ui";
 import { errorText } from "../i18n";
 import { dateTime, duration } from "../lib/format";
+import { haptic } from "../lib/haptics";
 import { toast, toastError } from "../lib/toast";
 import { NotFound } from "./NotFound";
 
@@ -103,7 +104,33 @@ export function PlaylistPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useSort(id);
-  useEffect(() => setQuery(""), [id]);
+  // phones: search and sort are hidden until the page is pulled down at the top, like Spotify
+  const [find, setFind] = useState(false);
+  useEffect(() => {
+    setQuery("");
+    setFind(false);
+  }, [id]);
+  const scrollEl = useContext(ScrollContext);
+  useEffect(() => {
+    if (!scrollEl || find) return;
+    let y0: number | null = null;
+    const start = (e: TouchEvent) => {
+      y0 = scrollEl.scrollTop <= 0 ? e.touches[0].clientY : null;
+    };
+    const move = (e: TouchEvent) => {
+      if (y0 !== null && e.touches[0].clientY - y0 > 60) {
+        y0 = null;
+        haptic();
+        setFind(true);
+      }
+    };
+    scrollEl.addEventListener("touchstart", start, { passive: true });
+    scrollEl.addEventListener("touchmove", move, { passive: true });
+    return () => {
+      scrollEl.removeEventListener("touchstart", start);
+      scrollEl.removeEventListener("touchmove", move);
+    };
+  }, [scrollEl, find]);
     const manualList = data?.playlist.source === "manual";
     // a manual playlist has one order only
     const activeSort: Sort = manualList && sort.key === "source" ? DEFAULT_SORT : sort;
@@ -170,8 +197,34 @@ export function PlaylistPage() {
   }));
 
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
+  const toolbar = (
+          <div className="mb-3 flex items-center gap-2">
+            <div className="relative max-w-xs flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+              <input
+                type="text"
+                role="searchbox"
+                enterKeyHint="search"
+                className="field rounded-full py-1.5 pr-8 pl-9"
+                placeholder={t("playlist.searchIn")}
+                aria-label={t("playlist.searchIn")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              />
+              {query && (
+                <button className="icon-btn absolute top-1/2 right-0.5 size-7 -translate-y-1/2" aria-label={t("common.clear")} onClick={() => setQuery("")}>
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <span className="flex-1 max-md:hidden" />
+                        <SortMenu sort={activeSort} onChange={setSort} imported={!manual} />
+          </div>
+  );
   return (
     <div>
+      {items.length > 0 && (find || query) && <div className="md:hidden">{toolbar}</div>}
       <CollectionHeader
         kind={manual ? t("playlist.kind") : t("playlist.kindImported", { source: t(`source.${p.source}`) })}
         title={p.name}
@@ -233,29 +286,7 @@ export function PlaylistPage() {
         <p className="text-sm text-muted">{manual ? t("playlist.emptyManual") : t("playlist.emptyImported")}</p>
       ) : (
         <>
-          <div className="mb-3 flex items-center gap-2">
-            <div className="relative max-w-xs flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
-              <input
-                type="text"
-                role="searchbox"
-                enterKeyHint="search"
-                className="field rounded-full py-1.5 pr-8 pl-9"
-                placeholder={t("playlist.searchIn")}
-                aria-label={t("playlist.searchIn")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              />
-              {query && (
-                <button className="icon-btn absolute top-1/2 right-0.5 size-7 -translate-y-1/2" aria-label={t("common.clear")} onClick={() => setQuery("")}>
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
-            <span className="flex-1" />
-                        <SortMenu sort={activeSort} onChange={setSort} imported={!manual} />
-          </div>
+          <div className="max-md:hidden">{toolbar}</div>
           {shown.length === 0 ? (
             <p className="py-6 text-sm text-muted">{t("playlist.noMatch", { query: query.trim() })}</p>
           ) : (

@@ -6,7 +6,6 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   Check,
-  CircleCheck,
   CircleArrowDown,
   Disc3,
   ExternalLink,
@@ -359,7 +358,11 @@ interface Props {
                   drag?.moving.has(row.key) && "opacity-40",
                 )}
                 style={{ height: ROW, transform: `translateY(${item.start - margin}px)` }}
-                onClick={selecting ? (e) => onRowClick(e, item.index) : undefined}
+                onClick={(e) => {
+                  if (selecting) onRowClick(e, item.index);
+                  // touch: a tap anywhere on the row plays the song
+                  else if (touch.current && t && !(e.target as HTMLElement).closest("button, a, [data-play]")) onRowClick(e, item.index);
+                }}
                 onDoubleClick={() => !selecting && playRow(item.index)}
                 onPointerDown={(e) => onPressStart(e, item.index)}
                 onPointerMove={onPressMove}
@@ -371,7 +374,10 @@ interface Props {
                 {onReorder && (
                   <button
                     data-handle={item.index}
-                    className="-mr-1.5 -ml-1 flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-faint hover:text-ink focus-visible:text-ink active:cursor-grabbing md:opacity-60 md:group-hover:opacity-100"
+                    className={clsx(
+                      "-mr-1.5 -ml-1 flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-faint hover:text-ink focus-visible:text-ink active:cursor-grabbing md:opacity-60 md:group-hover:opacity-100",
+                      !selecting && "max-md:hidden",
+                    )}
                     aria-label={tr("order.drag", { title: t ? t.title : "" })}
                     title={tr("order.dragHint")}
                     onPointerDown={(e) => startDrag(e, item.index)}
@@ -406,15 +412,18 @@ interface Props {
             </button>
             {t ? (
               <>
-                                <div className="min-w-0 flex-1 cursor-pointer" onClick={selecting ? undefined : (e) => onRowClick(e, item.index)}>
+                                <div data-play className="min-w-0 flex-1 cursor-pointer" onClick={selecting ? undefined : (e) => onRowClick(e, item.index)}>
                                   <button className={clsx("block max-w-full truncate text-left text-[15px] font-medium", active && "text-accent")}>
                                     {t.title}
                                   </button>
-                                  <span className="block truncate text-sm text-muted">
+                                  <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
+                                    <OfflineMark id={t.id} />
+                                    <span className="truncate">
                                     {t.artist ? (
                                       <Link
                                         to={`/artist?name=${encodeURIComponent(t.artist)}`}
-                                                                                className={clsx("hover:text-ink hover:underline", selecting && "pointer-events-none")}
+                                        // phones: the row is small, a tap on the artist plays the song
+                                        className={clsx("hover:text-ink hover:underline max-md:pointer-events-none", selecting && "pointer-events-none")}
                                                                                 onClick={(e) => e.stopPropagation()}
                                       >
                                         {t.artist}
@@ -422,6 +431,7 @@ interface Props {
                                     ) : (
                                       "—"
                                     )}
+                                    </span>
                                   </span>
                                 </div>
                 {showAlbum && (
@@ -442,7 +452,6 @@ interface Props {
                                                                       {[quality(t), bpmText(t)].filter(Boolean).join(" · ")}
                                                                     </span>
                                 </span>
-                                                <OfflineMark id={t.id} />
                                                 {!selecting && <LikeButton track={t} />}
                                                 <span className="w-11 text-right text-sm text-muted tabular-nums">{duration(t.durationMs)}</span>
                                                 {selecting ? (
@@ -608,7 +617,17 @@ function OfflineMark({ id }: { id: string }) {
   const saved = useOffline((s) => !!s.tracks[id]);
   const { t } = useTranslation();
   if (!saved) return null;
-  return <CircleCheck className="size-4 shrink-0 text-mint" aria-label={t("offline.saved")} />;
+  // small mark in the artist line, like Spotify
+  return (
+    <span
+      role="img"
+      aria-label={t("offline.saved")}
+      title={t("offline.saved")}
+      className="flex size-3 shrink-0 items-center justify-center rounded-full bg-mint text-night"
+    >
+      <Check className="size-2.5" strokeWidth={3.5} />
+    </span>
+  );
 }
 
 export function LikeButton({ track, big }: { track: Track; big?: boolean }) {
