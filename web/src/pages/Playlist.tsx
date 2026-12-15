@@ -387,10 +387,16 @@ function PendingRow({ item }: { item: PendingItem }) {
   return (
     <>
       <span className="min-w-0 flex-1 opacity-60">
-        <span className="block truncate text-[15px] font-medium">{item.title}</span>
+        {/* phones: the status dot sits in the title line */}
+        <span className="flex items-center gap-2">
+          <span className="truncate text-[15px] font-medium">{item.title}</span>
+          <span className="flex md:hidden">
+            <StatusDot status={item.status} />
+          </span>
+        </span>
         <span className="block truncate text-sm text-muted">{item.artist}</span>
       </span>
-      <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+      <span className="flex shrink-0 items-center gap-2 text-xs text-muted max-md:hidden">
         <StatusDot status={item.status} />
         {item.status === "needs_review" ? (
           <Link to="/downloads?tab=review" className="font-semibold text-accent hover:underline">
@@ -405,7 +411,7 @@ function PendingRow({ item }: { item: PendingItem }) {
         )}
       </span>
       <span className="w-11 text-right text-sm text-faint tabular-nums max-md:hidden">{item.durationMs ? duration(item.durationMs) : ""}</span>
-      <span className="w-9" />
+      <span className="w-9 max-md:hidden" />
     </>
   );
 }

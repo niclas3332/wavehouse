@@ -304,7 +304,7 @@ function MobileNav() {
   ];
   return (
     // full width, flush with the bottom edge, no border; frosted, so the content shows through only a little
-    <nav className="grid grid-cols-4 bg-night/85 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden">
+    <nav className="grid grid-cols-4 bg-night/65 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden">
       {items.map((n) => (
         <NavLink
           key={n.to}

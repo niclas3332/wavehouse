@@ -31,6 +31,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -75,7 +76,13 @@ interface Props {
     onReorder?: (keys: string[]) => void;
   }
 
-  const ROW = 56;
+  /** Phones get taller rows with a bigger cover. */
+  const phoneQuery = typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)") : null;
+  const subscribePhone = (cb: () => void) => {
+    phoneQuery?.addEventListener("change", cb);
+    return () => phoneQuery?.removeEventListener("change", cb);
+  };
+  const usePhone = () => useSyncExternalStore(subscribePhone, () => !!phoneQuery?.matches);
 
   interface Drag {
     moving: Set<string>;
@@ -92,6 +99,7 @@ interface Props {
     const dock = useContext(DockContext);
     const dialogs = useDialogs((s) => s.set);
     const scrollEl = useContext(ScrollContext);
+    const ROW = usePhone() ? 64 : 56;
   const listRef = useRef<HTMLDivElement>(null);
   const [margin, setMargin] = useState(0);
   useLayoutEffect(() => {
@@ -164,6 +172,7 @@ interface Props {
       scrollMargin: margin,
       rangeExtractor,
     });
+    useEffect(() => v.measure(), [ROW, v]);
   const playable = rows.filter((r) => r.track).map((r) => r.track!);
   const current = usePlayer(currentTrack);
   const playing = usePlayer((s) => s.playing);
@@ -389,12 +398,12 @@ interface Props {
                   </button>
                 )}
                 <button
-                  className="relative size-10 shrink-0 overflow-hidden rounded-md"
+                  className="relative size-12 shrink-0 overflow-hidden rounded-md md:size-10"
                   onClick={selecting ? undefined : (e) => onRowClick(e, item.index)}
                   disabled={!t && !selecting}
                   aria-label={t ? t.title : undefined}
                 >
-                  <Cover trackId={t?.hasCover ? t.id : null} className="size-10" />
+                  <Cover trackId={t?.hasCover ? t.id : null} className="size-12 md:size-10" />
                   {selecting && (
                     <span className={clsx("absolute inset-0 flex items-center justify-center", isSelected ? "bg-accent/70" : "bg-night/45")}>
                       <span

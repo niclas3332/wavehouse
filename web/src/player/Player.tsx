@@ -248,7 +248,7 @@ export function PlayerBar() {
       {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} />}
 
       {/* mobile mini player */}
-      <div className="glass relative mx-2 mb-1.5 overflow-hidden rounded-2xl md:hidden">
+      <div className="glass relative mx-2 mb-0.5 overflow-hidden rounded-2xl md:hidden">
         <div className="flex items-center gap-3 p-2">
           <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => open(true)}>
             <Cover trackId={track.hasCover ? track.id : null} className="size-10 rounded-md" />
