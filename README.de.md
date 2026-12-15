@@ -51,7 +51,7 @@ curl -o .env https://raw.githubusercontent.com/niclas3332/wavehouse/main/.env.ex
 docker compose up -d
 ```
 
-`BASE_URL` öffnen und mit `ADMIN_USERNAME` / `ADMIN_PASSWORD` anmelden. Auf Unraid die Vorlage aus [`deploy/unraid`](deploy/unraid/wavehouse.xml) nutzen.
+`BASE_URL` öffnen und mit `ADMIN_USERNAME` / `ADMIN_PASSWORD` anmelden. Auf Unraid über **Apps** installieren oder die [Vorlage](https://github.com/niclas3332/unraid-templates/blob/main/templates/wavehouse.xml) nutzen.
 
 ## Dokumentation
 

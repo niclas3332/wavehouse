@@ -22,4 +22,4 @@ Neueste Version zuerst. Jede Version hat auch eine Seite auf [GitHub](https://gi
 ### Installation
 
 - [`compose.yaml`](https://github.com/niclas3332/wavehouse/blob/main/compose.yaml): App und PostgreSQL mit einem `docker compose up -d`.
-- Unraid-Vorlage in [`deploy/unraid`](https://github.com/niclas3332/wavehouse/blob/main/deploy/unraid/wavehouse.xml).
+- Unraid-[Vorlage](https://github.com/niclas3332/unraid-templates/blob/main/templates/wavehouse.xml).

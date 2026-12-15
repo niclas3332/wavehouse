@@ -26,7 +26,7 @@ Songs liegen in `./media`, Cover, yt-dlp und Caches in `./data`, die Datenbank i
    CREATE ROLE wavehouse LOGIN PASSWORD '…';
    CREATE DATABASE wavehouse OWNER wavehouse;
    ```
-2. Die Vorlage [`deploy/unraid/wavehouse.xml`](../deploy/unraid/wavehouse.xml) hinzufügen (Docker → Add Container → Template, oder nach `/boot/config/plugins/dockerMan/templates-user/` kopieren).
+2. wavehouse über **Apps** installieren oder die [Vorlage](https://github.com/niclas3332/unraid-templates/blob/main/templates/wavehouse.xml) von Hand hinzufügen: nach `/boot/config/plugins/dockerMan/templates-user/` kopieren, dann Docker → Add Container → Template.
 3. Base URL, Database URL, App secret und den Admin ausfüllen. **Music** auf einen Share mit Platz legen.
 4. Apply, dann die Web-Oberfläche öffnen.
 
