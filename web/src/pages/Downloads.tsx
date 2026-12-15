@@ -87,9 +87,9 @@ function ActiveList({ items, progress }: { items?: ExternalItem[]; progress: Rec
           <li key={it.id} className="relative overflow-hidden rounded-xl bg-surface px-3 py-2">
             <div className="flex items-center gap-3">
               <ItemHead it={it} />
-              <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+              <span className="flex shrink-0 items-center gap-2 text-sm text-muted" title={t(`status.${it.status}`)}>
                 <StatusDot status={it.status} />
-                {p !== undefined ? `${Math.round(p)} %` : t(`status.${it.status}`)}
+                {p !== undefined ? `${Math.round(p)} %` : <span className="max-md:hidden">{t(`status.${it.status}`)}</span>}
               </span>
             </div>
             {p !== undefined && (
@@ -144,14 +144,19 @@ function ReviewCard({ it }: { it: ExternalItem }) {
   const search = useMutation({ mutationFn: () => api.itemSearch(it.id, q.trim()), onError: (e) => toastError(errorText(e)) });
   const candidates = search.data ?? it.candidates;
   return (
-    <article className="panel">
-      <div className="flex flex-wrap items-center gap-3">
+    <article className="panel max-md:p-3">
+      <div className="flex items-center gap-3">
         <ItemHead it={it} />
-        <button className="btn btn-ghost text-muted" onClick={() => a.skip.mutate(it.id)} disabled={a.skip.isPending}>
-          <SkipForward className="size-4" /> {t("downloads.skip")}
+        <button
+          className="btn btn-ghost text-muted max-md:px-2"
+          onClick={() => a.skip.mutate(it.id)}
+          disabled={a.skip.isPending}
+          aria-label={t("downloads.skip")}
+        >
+          <SkipForward className="size-4" /> <span className="max-md:hidden">{t("downloads.skip")}</span>
         </button>
       </div>
-      <ul className="mt-4 space-y-1">
+      <ul className="mt-4 space-y-1 max-md:mt-3">
         {candidates.length === 0 && <li className="text-sm text-muted">{t("downloads.noCandidates")}</li>}
         {candidates.map((c) => (
           <CandidateRow key={c.ref} c={c} onChoose={() => a.choose.mutate({ id: it.id, ref: c.ref })} busy={a.choose.isPending} />
@@ -209,46 +214,68 @@ function service(ref: string): Service | null {
 function CandidateRow({ c, onChoose, busy }: { c: Candidate; onChoose: () => void; busy: boolean }) {
   const { t } = useTranslation();
   const diff = Math.round(c.diffMs / 1000);
-  return (
-    <li className="flex items-center gap-3 rounded-lg bg-night px-3 py-2">
-      <Cover src={c.thumbnail || null} className="size-10 rounded" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{c.title}</div>
-                <div className="truncate text-xs text-muted">
-                  {[c.artist, c.album].filter(Boolean).join(" · ")}
-                </div>
-                <div className="mt-0.5 flex items-center gap-2 text-xs text-faint">
-                  {service(c.ref) && <ServiceBadge service={service(c.ref)!} />}
-                  {!!c.bitrate && <span title={t("downloads.quality")}>{`${(c.codec ?? "").toUpperCase()} ${c.bitrate} kbit/s`.trim()}</span>}
-                </div>
-              </div>
-      <div className="hidden shrink-0 text-right text-xs sm:block">
-        <div className="tabular-nums">{duration(c.durationMs)}</div>
-        <div className={clsx("tabular-nums", c.withinTolerance ? "text-mint" : "text-coral")}>
-          {diff === 0 ? "±0 s" : `${diff > 0 ? "+" : ""}${diff} s`}
-        </div>
-      </div>
-      <span
-        className={clsx(
-          "w-10 shrink-0 rounded-full py-0.5 text-center text-xs font-bold tabular-nums",
-          c.score >= 75 ? "bg-mint/20 text-mint" : c.score >= 50 ? "bg-accent/20 text-accent" : "bg-coral/20 text-coral",
-        )}
-        title={t("downloads.score")}
-      >
-        {c.score}
-      </span>
+  const svc = service(c.ref);
+  const diffText = diff === 0 ? "±0 s" : `${diff > 0 ? "+" : ""}${diff} s`;
+  const meta = (
+    <>
+      {svc && <ServiceBadge service={svc} className="whitespace-nowrap" />}
+      {!!c.bitrate && (
+        <span className="whitespace-nowrap" title={t("downloads.quality")}>
+          {`${(c.codec ?? "").toUpperCase()} ${c.bitrate} kbit/s`.trim()}
+        </span>
+      )}
+    </>
+  );
+  const actions = (
+    <>
       <a
         href={c.url}
         target="_blank"
         rel="noreferrer"
         className="icon-btn"
-                aria-label={service(c.ref) ? t("catalog.openAt", { service: t(`service.${service(c.ref)}`) }) : t("downloads.openYoutube")}
+        aria-label={svc ? t("catalog.openAt", { service: t(`service.${svc}`) }) : t("downloads.openYoutube")}
       >
         <ExternalLink className="size-4" />
       </a>
       <button className="btn btn-primary py-1" onClick={onChoose} disabled={busy}>
         {t("downloads.choose")}
       </button>
+    </>
+  );
+  return (
+    <li className="rounded-lg bg-night px-3 py-2">
+      <div className="flex items-center gap-3">
+        <Cover src={c.thumbnail || null} className="size-10 shrink-0 rounded" />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium max-md:line-clamp-2 md:truncate">{c.title}</div>
+          <div className="truncate text-xs text-muted">{[c.artist, c.album].filter(Boolean).join(" · ")}</div>
+          <div className="mt-0.5 flex items-center gap-2 text-xs text-faint max-md:hidden">{meta}</div>
+        </div>
+        <div className="shrink-0 text-right text-xs max-md:hidden">
+          <div className="tabular-nums">{duration(c.durationMs)}</div>
+          <div className={clsx("tabular-nums", c.withinTolerance ? "text-mint" : "text-coral")}>{diffText}</div>
+        </div>
+        <span
+          className={clsx(
+            "w-10 shrink-0 self-start rounded-full py-0.5 text-center text-xs font-bold tabular-nums md:self-center",
+            c.score >= 75 ? "bg-mint/20 text-mint" : c.score >= 50 ? "bg-accent/20 text-accent" : "bg-coral/20 text-coral",
+          )}
+          title={t("downloads.score")}
+        >
+          {c.score}
+        </span>
+        <div className="flex shrink-0 items-center gap-1 max-md:hidden">{actions}</div>
+      </div>
+      {/* phones: service, quality and length in a second line, next to the buttons */}
+      <div className="mt-2 flex items-center gap-2 md:hidden">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-faint">
+          {meta}
+          <span className="whitespace-nowrap tabular-nums">
+            {duration(c.durationMs)} <span className={c.withinTolerance ? "text-mint" : "text-coral"}>{diffText}</span>
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">{actions}</div>
+      </div>
     </li>
   );
 }
@@ -269,10 +296,15 @@ function FailedList({ items }: { items?: ExternalItem[] }) {
         <ul className="space-y-1">
       {items.map((it) => (
         <li key={it.id} className="rounded-xl bg-surface px-3 py-2">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3 md:flex-wrap">
             <ItemHead it={it} />
-            <button className="btn btn-outline py-1" onClick={() => a.retry.mutate(it.id)} disabled={a.retry.isPending}>
-              <RotateCcw className="size-4" /> {t("common.retry")}
+            <button
+              className="btn btn-outline py-1 max-md:px-2.5"
+              onClick={() => a.retry.mutate(it.id)}
+              disabled={a.retry.isPending}
+              aria-label={t("common.retry")}
+            >
+              <RotateCcw className="size-4" /> <span className="max-md:hidden">{t("common.retry")}</span>
             </button>
             <button className="icon-btn" aria-label={t("downloads.skip")} onClick={() => a.skip.mutate(it.id)}>
               <SkipForward className="size-4" />
