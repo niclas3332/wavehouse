@@ -34,7 +34,7 @@ export function DeviceMenu({ big }: { big?: boolean }) {
       const n = deviceName(d, t);
       const k = (seen.get(n) ?? 0) + 1;
       seen.set(n, k);
-      names.set(d.id, k > 1 ? `${n} ${k}` : n);
+      names.set(d.id, k > 1 ? `${n} (${k})` : n);
     }
   return (
     <Menu.Root modal={false}>
