@@ -18,11 +18,12 @@ import {
   Upload,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../api/client";
 import { useServerEvents } from "../lib/events";
+import { haptic } from "../lib/haptics";
 import { useOffline } from "../lib/offline";
 import { useUser } from "../lib/session";
 import { AudioEngine } from "../player/AudioEngine";
@@ -224,6 +225,54 @@ function SidebarPlaylists() {
 function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement | null) => void; badge: number; admin: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  // swipe left closes the side menu; it follows the finger and springs back when the swipe is too short
+  const drag = useRef<{ x: number; y: number; t: number; id: number; axis: "x" | "y" | null } | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const slide = (x: number, ms = 0) => {
+    const el = panel.current;
+    if (!el) return;
+    el.style.transition = ms ? `transform ${ms}ms ease-out` : "none";
+    el.style.transform = x ? `translateX(${x}px)` : "";
+  };
+  const swipe = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, axis: null };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      if (!d.axis) {
+        if (Math.hypot(dx, dy) < 8) return;
+        d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        if (d.axis === "x") {
+          try {
+            panel.current?.setPointerCapture(e.pointerId);
+          } catch {
+            /* pointer already gone */
+          }
+        }
+      }
+      if (d.axis === "x") slide(Math.min(0, dx));
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d || d.id !== e.pointerId || d.axis !== "x") return;
+      const dx = e.clientX - d.x;
+      const fast = dx < -30 && -dx / Math.max(1, performance.now() - d.t) > 0.5;
+      if (dx < -80 || fast) {
+        haptic();
+        setOpen(false); // the closing animation starts from where the finger left it
+      } else slide(0, 200);
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      slide(0, 200);
+    },
+  };
   // no bar: only the menu button floats above the content, each on its own small glass; touches between them go to the page
   const links = [
     { to: "/liked", label: t("nav.liked"), icon: Heart },
@@ -272,8 +321,10 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
           <RDialog.Portal>
             <RDialog.Overlay className="drawer-overlay fixed inset-0 z-50 bg-night/60 md:hidden" />
             <RDialog.Content
+              ref={panel}
+              {...swipe}
               aria-describedby={undefined}
-              className="drawer glass-strong fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col rounded-none rounded-r-2xl border-y-0 border-l-0 px-3 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:hidden"
+              className="drawer glass-strong touch-pan-y fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col rounded-none rounded-r-2xl border-y-0 border-l-0 px-3 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:hidden"
             >
               <RDialog.Title className="flex items-center gap-2.5 px-3 pb-4">
                 <img src="/icons/icon.svg" alt="" className="size-8" />
