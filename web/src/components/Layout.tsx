@@ -64,6 +64,15 @@ export function Layout() {
     ro.observe(dock);
     return () => ro.disconnect();
   }, [dock]);
+  // phone: the header stays above the scroll area (no bounce with the content when pulled past the top)
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    if (!header) return;
+    const ro = new ResizeObserver(() => setHeaderHeight(header.offsetHeight));
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, [header]);
   const { data: stats } = useQuery({ queryKey: ["stats"], queryFn: api.stats, enabled: !!user });
   const attention = (stats?.needsReview ?? 0) + (stats?.failed ?? 0);
 
@@ -138,16 +147,19 @@ export function Layout() {
         </aside>
 
         <main ref={setScrollEl} className="min-w-0 flex-1 overflow-y-auto scroll-thin">
-          <MobileHeader />
                     <ScrollContext.Provider value={scrollEl}>
                       <DockContext.Provider value={dockHeight}>
-                        <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8" style={{ paddingBottom: dockHeight + 40 }}>
+                        <div
+                          className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-8"
+                          style={{ paddingBottom: dockHeight + 40, paddingTop: headerHeight ? headerHeight + 16 : undefined }}
+                        >
                           <Outlet />
                         </div>
                       </DockContext.Provider>
                     </ScrollContext.Provider>
         </main>
       </div>
+      <MobileHeader onElement={setHeader} />
       <div ref={setDock} className="pb-safe pointer-events-none absolute inset-x-0 bottom-0 z-30 *:pointer-events-auto">
         <PreviewDock />
         <PlayerBar />
@@ -202,10 +214,14 @@ function SidebarPlaylists() {
   );
 }
 
-function MobileHeader() {
+function MobileHeader({ onElement }: { onElement: (el: HTMLElement | null) => void }) {
   const { t } = useTranslation();
   return (
-    <div className="glass sticky top-0 z-30 flex items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:hidden">
+    // fixed above the scroll area; its glass also covers the iPhone status bar, the content starts below it
+    <div
+      ref={onElement}
+      className="glass absolute inset-x-0 top-0 z-30 flex items-center justify-between rounded-none border-x-0 border-t-0 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 md:hidden"
+    >
       <Brand />
       <div className="flex">
                 <NavLink to="/stats" className="icon-btn" aria-label={t("nav.stats")}>

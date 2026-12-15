@@ -450,7 +450,7 @@ export function NowPlaying() {
           className="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-25 blur-3xl"
         />
       )}
-      <div className="relative flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <div className="relative flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+1rem)]">
         <button className="icon-btn text-ink" aria-label={t("common.close")} onClick={() => setOpen(false)}>
           <ChevronDown className="size-6" />
         </button>
