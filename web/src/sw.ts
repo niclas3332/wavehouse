@@ -42,15 +42,23 @@ registerRoute(
 );
 
 // library data: network first, last answer when offline
+const apiFirst = new NetworkFirst({
+  cacheName: "wh-api",
+  networkTimeoutSeconds: 5,
+  plugins: [new ExpirationPlugin({ maxEntries: 200 })],
+});
 registerRoute(
   ({ url, request }) =>
     request.method === "GET" &&
     /^\/api\/v1\/(me|stats|playlists(\/[^/]+)?|tracks|artists|albums)$/.test(url.pathname),
-  new NetworkFirst({
-    cacheName: "wh-api",
-    networkTimeoutSeconds: 5,
-    plugins: [new ExpirationPlugin({ maxEntries: 200 })],
-  }),
+  async (opts) => {
+    // known offline: the last answer at once, without waiting for the network timeout
+    if (!self.navigator.onLine) {
+      const cached = await (await caches.open("wh-api")).match(opts.request);
+      if (cached) return cached;
+    }
+    return apiFirst.handle(opts);
+  },
 );
 
 self.addEventListener("message", (event) => {
