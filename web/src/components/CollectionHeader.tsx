@@ -31,6 +31,11 @@ export function CollectionHeader({ kind, title, cover, tracks, playOrder, contex
   const savedCount = tracks.filter((x) => offline.tracks[x.id]).length;
   const allSaved = tracks.length > 0 && savedCount === tracks.length;
   const busy = tracks.some((x) => offline.busy[x.id]);
+  const label = allSaved
+    ? t("offline.savedAll")
+    : busy || savedCount > 0
+      ? t("offline.progress", { done: savedCount, total: tracks.length })
+      : t("offline.saveAll");
   return (
     <header className="mb-6 flex flex-col gap-5 md:flex-row md:items-end md:gap-7">
       <div className="size-40 shrink-0 self-center overflow-hidden rounded-xl shadow-2xl shadow-black/40 md:size-52 md:self-auto">
@@ -75,7 +80,10 @@ export function CollectionHeader({ kind, title, cover, tracks, playOrder, contex
             <Shuffle className="size-4" /> {t("player.shuffle")}
           </button>
           <button
-            className={clsx("btn btn-ghost", allSaved && "text-mint")}
+            // icon only; the state is in the label
+            className={clsx("icon-btn size-11", allSaved && "text-mint hover:text-mint")}
+            aria-label={label}
+            title={label}
             disabled={tracks.length === 0 || busy}
             onClick={async () => {
               if (allSaved) {
@@ -89,12 +97,7 @@ export function CollectionHeader({ kind, title, cover, tracks, playOrder, contex
               else if (n) toast(t("offline.savedCount", { count: n }));
             }}
           >
-            {busy ? <Spinner /> : allSaved ? <CircleCheck className="size-4" /> : <CircleArrowDown className="size-4" />}
-            {allSaved
-              ? t("offline.savedAll")
-              : busy || savedCount > 0
-                ? t("offline.progress", { done: savedCount, total: tracks.length })
-                : t("offline.saveAll")}
+            {busy ? <Spinner /> : allSaved ? <CircleCheck className="size-6" /> : <CircleArrowDown className="size-6" />}
           </button>
           {actions}
         </div>

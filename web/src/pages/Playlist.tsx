@@ -197,8 +197,8 @@ export function PlaylistPage() {
   }));
 
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
-  const toolbar = (
-          <div className="mb-3 flex items-center gap-2">
+  // phones: only the search field is hidden until the page is pulled down; the sort stays in its place
+  const searchField = (
             <div className="relative max-w-xs flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
               <input
@@ -218,13 +218,10 @@ export function PlaylistPage() {
                 </button>
               )}
             </div>
-            <span className="flex-1 max-md:hidden" />
-                        <SortMenu sort={activeSort} onChange={setSort} imported={!manual} />
-          </div>
   );
   return (
     <div>
-      {items.length > 0 && (find || query) && <div className="md:hidden">{toolbar}</div>}
+      {items.length > 0 && (find || query) && <div className="mb-3 flex md:hidden">{searchField}</div>}
       <CollectionHeader
         kind={manual ? t("playlist.kind") : t("playlist.kindImported", { source: t(`source.${p.source}`) })}
         title={p.name}
@@ -242,17 +239,17 @@ export function PlaylistPage() {
         }
         actions={
           <>
-            {!manual && (
-              <button className="btn btn-ghost" disabled={sync.isPending} onClick={() => sync.mutate()}>
-                <RefreshCw className={sync.isPending ? "size-4 animate-spin" : "size-4"} /> {t("playlist.syncNow")}
-              </button>
-            )}
             <Menu.Root modal={false}>
               <Menu.Trigger className="icon-btn" aria-label={t("track.more")}>
                 <MoreHorizontal className="size-5" />
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content align="start" sideOffset={4} className="glass-strong z-50 min-w-56 rounded-xl p-1">
+                  {!manual && (
+                    <Menu.Item className={item} disabled={sync.isPending} onSelect={() => sync.mutate()}>
+                      <RefreshCw className={sync.isPending ? "size-4 animate-spin text-muted" : "size-4 text-muted"} /> {t("playlist.syncNow")}
+                    </Menu.Item>
+                  )}
                   <Menu.Item className={item} onSelect={() => setEditOpen(true)}>
                     <Pencil className="size-4 text-muted" /> {t("playlist.edit")}
                   </Menu.Item>
@@ -286,7 +283,11 @@ export function PlaylistPage() {
         <p className="text-sm text-muted">{manual ? t("playlist.emptyManual") : t("playlist.emptyImported")}</p>
       ) : (
         <>
-          <div className="max-md:hidden">{toolbar}</div>
+          <div className="mb-3 flex items-center gap-2">
+            <div className="flex max-w-xs flex-1 max-md:hidden">{searchField}</div>
+            <span className="flex-1" />
+            <SortMenu sort={activeSort} onChange={setSort} imported={!manual} />
+          </div>
           {shown.length === 0 ? (
             <p className="py-6 text-sm text-muted">{t("playlist.noMatch", { query: query.trim() })}</p>
           ) : (
@@ -403,7 +404,7 @@ function PendingRow({ item }: { item: PendingItem }) {
           <span className="hidden sm:inline">{t(`status.${item.status}`)}</span>
         )}
       </span>
-      <span className="w-11 text-right text-sm text-faint tabular-nums">{item.durationMs ? duration(item.durationMs) : ""}</span>
+      <span className="w-11 text-right text-sm text-faint tabular-nums max-md:hidden">{item.durationMs ? duration(item.durationMs) : ""}</span>
       <span className="w-9" />
     </>
   );
