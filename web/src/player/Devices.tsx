@@ -1,6 +1,6 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
-import { Check, Laptop, MonitorSpeaker, Smartphone, Tablet, Volume2 } from "lucide-react";
+import { Check, Laptop, MonitorSpeaker, Smartphone, Tablet, Volume2, X } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { Device } from "../api/types";
@@ -39,11 +39,22 @@ export function DeviceMenu({ big }: { big?: boolean }) {
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger
-        className={clsx("icon-btn", remote && "text-accent hover:text-accent")}
-        aria-label={t("devices.open")}
-        title={t("devices.open")}
+        className={clsx("icon-btn relative", remote && "text-accent hover:text-accent")}
+        aria-label={solo ? `${t("devices.open")}: ${t("devices.solo")}` : t("devices.open")}
+        title={solo ? `${t("devices.open")}: ${t("devices.solo")}` : t("devices.open")}
       >
         <MonitorSpeaker className={big ? "size-5" : "size-4"} />
+        {/* independent: a small x on the icon, visible without opening the menu */}
+        {solo && (
+          <span
+            className={clsx(
+              "absolute flex items-center justify-center rounded-full bg-rose text-night ring-2 ring-night",
+              big ? "right-1 bottom-1 size-3.5" : "right-1.5 bottom-1.5 size-3",
+            )}
+          >
+            <X className={big ? "size-2.5" : "size-2"} strokeWidth={4} />
+          </span>
+        )}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content side="top" align="end" sideOffset={8} collisionPadding={8} className="glass-strong z-[60] w-80 rounded-xl p-1">
