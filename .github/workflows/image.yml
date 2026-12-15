@@ -7,10 +7,22 @@ name: Docker image
 #   of the last release tag, e.g. 1.0.0-2-gabc1234 (shown as "v1.0.0+2").
 # - git tag vX.Y.Z (release): image tags :X.Y.Z, :X.Y and :latest,
 #   version X.Y.Z (shown as "vX.Y.Z").
+#
+# Changes that are not part of the image (README, docs, templates) start no build.
+# Path filters do not apply to tags: a release tag always builds.
 on:
   push:
     branches: [main]
     tags: ["v*.*.*"]
+    paths-ignore:
+      - "README.md"
+      - "README.de.md"
+      - "docs/**"
+      - "deploy/unraid/**"
+      - "compose.yaml"
+      - ".env.example"
+      - ".gitignore"
+      - "LICENSE"
   workflow_dispatch:
 
 permissions:
