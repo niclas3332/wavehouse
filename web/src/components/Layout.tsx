@@ -224,7 +224,7 @@ function SidebarPlaylists() {
 function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement | null) => void; badge: number; admin: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  // no bar: menu button and logo float above the content, each on its own small glass; touches between them go to the page
+  // no bar: only the menu button floats above the content, each on its own small glass; touches between them go to the page
   const links = [
     { to: "/liked", label: t("nav.liked"), icon: Heart },
     { to: "/stats", label: t("nav.stats"), icon: ChartNoAxesColumn },
@@ -285,10 +285,6 @@ function MobileHeader({ onElement, badge, admin }: { onElement: (el: HTMLElement
             </RDialog.Content>
           </RDialog.Portal>
         </RDialog.Root>
-        <NavLink to="/" className="pointer-events-auto flex items-center gap-2" aria-label={t("nav.home")}>
-          <img src="/icons/icon.svg" alt="" className="size-7" />
-          <span className="font-display text-base font-extrabold tracking-tight">wavehouse</span>
-        </NavLink>
       </div>
     </>
   );
