@@ -58,7 +58,10 @@ export function CollectionHeader({ kind, title, cover, tracks, playOrder, contex
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <button
-            className="btn btn-primary px-6 py-2.5"
+            // icons only: play and shuffle need no text
+            className="flex size-12 cursor-pointer items-center justify-center rounded-full bg-accent text-night transition-transform hover:scale-105 disabled:cursor-default disabled:opacity-40"
+            aria-label={t("player.play")}
+            title={t("player.play")}
             disabled={queue.length === 0}
             onClick={() => {
               const p = usePlayer.getState();
@@ -66,10 +69,12 @@ export function CollectionHeader({ kind, title, cover, tracks, playOrder, contex
               p.play(queue, 0, context);
             }}
           >
-            <Play className="size-4 fill-current" /> {t("player.play")}
+            <Play className="ml-0.5 size-5 fill-current" />
           </button>
           <button
-            className="btn btn-outline"
+            className="icon-btn size-11"
+            aria-label={t("player.shuffle")}
+            title={t("player.shuffle")}
             disabled={queue.length === 0}
             onClick={() => {
               const p = usePlayer.getState();
@@ -77,7 +82,7 @@ export function CollectionHeader({ kind, title, cover, tracks, playOrder, contex
               p.play(queue, Math.floor(Math.random() * queue.length), context);
             }}
           >
-            <Shuffle className="size-4" /> {t("player.shuffle")}
+            <Shuffle className="size-6" />
           </button>
           <button
             // icon only; the state is in the label

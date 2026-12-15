@@ -303,20 +303,20 @@ function MobileNav() {
     { to: "/playlists", label: t("nav.playlists"), icon: ListMusic },
   ];
   return (
-    // full width, flush with the bottom edge, no bar: only a fade, so the labels stay readable over the content
-    <nav className="grid grid-cols-4 bg-gradient-to-t from-night from-55% to-night/0 pt-6 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+    // full width, flush with the bottom edge, no border; frosted, so the content shows through only a little
+    <nav className="grid grid-cols-4 bg-night/85 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden">
       {items.map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
           end={n.end}
           className={({ isActive }) =>
-            clsx("relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium", isActive ? "text-ink" : "text-faint")
+            clsx("relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium", isActive ? "text-ink" : "text-faint")
           }
         >
           {({ isActive }) => (
             <>
-              <n.icon className={clsx("size-6", isActive && "text-accent")} />
+              <n.icon className={clsx("size-[22px]", isActive && "text-accent")} />
               {n.label}
             </>
           )}
