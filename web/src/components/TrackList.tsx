@@ -369,12 +369,14 @@ interface Props {
                 )}
                 style={{ height: ROW, transform: `translateY(${item.start - margin}px)` }}
                 onClick={(e) => {
+                  // taps in the song menu reach the row too (it opens in a portal): they are not taps on the row
+                  if (!e.currentTarget.contains(e.target as Node)) return;
                   if (selecting) onRowClick(e, item.index);
                   // touch: a tap anywhere on the row plays the song
                   else if (touch.current && t && !(e.target as HTMLElement).closest("button, a, [data-play]")) onRowClick(e, item.index);
                 }}
-                onDoubleClick={() => !selecting && playRow(item.index)}
-                onPointerDown={(e) => onPressStart(e, item.index)}
+                onDoubleClick={(e) => !selecting && e.currentTarget.contains(e.target as Node) && playRow(item.index)}
+                onPointerDown={(e) => e.currentTarget.contains(e.target as Node) && onPressStart(e, item.index)}
                 onPointerMove={onPressMove}
                 onPointerUp={onPressEnd}
                 onPointerCancel={onPressEnd}
@@ -649,7 +651,7 @@ export function LikeButton({ track, big }: { track: Track; big?: boolean }) {
   }, [track.liked]);
   return (
     <button
-      className={clsx("icon-btn", big ? "size-10" : "hidden sm:inline-flex", liked && "text-rose hover:text-rose")}
+      className={clsx("icon-btn", big && "size-10", liked && "text-rose hover:text-rose")}
       aria-pressed={liked}
       aria-label={liked ? t("track.unlike") : t("track.like")}
       onClick={() => {

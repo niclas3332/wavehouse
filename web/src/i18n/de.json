@@ -95,7 +95,10 @@
   },
   "liked": {
     "emptyTitle": "Noch keine Lieblingssongs",
-    "emptyText": "Tippe auf das Herz neben einem Song, dann findest du ihn hier."
+    "emptyText": "Tippe auf das Herz neben einem Song, dann findest du ihn hier.",
+    "searchIn": "In Lieblingssongs suchen",
+    "noMatch": "Kein Lieblingssong passt zu „{{query}}“.",
+    "removed": "Aus deinen Lieblingssongs entfernt"
   },
   "likes": {
     "useAsLiked": "Als Lieblingssongs nutzen",

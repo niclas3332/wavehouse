@@ -1,18 +1,19 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownUp, Check, Heart, MoreHorizontal, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { ArrowDownUp, Check, Heart, MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { PendingItem, PlaylistItem } from "../api/types";
 import { CollectionHeader, MosaicCover } from "../components/CollectionHeader";
 import { LimitPicker } from "../components/LimitPicker";
-import { ScrollContext, TrackList, type Row } from "../components/TrackList";
+import { SearchField, useFindOnPull } from "../components/ListSearch";
+import { TrackList, type Row } from "../components/TrackList";
 import { Confirm, Dialog, LoadError, Spinner, StatusDot } from "../components/ui";
 import { errorText } from "../i18n";
 import { dateTime, duration } from "../lib/format";
-import { haptic } from "../lib/haptics";
+import { matchesQuery } from "../lib/search";
 import { toast, toastError } from "../lib/toast";
 import { NotFound } from "./NotFound";
 
@@ -60,14 +61,10 @@ const customRank = (it: PlaylistItem) => it.customRank ?? Number.MAX_SAFE_INTEGE
 /** Applies search and sort to the playlist entries. "custom" is the own
  * order, "source" the order of the source (imported playlists). */
 function view(items: PlaylistItem[], query: string, sort: Sort, lang: string, manual: boolean): PlaylistItem[] {
-  const q = query.trim().toLocaleLowerCase(lang);
-  let list = items;
-  if (q) {
-    list = list.filter((it) => {
-      const f = fields(it);
-      return `${f.title}\n${f.artist}\n${f.album}`.toLocaleLowerCase(lang).includes(q);
-    });
-  }
+  const list = items.filter((it) => {
+    const f = fields(it);
+    return matchesQuery([f.title, f.artist, f.album], query, lang);
+  });
   const coll = new Intl.Collator(lang, { sensitivity: "base", numeric: true });
   const cmp = (a: PlaylistItem, b: PlaylistItem): number => {
     const fa = fields(a);
@@ -105,33 +102,9 @@ export function PlaylistPage() {
   const [likesOpen, setLikesOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useSort(id);
-  // phones: search and sort are hidden until the page is pulled down at the top, like Spotify
-  const [find, setFind] = useState(false);
-  useEffect(() => {
-    setQuery("");
-    setFind(false);
-  }, [id]);
-  const scrollEl = useContext(ScrollContext);
-  useEffect(() => {
-    if (!scrollEl || find) return;
-    let y0: number | null = null;
-    const start = (e: TouchEvent) => {
-      y0 = scrollEl.scrollTop <= 0 ? e.touches[0].clientY : null;
-    };
-    const move = (e: TouchEvent) => {
-      if (y0 !== null && e.touches[0].clientY - y0 > 60) {
-        y0 = null;
-        haptic();
-        setFind(true);
-      }
-    };
-    scrollEl.addEventListener("touchstart", start, { passive: true });
-    scrollEl.addEventListener("touchmove", move, { passive: true });
-    return () => {
-      scrollEl.removeEventListener("touchstart", start);
-      scrollEl.removeEventListener("touchmove", move);
-    };
-  }, [scrollEl, find]);
+  // phones: the search is hidden until the page is pulled down at the top, like Spotify
+  const find = useFindOnPull(id);
+  useEffect(() => setQuery(""), [id]);
     const manualList = data?.playlist.source === "manual";
     // a manual playlist has one order only
     const activeSort: Sort = manualList && sort.key === "source" ? DEFAULT_SORT : sort;
@@ -201,27 +174,7 @@ export function PlaylistPage() {
 
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm outline-none data-highlighted:bg-raised";
   // phones: only the search field is hidden until the page is pulled down; the sort stays in its place
-  const searchField = (
-            <div className="relative flex-1 md:max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-faint md:left-3 md:size-4" />
-              <input
-                type="text"
-                role="searchbox"
-                enterKeyHint="search"
-                className="field rounded-full py-2.5 pr-9 pl-10 md:py-1.5 md:pr-8 md:pl-9"
-                placeholder={t("playlist.searchIn")}
-                aria-label={t("playlist.searchIn")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              />
-              {query && (
-                <button className="icon-btn absolute top-1/2 right-1 size-8 -translate-y-1/2 md:right-0.5 md:size-7" aria-label={t("common.clear")} onClick={() => setQuery("")}>
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
-  );
+  const searchField = <SearchField value={query} onChange={setQuery} placeholder={t("playlist.searchIn")} clearLabel={t("common.clear")} />;
   return (
     <div>
       {items.length > 0 && (find || query) && <div className="mb-3 flex md:hidden">{searchField}</div>}

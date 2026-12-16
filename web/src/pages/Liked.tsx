@@ -1,24 +1,29 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, HeartOff, ListFilter, MoreHorizontal, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { CollectionHeader } from "../components/CollectionHeader";
 import { LimitPicker } from "../components/LimitPicker";
+import { SearchField, useFindOnPull } from "../components/ListSearch";
 import { TrackList } from "../components/TrackList";
 import { Confirm, Dialog, Empty, LoadError, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { dateTime } from "../lib/format";
+import { matchesQuery } from "../lib/search";
 import { toast, toastError } from "../lib/toast";
 import type { Playlist, Track } from "../api/types";
 
 const SORTS = ["custom", "liked", "title", "artist", "album", "plays"];
 
 export function Liked() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState("");
+  // phones: the search is hidden until the page is pulled down at the top, like Spotify
+  const find = useFindOnPull("liked");
     const qc = useQueryClient();
     const sort = SORTS.includes(params.get("sort") ?? "") ? params.get("sort")! : "custom";
     const key = ["tracks", "liked", sort];
@@ -36,9 +41,16 @@ export function Liked() {
       });
     };
   const tracks = data?.tracks ?? [];
+  // play follows what is shown: filtered by the search
+  const shown = useMemo(
+    () => (data?.tracks ?? []).filter((tr) => matchesQuery([tr.title, tr.artist, tr.album], query, i18n.language)),
+    [data, query, i18n.language],
+  );
   const context = { label: t("nav.liked"), href: "/liked" };
+  const searchField = <SearchField value={query} onChange={setQuery} placeholder={t("liked.searchIn")} clearLabel={t("common.clear")} />;
   return (
     <div>
+      {tracks.length > 0 && (find || query) && <div className="mb-3 flex md:hidden">{searchField}</div>}
       <CollectionHeader
         kind={t("playlist.kind")}
         title={t("nav.liked")}
@@ -48,11 +60,15 @@ export function Liked() {
           </div>
         }
         tracks={tracks}
+        playOrder={shown}
         context={context}
       />
       <LikeSources />
-      {tracks.length > 1 && (
-        <div className="mb-4 flex justify-end">
+      {tracks.length > 0 && (
+        <div className="mb-4 flex items-center gap-2">
+          <div className="flex max-w-xs flex-1 max-md:hidden">{searchField}</div>
+          <span className="flex-1" />
+          {tracks.length > 1 && (
           <select
             className="field w-auto cursor-pointer rounded-full py-1.5"
             value={sort}
@@ -65,6 +81,7 @@ export function Liked() {
               </option>
             ))}
           </select>
+          )}
         </div>
       )}
       {isPending ? (
@@ -73,11 +90,14 @@ export function Liked() {
         <LoadError error={error} />
       ) : tracks.length === 0 ? (
         <Empty icon={<Heart className="size-7" />} title={t("liked.emptyTitle")} text={t("liked.emptyText")} />
+      ) : shown.length === 0 ? (
+        <p className="py-6 text-sm text-muted">{t("liked.noMatch", { query: query.trim() })}</p>
       ) : (
                 <TrackList
-                  rows={tracks.map((tr) => ({ key: tr.id, track: tr }))}
+                  rows={shown.map((tr) => ({ key: tr.id, track: tr }))}
                   context={context}
-                  onReorder={sort === "custom" && tracks.length === data?.total ? reorder : undefined}
+                  // the own order can be changed when it is shown unfiltered
+                  onReorder={sort === "custom" && !query.trim() && tracks.length === data?.total ? reorder : undefined}
                 />
       )}
     </div>

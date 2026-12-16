@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListPlus, Plus } from "lucide-react";
+import { Check, Heart, ListPlus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
@@ -57,6 +57,26 @@ function AddToPlaylistDialog() {
     onError: (e) => toastError(errorText(e)),
   });
   const manual = (playlists ?? []).filter((p) => p.source === "manual");
+  // liked songs are a playlist too: all songs liked already means the entry removes them
+  const allLiked = !!tracks?.length && tracks.every((x) => x.liked);
+  const like = useMutation({
+    mutationFn: async () => {
+      for (const x of tracks!) {
+        if (x.liked === !allLiked) continue;
+        await api.like(x.id, !allLiked);
+        usePlayer.getState().updateTrack({ id: x.id, liked: !allLiked });
+      }
+    },
+    onSuccess: () => {
+      toast(allLiked ? t("liked.removed") : t("playlist.added", { count: tracks!.length, name: t("nav.liked") }));
+      set({ addTo: null });
+    },
+    onError: (e) => toastError(errorText(e)),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["tracks"] });
+      void qc.invalidateQueries({ queryKey: ["playlist"] });
+    },
+  });
   return (
     <Dialog
       open={!!tracks}
@@ -74,6 +94,20 @@ function AddToPlaylistDialog() {
               <Plus className="size-5" />
             </span>
             <span className="font-semibold">{t("playlist.new")}</span>
+          </button>
+        </li>
+        <li>
+          <button
+            disabled={like.isPending}
+            aria-pressed={allLiked}
+            className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised"
+            onClick={() => like.mutate()}
+          >
+            <span className="flex size-10 items-center justify-center rounded-md bg-linear-135 from-rose to-accent text-night">
+              <Heart className="size-5 fill-current" />
+            </span>
+            <span className="min-w-0 flex-1 font-medium">{t("nav.liked")}</span>
+            {allLiked && <Check className="size-5 text-accent" />}
           </button>
         </li>
         {manual.map((p) => (

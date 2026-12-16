@@ -95,7 +95,10 @@
   },
   "liked": {
     "emptyTitle": "No liked songs yet",
-    "emptyText": "Tap the heart next to a song to find it here."
+    "emptyText": "Tap the heart next to a song to find it here.",
+    "searchIn": "Search in liked songs",
+    "noMatch": "No liked song matches “{{query}}”.",
+    "removed": "Removed from your liked songs"
   },
   "likes": {
     "useAsLiked": "Use as liked songs",
