@@ -141,3 +141,54 @@ func TestRendererUpdateAndRelease(t *testing.T) {
 		t.Fatalf("release: playing %v active %q", p.Playing, p.ActiveDevice)
 	}
 }
+
+// A speaker's report must not undo a change it has not seen yet (a pause from
+// a tab) and never changes play/pause.
+func TestRendererReportNeedsTheVersion(t *testing.T) {
+	f := newPlayerFixture(t)
+	f.set(t, []string{"a", "b"}, 0, "cast-ap-x", 3, "off")
+	if _, err := f.s.UpdatePlayer(f.ctx, f.user, &PlayerUpdate{Device: "tab", Index: 0, TrackID: "a", BaseVersion: 3,
+		Playing: false, Repeat: "off", Online: online}); err != nil {
+		t.Fatal(err)
+	}
+	v := 0.3
+	if p, err := f.s.RendererReport(f.ctx, f.user, "cast-ap-x", 3, 9000, &v); err != nil || p != nil {
+		t.Fatalf("report on version 3: %v %v, want nil", p, err)
+	}
+	p, err := f.s.Player(f.ctx, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Playing || p.PositionMs == 9000 || p.Volume == 0.3 {
+		t.Fatalf("an old report changed the player: %+v", p)
+	}
+	p, err = f.s.RendererReport(f.ctx, f.user, "cast-ap-x", 4, 9000, &v)
+	if err != nil || p == nil {
+		t.Fatal(p, err)
+	}
+	if p.Playing || p.PositionMs != 9000 || p.Volume != 0.3 || p.Version != 5 {
+		t.Fatalf("report on version 4: %+v", p)
+	}
+	if p, err = f.s.RendererReport(f.ctx, f.user, "cast-ap-x", 5, 10000, nil); err != nil || p == nil || p.Version != 5 || p.PositionMs != 10000 {
+		t.Fatalf("position alone: %+v %v, want version 5", p, err)
+	}
+	if p, err = f.s.RendererReport(f.ctx, f.user, "tab", 5, 11000, nil); err != nil || p != nil {
+		t.Fatalf("not the active device: %v %v, want nil", p, err)
+	}
+}
+
+// A stale push with a queue that does not hold the playing song: the song the
+// tab picked wins, from its own position.
+func TestUpdatePlayerStaleNewQueueTakesThePushedSong(t *testing.T) {
+	f := newPlayerFixture(t)
+	f.set(t, []string{"a", "b", "c"}, 1, "cast-ap-x", 10, "off")
+	p, err := f.s.UpdatePlayer(f.ctx, f.user, &PlayerUpdate{Device: "tab", Queue: []string{"x", "y", "z"},
+		Original: []string{"x", "y", "z"}, Index: 2, PositionMs: 0, BaseVersion: 9, Playing: true, Repeat: "off",
+		Online: online})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Index != 2 || p.PositionMs != 0 {
+		t.Fatalf("index %d position %d, want 2 and 0", p.Index, p.PositionMs)
+	}
+}

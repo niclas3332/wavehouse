@@ -33,6 +33,11 @@ describe("speaker groups", () => {
     expect(toggleSpeaker("cast-ap-bbb", devices, "cast-ap-bbb", "tab1")).toBe("tab1");
   });
 
+  it("leaves out a ticked speaker that is no longer in the list", () => {
+    expect(toggleSpeaker("cast-ap-aaa,cast-ap-zzz", devices, "cast-ap-bbb", "tab1")).toBe("cast-ap-aaa,cast-ap-bbb");
+    expect(toggleSpeaker("cast-ap-aaa,cast-ap-zzz", devices, "cast-ap-aaa", "tab1")).toBe("tab1");
+  });
+
   it("plays a speaker that plays only alone on its own", () => {
     expect(toggleSpeaker("cast-ap-aaa,cast-ap-bbb", devices, "cast-ap-ccc", "tab1")).toBe("cast-ap-ccc");
     expect(toggleSpeaker("cast-ap-ccc", devices, "cast-ap-bbb", "tab1")).toBe("cast-ap-bbb");

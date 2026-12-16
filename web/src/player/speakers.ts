@@ -13,13 +13,15 @@ export function speakerIds(active: string): string[] {
 /**
  * The device the sound goes to when the speaker id is ticked or unticked in
  * the menu. Speakers that play only alone replace the others and have no
- * tick; unticking the last speaker gives the sound to this tab.
+ * tick; unticking the last speaker gives the sound to this tab. Speakers that
+ * are no longer listed are left out.
  */
 export function toggleSpeaker(active: string, devices: Device[], id: string, thisDevice: string): string {
   const alone = (x: string) => devices.find((d) => d.id === x)?.alone;
   const current = speakerIds(active);
   if (alone(id)) return id; // as before: picking it again keeps it
-  const together = current.filter((x) => !alone(x));
+  // a ticked speaker that left the list cannot play any more
+  const together = current.filter((x) => devices.some((d) => d.id === x) && !alone(x));
   const next = together.includes(id) ? together.filter((x) => x !== id) : [...together, id];
   return next.length ? groupId(next) : thisDevice;
 }

@@ -187,10 +187,26 @@ function schedulePush(p: { queue?: boolean; seek?: boolean }, wait = 120) {
   pushTimer = setTimeout(() => void push(), wait);
 }
 
-/** Sends the player; closing: the page goes away (keepalive, playing stops when it played here). */
-async function push(closing = false, forceQueue = false): Promise<void> {
+let sending: Promise<void> | undefined;
+
+/**
+ * Sends the player; closing: the page goes away (keepalive, playing stops when
+ * it played here). One push at a time: the next one carries the version the
+ * last one got, else the server takes it as an old state and drops it.
+ */
+function push(closing = false, forceQueue = false): Promise<void> {
   clearTimeout(pushTimer);
   pushTimer = undefined;
+  if (closing) return send(true, forceQueue); // the page goes away: no waiting
+  const run = (sending ?? Promise.resolve()).then(() => send(false, forceQueue));
+  sending = run;
+  void run.finally(() => {
+    if (sending === run) sending = undefined;
+  });
+  return run;
+}
+
+async function send(closing: boolean, forceQueue: boolean): Promise<void> {
   const c = useConnect.getState();
   const s = usePlayer.getState();
   const t = currentTrack(s);
@@ -210,7 +226,7 @@ async function push(closing = false, forceQueue = false): Promise<void> {
     shuffle: s.shuffle,
     repeat: s.repeat,
     context: s.context,
-    seek: flags.seek || withQueue,
+    seek: flags.seek,
     baseVersion: known,
   };
   if (output) body.volume = effectiveVolume();
@@ -226,9 +242,12 @@ async function push(closing = false, forceQueue = false): Promise<void> {
     const v = await api.savePlayer(body, closing && JSON.stringify(body).length < 60_000);
     if (withQueue) sentQueue = key;
     dirty = false;
-    noteOwn(v);
+    // another device changed the song meanwhile (the speaker moved on): the
+    // server kept its song, take it
+    if (v.version > known && (v.index !== body.index || v.trackId !== body.trackId)) void pull();
+    else noteOwn(v);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 409 && !forceQueue) return push(closing, true); // the server has another queue
+    if (e instanceof ApiError && e.status === 409 && !forceQueue) return send(closing, true); // the server has another queue
     dirty = true;
     void saveLocal();
   }
@@ -471,6 +490,8 @@ export function usePlayerSync(user: string | undefined) {
       const c = useConnect.getState();
       const output = isOutput(c);
       const queueChanged = s.queue !== prev.queue || s.original !== prev.original;
+      // the same song at another place of the queue (shuffle, a song added) is no jump
+      const songChanged = s.queue[s.index]?.id !== prev.queue[prev.index]?.id;
       const changed =
         queueChanged ||
         s.index !== prev.index ||
@@ -488,7 +509,7 @@ export function usePlayerSync(user: string | undefined) {
       }
       if (changed || seeked) {
         if (!isOutput(useConnect.getState())) setBase(s.position, s.playing);
-        schedulePush({ queue: queueChanged, seek: seeked || s.index !== prev.index || queueChanged });
+        schedulePush({ queue: queueChanged, seek: seeked || songChanged });
       } else if (output && (s.volume !== prev.volume || s.muted !== prev.muted)) {
         schedulePush({}, 300);
       } else if (output && s.playing && Math.abs(s.position * 1000 - lastPosSent) >= 10_000) {

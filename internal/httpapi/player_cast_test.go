@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -256,5 +257,28 @@ func TestSpeakerVolumeRoutes(t *testing.T) {
 	}
 	if st, _ := rg.call(t, rg.a.speakerVolumes, "u1", "GET", nil); st != 200 {
 		t.Fatalf("GET volumes: %d, want 200", st)
+	}
+}
+
+// A speaker that cannot be reached: the old speaker has stopped already, so the
+// player is paused and free instead of shown as playing on the old one.
+func TestTransferFailureFreesTheOldSpeaker(t *testing.T) {
+	rg := newCastRig(t, true)
+	other := "cast-ap-bbbbbbbbbbbb"
+	rg.a.Cast.Registry.Upsert(cast.Speaker{ID: other, Kind: "airplay", Name: "Bad"})
+	rg.a.Cast.NewOutput = func(_ context.Context, sp cast.Speaker) (cast.Output, error) {
+		if sp.ID == other {
+			return nil, fmt.Errorf("dial tcp: i/o timeout")
+		}
+		return quietOutput{ev: make(chan cast.OutputEvent)}, nil
+	}
+	if st, code := rg.call(t, rg.a.transferPlayer, "u1", "POST", map[string]string{"device": speakerID}); st != 200 {
+		t.Fatalf("first transfer: %d %s", st, code)
+	}
+	if st, code := rg.call(t, rg.a.transferPlayer, "u1", "POST", map[string]string{"device": other}); st != 502 || code != "CAST_LOST" {
+		t.Fatalf("second transfer: %d %s, want 502 CAST_LOST", st, code)
+	}
+	if p := rg.player(t, "u1"); p.ActiveDevice != "" || p.Playing {
+		t.Fatalf("active %q playing %v, want paused and free", p.ActiveDevice, p.Playing)
 	}
 }

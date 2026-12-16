@@ -240,3 +240,28 @@ func TestRegistryDevicesMarkSpeakersThatPlayAlone(t *testing.T) {
 		t.Fatalf("alone = %v, want only the code speaker and the Chromecast", alone)
 	}
 }
+
+// A speaker someone plays on stays listed when a search misses it, so its group
+// keeps playing and it can be unticked.
+func TestRegistryKeepsASpeakerInUse(t *testing.T) {
+	r := groupRegistry()
+	group := GroupID([]string{"cast-ap-aaa", "cast-ap-bbb"})
+	if err := r.Claim(group, "u1", "niclas"); err != nil {
+		t.Fatal(err)
+	}
+	var a Speaker
+	for _, s := range r.List() {
+		if s.ID == "cast-ap-aaa" {
+			a = s
+		}
+	}
+	r.SetAirPlay([]Speaker{a})
+	if _, ok := r.Get("cast-ap-bbb"); !ok {
+		t.Fatal("a speaker in use left the list")
+	}
+	r.Release(group, "u1")
+	r.SetAirPlay([]Speaker{a})
+	if _, ok := r.Get("cast-ap-bbb"); ok {
+		t.Fatal("a free speaker that the search missed is still listed")
+	}
+}

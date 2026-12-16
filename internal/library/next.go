@@ -60,6 +60,19 @@ func (s *Service) RendererUpdate(ctx context.Context, userID, device string, pos
 		WHERE user_id = $1 AND active_device = $2 RETURNING `+playerCols, userID, device, positionMs, playing, volume))
 }
 
+// RendererReport stores what a speaker reports (the position, its own volume)
+// when device is still the active device and the player is still at
+// expectVersion: a change the renderer has not taken yet (a pause or a jump
+// from a tab) stays. It never changes play/pause. A position alone keeps the
+// version: devices that push meanwhile are not taken as stale for it.
+func (s *Service) RendererReport(ctx context.Context, userID, device string, expectVersion int64, positionMs int, volume *float64) (*PlayerState, error) {
+	return scanPlayer(s.Pool.QueryRow(ctx, `UPDATE player_state SET position_ms = $4, volume = coalesce($5, volume),
+			version = version + CASE WHEN volume <> coalesce($5::float8, volume) THEN 1 ELSE 0 END,
+			updated_at = now()
+		WHERE user_id = $1 AND active_device = $2 AND version = $3 RETURNING `+playerCols,
+		userID, device, expectVersion, positionMs, volume))
+}
+
 // ReleaseDevice pauses the player and frees the device when it is the active
 // one (a speaker that failed or was taken by another app).
 func (s *Service) ReleaseDevice(ctx context.Context, userID, device string) (*PlayerState, error) {

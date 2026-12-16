@@ -107,23 +107,43 @@ func (m *Manager) Transfer(ctx context.Context, userID, userName, speakerID stri
 	if err := m.Registry.Claim(speakerID, userID, userName); err != nil {
 		return nil, err
 	}
+	old, _ := m.lib.Player(ctx, userID)
 	m.StopUser(userID)
 	if err := m.Registry.Claim(speakerID, userID, userName); err != nil { // the old renderer may have freed it
+		m.freeStopped(ctx, userID, old)
 		return nil, err
 	}
 	out, err := m.NewOutput(ctx, sp)
 	if err != nil {
 		m.Registry.Release(speakerID, userID)
+		m.freeStopped(ctx, userID, old)
 		return nil, err
 	}
 	p, err := m.lib.TransferPlayer(ctx, userID, speakerID)
 	if err != nil || p == nil {
 		out.Close()
 		m.Registry.Release(speakerID, userID)
+		m.freeStopped(ctx, userID, old)
 		return nil, err
 	}
 	m.start(userID, speakerID, out)
 	return p, nil
+}
+
+// freeStopped pauses the player and frees its speaker when the transfer to
+// another speaker failed after the old speaker was stopped: no device plays
+// the sound now, so none must show it as playing.
+func (m *Manager) freeStopped(ctx context.Context, userID string, old *library.PlayerState) {
+	if old == nil || !library.IsCastDevice(old.ActiveDevice) {
+		return
+	}
+	np, err := m.lib.ReleaseDevice(ctx, userID, old.ActiveDevice)
+	if err != nil || np == nil {
+		return
+	}
+	v := np.View()
+	v["by"], v["seek"] = "", false
+	m.events.Publish(events.Event{Topic: "player", Data: v, UserID: userID})
 }
 
 // Wake starts a renderer when the user's active device is a speaker that has

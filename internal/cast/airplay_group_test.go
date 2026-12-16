@@ -354,3 +354,19 @@ func TestAirPlayOutputSpeakerVolume(t *testing.T) {
 		t.Fatal("an unknown speaker took a volume")
 	}
 }
+
+// Another app takes the last speaker of the group: a takeover, not an error.
+func TestGroupSenderTakeoverOfTheLastSpeaker(t *testing.T) {
+	g, fakes, _, log := newTestGroup(t)
+	preempted := 0
+	g.ev.Preempted = func(string) { preempted++ }
+	launchGroup(g, fakes)
+	fakes[0].started = false
+	fakes[0].ev.Closed()
+	fakes[1].ev.Preempted("another sender")
+	fakes[1].started = false
+	fakes[1].ev.Closed()
+	if preempted != 1 || log.closed != 0 {
+		t.Fatalf("preempted %d closed %d, want a takeover and no close", preempted, log.closed)
+	}
+}

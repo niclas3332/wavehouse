@@ -244,10 +244,11 @@ func (r *Renderer) sync(ctx context.Context, seek bool) {
 		return
 	}
 	r.version = p.Version
-	if p.Index != r.index || p.Index >= len(p.Queue) || p.Queue[p.Index] != r.trackID {
+	if p.Index < 0 || p.Index >= len(p.Queue) || p.Queue[p.Index] != r.trackID {
 		r.load(ctx, p, p.PositionMs) // another song: from where the device asked, usually 0
 		return
 	}
+	r.index = p.Index // the same song, maybe at another place of the queue: it plays on
 	if seek {
 		r.pos = p.Position()
 		if r.sess != nil {
@@ -281,14 +282,18 @@ func (r *Renderer) sync(ctx context.Context, seek bool) {
 func (r *Renderer) handle(ctx context.Context, e OutputEvent) {
 	switch e.Kind {
 	case "position":
-		r.errSince, r.lastErr = time.Time{}, nil // the speaker plays again
+		// the song moves on: the speaker plays again (a retry first reports the
+		// place it starts from, before it is connected)
+		if e.PositionMs > r.pos {
+			r.errSince, r.lastErr = time.Time{}, nil
+		}
 		r.pos = e.PositionMs
 		if r.sess != nil {
 			r.sess.tick(ctx, r, e.PositionMs, r.playing)
 		}
 		if now := r.d.Now(); now.Sub(r.lastSave) >= saveEvery {
 			r.lastSave = now
-			if _, err := r.d.Lib.RendererUpdate(ctx, r.user, r.speaker, r.pos, r.playing, nil); err != nil {
+			if _, err := r.d.Lib.RendererReport(ctx, r.user, r.speaker, r.version, r.pos, nil); err != nil {
 				r.d.Log.Warn("saving the speaker position failed", "err", err)
 			}
 		}
@@ -303,8 +308,8 @@ func (r *Renderer) handle(ctx context.Context, e OutputEvent) {
 			return
 		}
 		v := e.Volume
-		np, err := r.d.Lib.RendererUpdate(ctx, r.user, r.speaker, r.pos, r.playing, &v)
-		if err == nil && np != nil {
+		np, err := r.d.Lib.RendererReport(ctx, r.user, r.speaker, r.version, r.pos, &v)
+		if err == nil && np != nil { // nil: a change of a device comes first
 			r.volume, r.version = v, np.Version
 			r.publish(np, false)
 		}

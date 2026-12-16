@@ -69,9 +69,9 @@ func newGroupSender(n int, fan *ring.Fanout, ev sender.Events, mk func(i int, ev
 func (g *groupSender) unitEvents(i int) sender.Events {
 	return sender.Events{
 		Launched: func(ok bool, why string) { g.unitLaunched(i, ok, why) },
-		Closed:   func() { g.unitClosed(i) },
+		Closed:   func() { g.unitClosed(i, "") },
 		// another app took this speaker: it leaves the group
-		Preempted: func(string) { g.unitClosed(i) },
+		Preempted: func(why string) { g.unitClosed(i, why) },
 		PinRequired: func(name string) {
 			if g.ev.PinRequired != nil {
 				g.ev.PinRequired(name)
@@ -140,7 +140,9 @@ func (g *groupSender) unitLaunched(i int, ok bool, why string) {
 
 // unitClosed drops a speaker that left; the group closes with the last one.
 // Before the start was reported a failing speaker reports through Launched.
-func (g *groupSender) unitClosed(i int) {
+// takenBy is set when another app took the speaker: when it was the last one,
+// the group reports a takeover, not an error.
+func (g *groupSender) unitClosed(i int, takenBy string) {
 	if g.stopping || g.failed || g.closed || !g.reported || g.gone[i] {
 		return
 	}
@@ -151,6 +153,10 @@ func (g *groupSender) unitClosed(i int) {
 	}
 	if !slices.Contains(g.gone, false) {
 		g.closed = true
+		if takenBy != "" && g.ev.Preempted != nil {
+			g.ev.Preempted(takenBy)
+			return
+		}
 		if g.ev.Closed != nil {
 			g.ev.Closed()
 		}

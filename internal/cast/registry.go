@@ -95,7 +95,9 @@ func (r *Registry) SetAirPlay(list []Speaker) {
 		r.speakers[s.ID] = s
 	}
 	for id, s := range r.speakers {
-		if s.Kind == "airplay" && !keep[id] {
+		// a speaker someone plays on stays until it is free: its group plays on
+		// and it can be unticked
+		if s.Kind == "airplay" && !keep[id] && !r.inUseLocked(id) {
 			delete(r.speakers, id)
 			changed = true
 		}
@@ -112,7 +114,7 @@ func (r *Registry) Prune() {
 	r.mu.Lock()
 	removed := false
 	for id, s := range r.speakers {
-		if s.Seen.Before(cutoff) {
+		if s.Seen.Before(cutoff) && !r.inUseLocked(id) {
 			delete(r.speakers, id)
 			removed = true
 		}
@@ -121,6 +123,12 @@ func (r *Registry) Prune() {
 	if removed {
 		r.changed()
 	}
+}
+
+// inUseLocked tells whether a user plays on the speaker (r.mu held).
+func (r *Registry) inUseLocked(id string) bool {
+	_, ok := r.holders[id]
+	return ok
 }
 
 // List returns the speakers sorted by name.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -101,18 +102,23 @@ func (s *Service) UpdatePlayer(ctx context.Context, userID string, u *PlayerUpda
 		queue, original = cur.Queue, cur.Original
 	}
 	if stale {
-		// keep the song that plays now, found again in a new queue
-		index, position = cur.Index, cur.Position()
-		if queueChanged {
-			index = 0
-			if cur.Index >= 0 && cur.Index < len(cur.Queue) {
-				for i, id := range queue {
-					if id == cur.Queue[cur.Index] {
-						index = i
-						break
-					}
-				}
+		// keep the song that plays now, found again in a new queue; a new queue
+		// without it is a new choice of the device: its song from its place
+		found := -1
+		if cur.Index >= 0 && cur.Index < len(cur.Queue) {
+			if !queueChanged {
+				found = cur.Index
+			} else {
+				found = slices.Index(queue, cur.Queue[cur.Index])
 			}
+		}
+		switch {
+		case found >= 0:
+			index, position = found, cur.Position()
+		case !queueChanged:
+			index, position = cur.Index, cur.Position()
+		case index < 0 || index >= len(queue):
+			index, position = 0, 0
 		}
 	}
 	active := ""

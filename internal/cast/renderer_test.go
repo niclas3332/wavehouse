@@ -486,3 +486,69 @@ func TestRendererSpeakerVolumes(t *testing.T) {
 	rg.r.SetSpeakerVolume("cast-ap-b", 0.25)
 	eventually(t, "speaker volume set", func() bool { return rg.out.has("speaker volume cast-ap-b 0.25") })
 }
+
+// A retry reports the place where the song stands: that is no sign that the
+// speaker plays again, so the renderer still gives up after 15 s.
+func TestRendererGivesUpWhenThePositionStands(t *testing.T) {
+	rg := newRig(t, 0, 0, "off")
+	eventually(t, "start", func() bool { return rg.out.has("resume") })
+	rg.out.events <- OutputEvent{Kind: "error", Err: fmt.Errorf("dial tcp: i/o timeout")}
+	time.Sleep(100 * time.Millisecond)
+	loads := func() int {
+		n := 0
+		for _, c := range rg.out.list() {
+			if strings.HasPrefix(c, "load a ") {
+				n++
+			}
+		}
+		return n
+	}
+	rg.clock.add(2 * time.Second)
+	eventually(t, "retry", func() bool { return loads() == 2 })
+	var from int
+	fmt.Sscanf(rg.out.list()[len(rg.out.list())-2], "load a %d", &from)
+	rg.out.events <- OutputEvent{Kind: "position", PositionMs: from}
+	time.Sleep(100 * time.Millisecond)
+	rg.clock.add(14 * time.Second)
+	rg.out.events <- OutputEvent{Kind: "error", Err: fmt.Errorf("dial tcp: i/o timeout")}
+	rg.castEvent(t, "CAST_LOST")
+}
+
+// A position that moves on means the speaker plays again: the 15 s start anew.
+func TestRendererErrorEndsWhenThePositionMoves(t *testing.T) {
+	rg := newRig(t, 0, 0, "off")
+	eventually(t, "start", func() bool { return rg.out.has("resume") })
+	rg.out.events <- OutputEvent{Kind: "error", Err: fmt.Errorf("connection reset")}
+	time.Sleep(100 * time.Millisecond)
+	rg.clock.add(10 * time.Second)
+	rg.out.events <- OutputEvent{Kind: "position", PositionMs: 50_000}
+	time.Sleep(100 * time.Millisecond)
+	rg.clock.add(10 * time.Second)
+	rg.out.events <- OutputEvent{Kind: "error", Err: fmt.Errorf("connection reset")}
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case <-rg.r.Done():
+		t.Fatal("the renderer gave up although the speaker played in between")
+	default:
+	}
+}
+
+// The same song at another index (shuffle, a song before it removed) plays on
+// without a new start.
+func TestRendererSameSongAtAnotherIndexPlaysOn(t *testing.T) {
+	rg := newRig(t, 1, 0, "off")
+	eventually(t, "start", func() bool { return rg.out.has("resume") })
+	rg.pushFromTab(t, library.PlayerUpdate{Queue: []string{"b", "a", "c"}, Original: []string{"a", "b", "c"},
+		Index: 0, TrackID: "b", Playing: true, BaseVersion: rg.player(t).Version})
+	rg.pushFromTab(t, library.PlayerUpdate{Index: 0, TrackID: "b", Playing: false, BaseVersion: rg.player(t).Version})
+	eventually(t, "pause", func() bool { return rg.out.has("pause") })
+	n := 0
+	for _, c := range rg.out.list() {
+		if strings.HasPrefix(c, "load b ") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("song b loaded %d times, want once: %v", n, rg.out.list())
+	}
+}
