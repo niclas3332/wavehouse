@@ -174,10 +174,24 @@ export function AudioEngine() {
         )
           usePlayer.getState().setPlaying(false);
       }}
-            onEnded={() => {
+            onEnded={(e) => {
               session.current?.finish(true);
               session.current = null; // repeat one: the next round is a new play
               usePlayer.getState().next(true);
+              // start the next song within this event, not a moment later in the effect: an
+              // iPhone app in the background may be put to sleep in between and then waits
+              // until it is opened again
+              const s = usePlayer.getState();
+              const t = currentTrack(s);
+              const a = e.currentTarget;
+              if (!outputRef.current || !s.playing || !t) return;
+              const src = streamUrl(t.id);
+              if (!a.src.endsWith(src)) {
+                switching.current = true;
+                a.src = src;
+                a.load();
+              }
+              a.play().catch(() => undefined);
             }}
       onError={() => {
         if (!outputRef.current || !ref.current?.getAttribute("src")) return;
