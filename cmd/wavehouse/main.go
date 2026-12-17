@@ -107,6 +107,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	lib := &library.Service{Pool: pool, Box: box, DataDir: cfg.DataDir, MediaDir: cfg.MediaDir}
 	broker := events.New()
 	music := ytmusic.New()
+	music.Region = cfg.YouTubeRegion
 	tracker := direct.New(log)
 	aubio, err := exec.LookPath(cfg.AubiotrackPath)
 	if err != nil {

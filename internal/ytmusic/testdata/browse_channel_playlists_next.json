@@ -1,0 +1,189 @@
+{
+ "onResponseReceivedActions": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "collectionThumbnailViewModel": {
+         "primaryThumbnail": {
+          "thumbnailViewModel": {
+           "image": {
+            "sources": [
+             {
+              "url": "https://i.ytimg.com/vi/lo__fCz5Pv0/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLBx0MmycHK_62PFWojz3WPbsZ4QBg",
+              "width": 480,
+              "height": 270
+             }
+            ]
+           },
+           "overlays": [
+            {
+             "thumbnailOverlayBadgeViewModel": {
+              "thumbnailBadges": [
+               {
+                "thumbnailBadgeViewModel": {
+                 "icon": {
+                  "sources": [
+                   {
+                    "clientResource": {
+                     "imageName": "PLAYLISTS"
+                    }
+                   }
+                  ]
+                 },
+                 "text": "4 videos",
+                 "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                 "backgroundColor": {
+                  "lightTheme": 3350805,
+                  "darkTheme": 3350805
+                 }
+                }
+               }
+              ],
+              "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+             }
+            },
+            {
+             "thumbnailHoverOverlayViewModel": {
+              "icon": {
+               "sources": [
+                {
+                 "clientResource": {
+                  "imageName": "PLAY_ALL"
+                 }
+                }
+               ]
+              },
+              "text": {
+               "content": "Play all",
+               "styleRuns": [
+                {
+                 "startIndex": 0,
+                 "length": 8
+                }
+               ]
+              },
+              "style": "THUMBNAIL_HOVER_OVERLAY_STYLE_COVER"
+             }
+            }
+           ],
+           "backgroundColor": {
+            "lightTheme": 4993567,
+            "darkTheme": 4993567
+           }
+          }
+         },
+         "stackColor": {
+          "lightTheme": 10059371,
+          "darkTheme": 9667190
+         }
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "Austria-Hungary"
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Playlist",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 8,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "browseEndpoint": {
+                     "browseId": "UCPLcRlu9bRSCo0MTf2K7hYQ",
+                     "canonicalBaseUrl": "/@windsoftime"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 8,
+                  "weightLabel": "FONT_WEIGHT_NORMAL"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "View full playlist",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 18,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "browseEndpoint": {
+                     "browseId": "VLPLRwQJdZ3aExGu5s6S_R8hbyql_KSC3agd"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 18,
+                  "weightLabel": "FONT_WEIGHT_MEDIUM"
+                 }
+                ]
+               }
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "PLRwQJdZ3aExGu5s6S_R8hbyql_KSC3agd",
+       "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
+       "itemPlayback": {
+        "inlinePlayerData": {
+         "onSelect": {
+          "innertubeCommand": {
+           "watchEndpoint": {
+            "videoId": "lo__fCz5Pv0",
+            "playlistId": "PLRwQJdZ3aExGu5s6S_R8hbyql_KSC3agd",
+            "params": "OAI%3D",
+            "playerParams": "8AUB"
+           }
+          }
+         },
+         "onVisible": {
+          "innertubeCommand": {
+           "watchEndpoint": {
+            "videoId": "lo__fCz5Pv0",
+            "playlistId": "PLRwQJdZ3aExGu5s6S_R8hbyql_KSC3agd",
+            "playerParams": "YAHIAQHwBAD4BADwBQGiBhUB8G0tK_ql2c24RCNGieuN-1lSr6bSBwkJcwE4KixY2Kc%3D"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ],
+    "targetId": "browse-feedUCPLcRlu9bRSCo0MTf2K7hYQplaylists104"
+   }
+  }
+ ]
+}

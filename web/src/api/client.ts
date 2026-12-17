@@ -139,6 +139,9 @@ export const api = {
     get<CatalogResults>(`/catalog/search?service=${service}&type=${type}&q=${enc(q)}${page ? `&page=${enc(page)}` : ""}`),
   catalogPlaylist: (service: Service, id: string) => get<CatalogAlbumPage>(`/catalog/playlist?service=${service}&id=${enc(id)}`),
   catalogArtist: (service: Service, id: string) => get<CatalogArtistPage>(`/catalog/artist?service=${service}&id=${enc(id)}`),
+  /** further videos of a YouTube channel; page: the next of the artist page or of the page before */
+  catalogChannelVideos: (service: Service, id: string, page: string) =>
+    get<CatalogResults>(`/catalog/channel/videos?service=${service}&id=${enc(id)}&page=${enc(page)}`),
   catalogAlbum: (service: Service, id: string) => get<CatalogAlbumPage>(`/catalog/album?service=${service}&id=${enc(id)}`),
     directFailures: () => get<DirectFailure[]>("/admin/direct-apis"),
     /** Adds songs of a service (e.g. a whole album). */

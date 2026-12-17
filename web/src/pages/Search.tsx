@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { SERVICES, type CatalogAlbum, type CatalogArtist, type CatalogKind, type CatalogSong, type Service } from "../api/types";
-import { AlbumCard, ArtistCard, CatalogSongList, HiddenNote, ServiceDot, SlowHint, useVisible } from "../components/catalog";
+import { AlbumCard, ArtistCard, CatalogSongList, HiddenNote, LoadMore, ServiceDot, SlowHint, useVisible } from "../components/catalog";
 import { TrackList } from "../components/TrackList";
 import { Empty, PageTitle, Spinner, Tabs } from "../components/ui";
 import { errorText } from "../i18n";
@@ -15,7 +15,7 @@ type Scope = "all" | Service;
 
 /** What a service offers in the search. */
 const OFFERS: Record<Service, CatalogKind[]> = {
-  youtube: ["songs", "albums", "artists", "playlists"],
+  youtube: ["songs", "albums", "artists", "playlists", "videos"],
   soundcloud: ["songs", "albums", "artists", "playlists"],
   bandcamp: ["songs", "albums", "artists"],
 };
@@ -43,7 +43,7 @@ export function SearchPage() {
     }
     setParams(p, { replace: true });
   };
-  const kinds: CatalogKind[] = scope === "all" ? ["songs", "albums", "artists", "playlists"] : OFFERS[scope];
+  const kinds: CatalogKind[] = scope === "all" ? ["songs", "albums", "artists", "playlists", "videos"] : OFFERS[scope];
 
   return (
     <div>
@@ -113,7 +113,7 @@ export function SearchPage() {
                   {t("common.showAll")}
                 </button>
               </div>
-              <Results service={s} kind={kind} term={term} max={kind === "songs" ? 5 : 6} />
+              <Results service={s} kind={kind} term={term} max={kind === "songs" || kind === "videos" ? 5 : 6} />
             </section>
           ))}
         </div>
@@ -168,6 +168,7 @@ function Results({ service, kind, term, max, endless }: { service: Service; kind
     albums: uniq(pages.flatMap((p) => p.albums ?? []), (x: CatalogAlbum) => x.id),
     artists: uniq(pages.flatMap((p) => p.artists ?? []), (x: CatalogArtist) => x.id),
     playlists: uniq(pages.flatMap((p) => p.playlists ?? []), (x: CatalogAlbum) => x.id),
+    channels: uniq(pages.flatMap((p) => p.channels ?? []), (x: CatalogArtist) => x.id),
   };
   const visible = useVisible(data?.songs, data?.albums);
   if (isPending)
@@ -190,8 +191,9 @@ function Results({ service, kind, term, max, endless }: { service: Service; kind
     const albums = visible.albums.slice(0, max);
     const artists = data.artists.slice(0, max);
     const playlists = data.playlists.slice(0, max);
+    const channels = data.channels.slice(0, max);
     const note = <HiddenNote songs={visible.hiddenSongs} albums={visible.hiddenAlbums} />;
-    const empty = !songs.length && !albums.length && !artists.length && !playlists.length;
+    const empty = !songs.length && !albums.length && !artists.length && !playlists.length && !channels.length;
     if (empty)
       return (
         <>
@@ -217,6 +219,16 @@ function Results({ service, kind, term, max, endless }: { service: Service; kind
           ))}
         </div>
       )}
+      {channels.length > 0 && (
+        <>
+          <h3 className="mt-8 mb-3 text-lg font-bold">{t("catalog.channels")}</h3>
+          <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+            {channels.map((a) => (
+              <ArtistCard key={a.id} artist={a} />
+            ))}
+          </div>
+        </>
+      )}
       {playlists.length > 0 && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
           {playlists.map((a) => (
@@ -236,27 +248,5 @@ function Results({ service, kind, term, max, endless }: { service: Service; kind
           hasNextPage && <LoadMore loading={isFetchingNextPage} onMore={() => !isFetchingNextPage && void fetchNextPage()} />
         ))}
     </>
-  );
-}
-
-/** Marks the end of a list; when it comes near the visible area, onMore loads the next page. */
-function LoadMore({ loading, onMore }: { loading: boolean; onMore: () => void }) {
-  const el = useRef<HTMLDivElement>(null);
-  const more = useRef(onMore);
-  more.current = onMore;
-  useEffect(() => {
-    const node = el.current;
-    if (!node) return;
-    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && more.current(), {
-      root: node.closest("main"),
-      rootMargin: "0px 0px 600px 0px",
-    });
-    io.observe(node);
-    return () => io.disconnect();
-  }, [loading]); // observe again after each page: the marker may still be in view
-  return (
-    <div ref={el} className="flex justify-center py-6 text-accent">
-      {loading && <Spinner />}
-    </div>
   );
 }

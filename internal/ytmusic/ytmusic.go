@@ -22,13 +22,15 @@ import (
 	"github.com/niclas3332/wavehouse/internal/ytdlp"
 )
 
-const apiURL = "https://music.youtube.com/youtubei/v1/"
-
 // Search filters (the "params" value music.youtube.com sends for its tabs).
 const (
 	filterSongs   = "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
 	filterAlbums  = "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
 	filterArtists = "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+	// uploaded videos (songs that YouTube Music has only as a video)
+	filterVideos = "EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
+	// channels of people (YouTube calls them profiles), not artists
+	filterProfiles = "EgWKAQJYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"
 	// community playlists
 	filterPlaylists = "EgeKAQQoAEABMABqChAEEAMQCRAFEAo%3D"
 )
@@ -36,6 +38,9 @@ const (
 // Client searches YouTube Music.
 type Client struct {
 	HTTP *http.Client
+	// Region is the country (ISO code like "DK") whose results YouTube
+	// returns; "" lets YouTube pick it from the IP address.
+	Region string
 }
 
 // New creates a client with a 20 s timeout.
@@ -92,6 +97,12 @@ func (c *Client) Albums(ctx context.Context, query string, n int) ([]Album, erro
 // AlbumsPage returns one page of an album search (see SongsPage).
 func (c *Client) AlbumsPage(ctx context.Context, query, token string) ([]Album, string, error) {
 	return searchPage(c, ctx, query, filterAlbums, token, parseAlbum)
+}
+
+// VideosPage returns one page of a video search (see SongsPage). The videos
+// come as songs: the channel is the artist, there is no album.
+func (c *Client) VideosPage(ctx context.Context, query, token string) ([]Song, string, error) {
+	return searchPage(c, ctx, query, filterVideos, token, parseSong)
 }
 
 // PlaylistsPage returns one page of a search for community playlists (see SongsPage).
@@ -154,19 +165,38 @@ func (c *Client) search(ctx context.Context, query, params, token string) ([]map
 // post calls an endpoint of the web API (search, browse) and returns the
 // parsed and the raw answer.
 func (c *Client) post(ctx context.Context, endpoint string, payload map[string]any) (any, []byte, error) {
-	payload["context"] = map[string]any{"client": map[string]any{
-		"clientName": "WEB_REMIX",
+	return c.call(ctx, musicSite, endpoint, payload)
+}
+
+// site is a web client of YouTube: YouTube Music or YouTube itself.
+type site struct {
+	origin, client, major string
+}
+
+var (
+	musicSite = site{"https://music.youtube.com", "WEB_REMIX", "1"}
+	webSite   = site{"https://www.youtube.com", "WEB", "2"}
+)
+
+// call posts to the API of a site as its web client.
+func (c *Client) call(ctx context.Context, st site, endpoint string, payload map[string]any) (any, []byte, error) {
+	client := map[string]any{
+		"clientName": st.client,
 		// the web client sends its build date; any recent date is accepted
-		"clientVersion": "1." + time.Now().UTC().AddDate(0, 0, -1).Format("20060102") + ".01.00",
+		"clientVersion": st.major + "." + time.Now().UTC().AddDate(0, 0, -1).Format("20060102") + ".01.00",
 		"hl":            "en",
-	}}
+	}
+	if c.Region != "" {
+		client["gl"] = c.Region
+	}
+	payload["context"] = map[string]any{"client": client}
 	body, _ := json.Marshal(payload)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL+endpoint+"?prettyPrint=false", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, st.origin+"/youtubei/v1/"+endpoint+"?prettyPrint=false", bytes.NewReader(body))
 	if err != nil {
 		return nil, nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", "https://music.youtube.com")
+	req.Header.Set("Origin", st.origin)
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")
 	hc := c.HTTP
 	if hc == nil {
@@ -426,6 +456,11 @@ func (c *Client) ArtistsPage(ctx context.Context, query, token string) ([]Artist
 	return searchPage(c, ctx, query, filterArtists, token, parseArtist)
 }
 
+// ProfilesPage returns one page of a search for channels (see SongsPage).
+func (c *Client) ProfilesPage(ctx context.Context, query, token string) ([]Artist, string, error) {
+	return searchPage(c, ctx, query, filterProfiles, token, parseArtist)
+}
+
 func parseArtist(r map[string]any) (Artist, bool) {
 	a := Artist{BrowseID: str(path(r, "navigationEndpoint", "browseEndpoint", "browseId")), Name: joinText(columnRuns(r, 0))}
 	if !strings.HasPrefix(a.BrowseID, "UC") || a.Name == "" {
@@ -435,11 +470,14 @@ func parseArtist(r map[string]any) (Artist, bool) {
 	return a, true
 }
 
-// ArtistPage is an artist with songs, albums and singles.
+// ArtistPage is an artist with songs, albums and singles. A channel (no
+// artist) has its videos as songs and its playlists instead.
 type ArtistPage struct {
 	Artist
-	Songs  []Song  `json:"songs"`
-	Albums []Album `json:"albums"`
+	Songs     []Song     `json:"songs"`
+	Albums    []Album    `json:"albums"`
+	Channel   bool       `json:"channel,omitempty"`
+	Playlists []Playlist `json:"playlists,omitempty"`
 }
 
 var browseIDRe = regexp.MustCompile(`^(UC|MPRE|VL)[A-Za-z0-9_-]{6,}$`)
@@ -498,21 +536,37 @@ func (c *Client) Artist(ctx context.Context, browseID string) (*ArtistPage, erro
 			}
 		}
 	}
+	// a channel has no song list: its videos and playlists are shown instead
+	p.Channel = len(p.Songs) == 0
 	var carousels []map[string]any
 	collect(root, "musicCarouselShelfRenderer", &carousels)
 	for _, car := range carousels {
 		title := str(path(car, "header", "musicCarouselShelfBasicHeaderRenderer", "title", "runs", 0, "text"))
+		var items []map[string]any
+		collect(car, "musicTwoRowItemRenderer", &items)
 		kind := ""
 		switch {
 		case strings.EqualFold(title, "Albums"):
 			kind = "Album"
 		case strings.HasPrefix(strings.ToLower(title), "singles"):
 			kind = "Single"
+		case p.Channel && strings.EqualFold(title, "Videos"):
+			for _, it := range items {
+				if s, ok := parseTwoRowVideo(it, p.Name, browseID); ok {
+					p.Songs = append(p.Songs, s)
+				}
+			}
+			continue
+		case p.Channel && strings.EqualFold(title, "Playlists"):
+			for _, it := range items {
+				if pl, ok := parseTwoRowPlaylist(it, p.Name); ok {
+					p.Playlists = append(p.Playlists, pl)
+				}
+			}
+			continue
 		default:
 			continue
 		}
-		var items []map[string]any
-		collect(car, "musicTwoRowItemRenderer", &items)
 		for _, it := range items {
 			if a, ok := parseTwoRowAlbum(it, kind, p.Name); ok {
 				p.Albums = append(p.Albums, a)
@@ -520,6 +574,41 @@ func (c *Client) Artist(ctx context.Context, browseID string) (*ArtistPage, erro
 		}
 	}
 	return p, nil
+}
+
+// twoRowThumbnail returns the largest picture of a card.
+func twoRowThumbnail(it map[string]any) string {
+	list, _ := path(it, "thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails").([]any)
+	if len(list) == 0 {
+		return ""
+	}
+	return sizeRe.ReplaceAllString(str(path(list[len(list)-1], "url")), "=w544-h544")
+}
+
+// parseTwoRowVideo reads a video card of a channel page. The cards show no
+// duration.
+func parseTwoRowVideo(it map[string]any, channel, channelID string) (Song, bool) {
+	s := Song{VideoID: str(path(it, "navigationEndpoint", "watchEndpoint", "videoId")), Title: joinText(columnText(path(it, "title"))),
+		Artists: []string{channel}, ArtistID: channelID, Thumbnail: twoRowThumbnail(it)}
+	if s.VideoID == "" || s.Title == "" {
+		return Song{}, false
+	}
+	return s, true
+}
+
+// parseTwoRowPlaylist reads a playlist card of a channel page.
+func parseTwoRowPlaylist(it map[string]any, author string) (Playlist, bool) {
+	id := strings.TrimPrefix(str(path(it, "navigationEndpoint", "browseEndpoint", "browseId")), "VL")
+	p := Playlist{PlaylistID: id, Title: joinText(columnText(path(it, "title"))), Author: author, Thumbnail: twoRowThumbnail(it)}
+	if !playlistIDRe.MatchString(id) || p.Title == "" {
+		return Playlist{}, false
+	}
+	for _, g := range groups(columnText(path(it, "subtitle"))) {
+		if t := joinText(g); strings.HasSuffix(t, " views") {
+			p.Views = t
+		}
+	}
+	return p, true
 }
 
 // AlbumPage is an album with its songs.

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -37,6 +38,9 @@ type Config struct {
 	AubiotrackPath string // AUBIOTRACK_PATH, default aubiotrack (beat tracking for BPM; optional)
 	YtDlpUpdate    bool   // YTDLP_AUTO_UPDATE: update yt-dlp on start (default true)
 	DownloadWorker int    // DOWNLOAD_WORKERS: most parallel downloads per service the admin can set (default 4)
+	// YOUTUBE_REGION: country code (e.g. DK) whose YouTube Music results the
+	// search gets; empty: the country of the server's IP address
+	YouTubeRegion string
 
 	MetricsToken string // METRICS_TOKEN: enables /metrics with bearer token
 	MaxUploadMB  int    // MAX_UPLOAD_MB per file (default 500)
@@ -69,6 +73,7 @@ func Load() *Config {
 		AubiotrackPath:      env("AUBIOTRACK_PATH", "aubiotrack"),
 		YtDlpUpdate:         envBool("YTDLP_AUTO_UPDATE", true),
 		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 4),
+		YouTubeRegion:       strings.ToUpper(strings.TrimSpace(os.Getenv("YOUTUBE_REGION"))),
 		MetricsToken:        os.Getenv("METRICS_TOKEN"),
 		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 500),
 		Telemetry:           envBool("TELEMETRY", false),
@@ -98,8 +103,13 @@ func (c *Config) Validate() error {
 			errs = append(errs, fmt.Errorf("BASE_URL %q is not a URL", c.BaseURL))
 		}
 	}
+	if c.YouTubeRegion != "" && !regionRe.MatchString(c.YouTubeRegion) {
+		errs = append(errs, fmt.Errorf("YOUTUBE_REGION %q is not a two-letter country code like DK", c.YouTubeRegion))
+	}
 	return errors.Join(errs...)
 }
+
+var regionRe = regexp.MustCompile(`^[A-Z]{2}$`)
 
 // SecureCookies is true when the app is served over HTTPS.
 func (c *Config) SecureCookies() bool { return strings.HasPrefix(c.BaseURL, "https://") }

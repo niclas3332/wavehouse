@@ -436,3 +436,25 @@ export function SlowHint() {
   }, []);
   return show ? <span>{t("catalog.slowService")}</span> : null;
 }
+
+/** Marks the end of a list; when it comes near the visible area, onMore loads the next page. */
+export function LoadMore({ loading, onMore }: { loading: boolean; onMore: () => void }) {
+  const el = useRef<HTMLDivElement>(null);
+  const more = useRef(onMore);
+  more.current = onMore;
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && more.current(), {
+      root: node.closest("main"),
+      rootMargin: "0px 0px 600px 0px",
+    });
+    io.observe(node);
+    return () => io.disconnect();
+  }, [loading]); // observe again after each page: the marker may still be in view
+  return (
+    <div ref={el} className="flex justify-center py-6 text-accent">
+      {loading && <Spinner />}
+    </div>
+  );
+}

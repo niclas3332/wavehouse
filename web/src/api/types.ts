@@ -273,7 +273,7 @@ export interface CatalogArtist {
   detail?: string;
 }
 
-export type CatalogKind = "songs" | "albums" | "artists" | "playlists";
+export type CatalogKind = "songs" | "albums" | "artists" | "playlists" | "videos";
 
 export interface CatalogResults {
   songs?: CatalogSong[];
@@ -281,6 +281,8 @@ export interface CatalogResults {
   artists?: CatalogArtist[];
   /** playlists in the album format: kind "Playlist", the author as artist */
   playlists?: CatalogAlbum[];
+  /** YouTube channels of people, below the artists (first page only) */
+  channels?: CatalogArtist[];
   /** page to ask for to get more results (missing: no more) */
   next?: string;
 }
@@ -289,6 +291,11 @@ export interface CatalogArtistPage {
   artist: CatalogArtist;
   songs: CatalogSong[];
   albums: CatalogAlbum[];
+  /** a YouTube channel: songs are its videos */
+  channel?: boolean;
+  playlists?: CatalogAlbum[];
+  /** page of catalogChannelVideos with more videos (missing: no more) */
+  next?: string;
 }
 
 export interface CatalogAlbumPage {

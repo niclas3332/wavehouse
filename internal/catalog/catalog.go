@@ -81,6 +81,9 @@ type Results struct {
 	Albums    []Album  `json:"albums,omitempty"`
 	Artists   []Artist `json:"artists,omitempty"`
 	Playlists []Album  `json:"playlists,omitempty"`
+	// Channels: YouTube channels of people, shown below the artists (first
+	// page of an artist search only).
+	Channels []Artist `json:"channels,omitempty"`
 	// Next is the page to ask for to get more results ("" when there are no more).
 	Next string `json:"next,omitempty"`
 }
@@ -90,6 +93,11 @@ type ArtistPage struct {
 	Artist Artist  `json:"artist"`
 	Songs  []Song  `json:"songs"`
 	Albums []Album `json:"albums"`
+	// Channel: a YouTube channel; Songs are its videos, Playlists its playlists.
+	Channel   bool    `json:"channel,omitempty"`
+	Playlists []Album `json:"playlists,omitempty"`
+	// Next: page of ChannelVideos with more videos ("" when there are no more).
+	Next string `json:"next,omitempty"`
 }
 
 // AlbumPage is an album with its songs.
@@ -104,6 +112,7 @@ const (
 	KindAlbums  = "albums"
 	KindArtists   = "artists"
 	KindPlaylists = "playlists"
+	KindVideos    = "videos" // YouTube only; the videos come as songs
 )
 
 // ErrUnsupported is returned for a kind a service does not offer.
@@ -172,7 +181,7 @@ func (s *Service) Search(ctx context.Context, service, kind, query, page string)
 			}
 			return s.searchSoundCloud(ctx, kind, query, offset)
 		case media.Bandcamp:
-			if kind == KindPlaylists {
+			if kind == KindPlaylists || kind == KindVideos {
 				return nil, ErrUnsupported
 			}
 			if page != "" { // Bandcamp's search has one page only
@@ -279,6 +288,17 @@ func (s *Service) searchYouTube(ctx context.Context, kind, q, token string) (*Re
 		for _, x := range p.list {
 			r.Songs = append(r.Songs, youtubeSong(x))
 		}
+	case KindVideos:
+		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search videos", "", ytPage(func() ([]ytmusic.Song, string, error) {
+			return s.Music.VideosPage(ctx, q, token)
+		}))
+		if err != nil {
+			return nil, err
+		}
+		r.Songs, r.Next = make([]Song, 0, len(p.list)), p.next
+		for _, x := range p.list {
+			r.Songs = append(r.Songs, youtubeSong(x))
+		}
 	case KindAlbums:
 		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search albums", "", ytPage(func() ([]ytmusic.Album, string, error) {
 			return s.Music.AlbumsPage(ctx, q, token)
@@ -298,9 +318,23 @@ func (s *Service) searchYouTube(ctx context.Context, kind, q, token string) (*Re
 			return nil, err
 		}
 		r.Artists, r.Next = make([]Artist, 0, len(p.list)), p.next
+		seen := map[string]bool{}
 		for _, a := range p.list {
-			r.Artists = append(r.Artists, Artist{Service: media.YouTube, ID: a.BrowseID, Name: a.Name, Cover: a.Thumbnail,
-				URL: "https://music.youtube.com/channel/" + url.PathEscape(a.BrowseID)})
+			r.Artists = append(r.Artists, youtubeArtistResult(a))
+			seen[a.BrowseID] = true
+		}
+		if token == "" {
+			// channels are a second list without further pages; without them the artists still show
+			ch, err := direct.Call(s.Direct, ctx, media.YouTube, "search channels", "", ytPage(func() ([]ytmusic.Artist, string, error) {
+				return s.Music.ProfilesPage(ctx, q, "")
+			}))
+			if err == nil {
+				for _, a := range ch.list {
+					if !seen[a.BrowseID] {
+						r.Channels = append(r.Channels, youtubeArtistResult(a))
+					}
+				}
+			}
 		}
 	case KindPlaylists:
 		p, err := direct.Call(s.Direct, ctx, media.YouTube, "search playlists", "", ytPage(func() ([]ytmusic.Playlist, string, error) {
@@ -317,6 +351,11 @@ func (s *Service) searchYouTube(ctx context.Context, kind, q, token string) (*Re
 		return nil, ErrUnsupported
 	}
 	return r, nil
+}
+
+func youtubeArtistResult(a ytmusic.Artist) Artist {
+	return Artist{Service: media.YouTube, ID: a.BrowseID, Name: a.Name, Cover: a.Thumbnail,
+		URL: "https://music.youtube.com/channel/" + url.PathEscape(a.BrowseID)}
 }
 
 func youtubePlaylist(p ytmusic.Playlist) Album {
@@ -379,7 +418,65 @@ func (s *Service) youtubeArtist(ctx context.Context, id string) (*ArtistPage, er
 	for _, a := range p.Albums {
 		out.Albums = append(out.Albums, youtubeAlbum(a, id))
 	}
+	out.Channel = p.Channel
+	for _, pl := range p.Playlists {
+		out.Playlists = append(out.Playlists, youtubePlaylist(pl))
+	}
+	if p.Channel {
+		// YouTube Music shows at most 10 videos; the full list comes page by
+		// page from YouTube. Without it the 10 stay.
+		v, err := s.channelVideos(ctx, id, "")
+		if err == nil && len(v.list) > 0 {
+			out.Songs, out.Next = channelSongs(v.list, p.Name, id), v.next
+		}
+		// the same for the playlists: YouTube Music shows only some
+		pls, err := direct.Call(s.Direct, ctx, media.YouTube, "channel playlists", "", func() ([]ytmusic.Playlist, error) {
+			return s.Music.ChannelPlaylists(ctx, id)
+		})
+		if err == nil && len(pls) > 0 {
+			out.Playlists = make([]Album, 0, len(pls))
+			for _, pl := range pls {
+				pl.Author = p.Name
+				out.Playlists = append(out.Playlists, youtubePlaylist(pl))
+			}
+		}
+	}
 	return out, nil
+}
+
+func (s *Service) channelVideos(ctx context.Context, id, token string) (page[ytmusic.Song], error) {
+	return direct.Call(s.Direct, ctx, media.YouTube, "channel videos", "", ytPage(func() ([]ytmusic.Song, string, error) {
+		return s.Music.ChannelVideos(ctx, id, token)
+	}))
+}
+
+// channelSongs turns videos of a channel into songs by the channel.
+func channelSongs(list []ytmusic.Song, name, id string) []Song {
+	out := make([]Song, 0, len(list))
+	for _, x := range list {
+		x.Artists, x.ArtistID = []string{name}, id
+		out = append(out, youtubeSong(x))
+	}
+	return out
+}
+
+// ChannelVideos returns a further page of a YouTube channel's videos (page:
+// the Next of the artist page or of the page before).
+func (s *Service) ChannelVideos(ctx context.Context, service, id, page string) (*Results, error) {
+	if service != media.YouTube {
+		return nil, ErrUnsupported
+	}
+	return remember(s, "channelvideos|"+id+"|"+page, func() (*Results, error) {
+		a, err := s.ArtistPage(ctx, service, id) // cached: gives the channel's name
+		if err != nil {
+			return nil, err
+		}
+		v, err := s.channelVideos(ctx, id, page)
+		if err != nil {
+			return nil, err
+		}
+		return &Results{Songs: channelSongs(v.list, a.Artist.Name, id), Next: v.next}, nil
+	})
 }
 
 func (s *Service) youtubeAlbum(ctx context.Context, id string) (*AlbumPage, error) {

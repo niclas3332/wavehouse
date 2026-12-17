@@ -13,6 +13,7 @@ Alle Einstellungen sind Umgebungsvariablen. Zuordnung, Downloads und Abgleich-In
 | `DATA_DIR` | `/app/data` | Cover, Playlist-Bilder, yt-dlp, Caches, temporäre Dateien |
 | `MEDIA_DIR` | `/app/media` | Audiodateien |
 | `DOWNLOAD_WORKERS` | `4` | Höchstzahl paralleler Downloads pro Dienst, die die Verwaltung einstellen kann |
+| `YOUTUBE_REGION` | – | Ländercode wie `DK`: Die Suche bekommt die Ergebnisse von YouTube Music für dieses Land statt für das Land der IP-Adresse des Servers. Downloads nutzen das Land, das im Konto der `cookies.txt` eingestellt ist |
 | `MAX_UPLOAD_MB` | `500` | Maximale Größe pro hochgeladener Datei |
 | `YTDLP_AUTO_UPDATE` | `true` | yt-dlp bei jedem Start aktualisieren |
 | `METRICS_TOKEN` | – | Schaltet `/metrics` für Prometheus mit `Authorization: Bearer <token>` an |

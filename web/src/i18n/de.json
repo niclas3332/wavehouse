@@ -281,6 +281,8 @@
     "songs": "Songs",
     "albums": "Alben",
     "artists": "Künstler",
+    "videos": "Videos",
+    "channels": "Kanäle",
     "releases": "Alben und Singles",
     "kind": {
       "Album": "Album",

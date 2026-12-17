@@ -20,6 +20,7 @@ func (a *API) registerCatalog() {
 	rt := a.Router
 	rt.Handle("GET /api/v1/catalog/search", Logged, a.catalogSearch)
 	rt.Handle("GET /api/v1/catalog/artist", Logged, a.catalogArtist)
+	rt.Handle("GET /api/v1/catalog/channel/videos", Logged, a.catalogChannelVideos)
 	rt.Handle("GET /api/v1/catalog/album", Logged, a.catalogAlbum)
 	rt.Handle("GET /api/v1/catalog/playlist", Logged, a.catalogPlaylist)
 	rt.Handle("POST /api/v1/import/songs", Logged, a.importSongs)
@@ -120,8 +121,9 @@ func (a *API) catalogSearch(w http.ResponseWriter, r *http.Request) error {
 	if !validService(service) {
 		return BadRequest("service: youtube, soundcloud or bandcamp")
 	}
-	if kind != catalog.KindSongs && kind != catalog.KindAlbums && kind != catalog.KindArtists && kind != catalog.KindPlaylists {
-		return BadRequest("type: songs, albums, artists or playlists")
+	if kind != catalog.KindSongs && kind != catalog.KindAlbums && kind != catalog.KindArtists && kind != catalog.KindPlaylists &&
+		kind != catalog.KindVideos {
+		return BadRequest("type: songs, albums, artists, playlists or videos")
 	}
 	if len(page) > 4000 {
 		return BadRequest("page: at most 4000 characters")
@@ -147,6 +149,23 @@ func (a *API) catalogArtist(w http.ResponseWriter, r *http.Request) error {
 		return catalogError(err)
 	}
 	return OK(w, p)
+}
+
+// catalogChannelVideos returns a further page of a YouTube channel's videos.
+func (a *API) catalogChannelVideos(w http.ResponseWriter, r *http.Request) error {
+	service, id, page := r.URL.Query().Get("service"), strings.TrimSpace(r.URL.Query().Get("id")), r.URL.Query().Get("page")
+	// YouTube's tokens from the second page on are about 5000 characters; the
+	// request line must stay below nginx's 8 KB
+	if !validService(service) || id == "" || len(id) > 200 || page == "" || len(page) > 7000 {
+		return BadRequest("service, id and page (at most 7000 characters) needed")
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
+	defer cancel()
+	res, err := a.Catalog.ChannelVideos(ctx, service, id, page)
+	if err != nil {
+		return catalogError(err)
+	}
+	return OK(w, res)
 }
 
 func (a *API) catalogAlbum(w http.ResponseWriter, r *http.Request) error {

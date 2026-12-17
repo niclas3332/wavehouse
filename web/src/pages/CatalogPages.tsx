@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartNoAxesColumn, Check, ExternalLink, ListPlus, Lock, Plus } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
@@ -10,6 +10,7 @@ import {
   ArtistAvatar,
   CatalogSongList,
   HiddenNote,
+  LoadMore,
   ServiceBadge,
   SlowHint,
   artistHref,
@@ -91,7 +92,23 @@ export function CatalogArtistPage() {
         enabled: !!p,
         staleTime: 10 * 60_000,
       });
-      const visible = useVisible(data?.songs, data?.albums);
+  // a channel's further videos, loaded once the end of the list comes into view
+  const [more, setMore] = useState(false);
+  const extra = useInfiniteQuery({
+    queryKey: ["catalogChannelVideos", p?.service, p?.id, data?.next],
+    queryFn: ({ pageParam }) => api.catalogChannelVideos(p!.service, p!.id, pageParam),
+    initialPageParam: data?.next ?? "",
+    getNextPageParam: (last) => last.next || undefined,
+    enabled: more && !!data?.next,
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+  const allSongs = useMemo(() => {
+    if (!data) return undefined;
+    const seen = new Set<string>();
+    return [...data.songs, ...(extra.data?.pages.flatMap((pg) => pg.songs ?? []) ?? [])].filter((s) => !seen.has(s.ref) && !!seen.add(s.ref));
+  }, [data, extra.data]);
+      const visible = useVisible(allSongs, data?.albums);
       if (!p) return <NotFound />;
   if (isPending)
     return (
@@ -103,7 +120,9 @@ export function CatalogArtistPage() {
     const { artist } = data;
     const { songs, albums, hiddenSongs, hiddenAlbums } = visible;
   const wide = artist.service === "youtube" && !!artist.cover && !bannerFailed; // YouTube gives a banner
-  const shown = all ? songs : songs.slice(0, 10);
+  // a channel shows all loaded videos; an artist the first 10 songs until "show all"
+  const shown = all || data.channel ? songs : songs.slice(0, 10);
+  const hasMore = more ? extra.isPending || extra.hasNextPage : !!data.next;
   return (
     <div>
       <header className="relative mb-8 overflow-hidden rounded-3xl">
@@ -132,10 +151,32 @@ export function CatalogArtistPage() {
             <HiddenNote songs={hiddenSongs} albums={hiddenAlbums} />
             {songs.length > 0 && (
         <section className="mb-10">
-          <h2 className="mb-3 text-2xl font-bold">{t("catalog.songs")}</h2>
+          <h2 className="mb-3 text-2xl font-bold">{data.channel ? t("catalog.videos") : t("catalog.songs")}</h2>
           <Protected songs={songs} />
           <CatalogSongList songs={shown} />
-          {songs.length > 10 && (
+          {data.channel &&
+            (extra.isError && !extra.isFetching ? (
+              <p className="py-6 text-sm text-coral">
+                {t("catalog.moreFailed")}{" "}
+                <button
+                  className="cursor-pointer underline"
+                  onClick={() => void (extra.isFetchNextPageError ? extra.fetchNextPage() : extra.refetch())}
+                >
+                  {t("common.retry")}
+                </button>
+              </p>
+            ) : (
+              hasMore && (
+                <LoadMore
+                  loading={extra.isFetching}
+                  onMore={() => {
+                    if (!more) setMore(true);
+                    else if (extra.hasNextPage && !extra.isFetchingNextPage) void extra.fetchNextPage();
+                  }}
+                />
+              )
+            ))}
+          {!data.channel && songs.length > 10 && (
             <button className="btn btn-ghost mt-2 text-sm text-muted" onClick={() => setAll(!all)}>
               {all ? t("catalog.showLess") : t("catalog.showAllSongs", { count: songs.length })}
             </button>
@@ -152,7 +193,17 @@ export function CatalogArtistPage() {
           </div>
         </section>
       )}
-            {songs.length === 0 && albums.length === 0 && !hiddenSongs && !hiddenAlbums && (
+      {!!data.playlists?.length && (
+        <section className="mt-10">
+          <h2 className="mb-3 text-2xl font-bold">{t("catalog.playlists")}</h2>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+            {data.playlists.map((a) => (
+              <AlbumCard key={a.id} album={a} />
+            ))}
+          </div>
+        </section>
+      )}
+            {songs.length === 0 && albums.length === 0 && !data.playlists?.length && !hiddenSongs && !hiddenAlbums && (
               <p className="text-sm text-muted">{t("catalog.artistEmpty")}</p>
             )}
     </div>
