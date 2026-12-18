@@ -1,13 +1,15 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, LogOut, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import type { Share } from "../api/types";
 import { CookiesForm } from "../components/CookiesForm";
-import { PageTitle, Spinner } from "../components/ui";
+import { Cover, PageTitle, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
 import { useMe } from "../lib/session";
+import { copy, linkAddress } from "../lib/share";
 import { toast, toastError } from "../lib/toast";
 import { usePlayer } from "../player/store";
 
@@ -90,6 +92,8 @@ export function SettingsPage() {
         <CookiesForm scope="me" load={api.myCookies} save={api.setMyCookies} remove={api.deleteMyCookies} />
       </Section>
 
+      <SharesSection />
+
       <PasswordSection onChanged={logout} />
 
       <section className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -159,6 +163,57 @@ function PasswordSection({ onChanged }: { onChanged: () => void }) {
           </button>
         </div>
       </form>
+    </Section>
+  );
+}
+
+function SharesSection() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const shares = useQuery({ queryKey: ["shares"], queryFn: api.shares });
+  const remove = useMutation({
+    mutationFn: (token: string) => api.unshare(token),
+    onSuccess: () => {
+      toast(t("share.deleted"));
+      void qc.invalidateQueries({ queryKey: ["shares"] });
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  const copyLink = (s: Share) =>
+    void copy(linkAddress(s.url, s.path))
+      .then(() => toast(t("share.copied")))
+      .catch((e) => toastError(errorText(e)));
+  return (
+    <Section title={t("share.title")} text={t("share.text")}>
+      {shares.isPending ? (
+        <Spinner />
+      ) : !shares.data?.length ? (
+        <p className="text-sm text-muted">{t("share.none")}</p>
+      ) : (
+        <ul className="grid gap-2">
+          {shares.data.map((s) => (
+            <li key={s.token} className="flex items-center gap-3">
+              <Cover trackId={s.track.hasCover ? s.track.id : null} className="size-10 rounded-md" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{s.track.title}</div>
+                <div className="truncate text-xs text-muted">{s.track.artist}</div>
+              </div>
+              <button className="icon-btn" aria-label={t("share.copy")} title={t("share.copy")} onClick={() => copyLink(s)}>
+                <Copy className="size-4" />
+              </button>
+              <button
+                className="icon-btn hover:text-coral"
+                aria-label={t("share.delete")}
+                title={t("share.delete")}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(s.token)}
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

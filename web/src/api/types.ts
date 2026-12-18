@@ -524,3 +524,29 @@ export interface CastPairing {
   name: string;
   createdAt: string;
 }
+
+/** A link that plays a song without a login (/s/<token>). */
+export interface Share {
+  token: string;
+  track: Track;
+  createdAt: string;
+  path: string;
+  /** public address from BASE_URL; empty: use the address of the app */
+  url: string;
+}
+
+export interface ShareLink {
+  token: string;
+  path: string;
+  /** public address from BASE_URL; empty: use the address of the app */
+  url: string;
+}
+
+/** What a share link shows of its song. */
+export interface SharedSong {
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  hasCover: boolean;
+}

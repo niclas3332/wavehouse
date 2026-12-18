@@ -8,6 +8,7 @@ import {
   Check,
   CircleArrowDown,
   Disc3,
+  Download,
   ExternalLink,
   GripVertical,
   Heart,
@@ -18,6 +19,7 @@ import {
   ListStart,
   MoreHorizontal,
   Pencil,
+  Share2,
   Trash2,
   UserRound,
   X,
@@ -37,6 +39,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
+import { downloadTrack, shareTrack } from "../lib/share";
 import type { Track } from "../api/types";
 import { errorText } from "../i18n";
 import { duration, quality, bpmText } from "../lib/format";
@@ -739,6 +742,12 @@ export function TrackMenu({ track, onRemove, onSelectMode }: { track: Track; onR
             }
           >
             <CircleArrowDown className="size-4 text-muted" /> {saved ? t("offline.remove") : t("offline.save")}
+          </Menu.Item>
+          <Menu.Item className={item} onSelect={() => downloadTrack(track)}>
+            <Download className="size-4 text-muted" /> {t("track.download")}
+          </Menu.Item>
+          <Menu.Item className={item} onSelect={() => void shareTrack(track, t)}>
+            <Share2 className="size-4 text-muted" /> {t("track.share")}
           </Menu.Item>
           {user?.isAdmin && (
             <>

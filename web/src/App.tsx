@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { Layout } from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { useMe } from "./lib/session";
@@ -18,9 +18,23 @@ import { PlaylistPage } from "./pages/Playlist";
 import { SearchPage } from "./pages/Search";
 import { CatalogAlbumPage, CatalogPlaylistPage, CatalogArtistPage } from "./pages/CatalogPages";
 import { SettingsPage } from "./pages/Settings";
+import { SharePage } from "./pages/Share";
 import { UploadPage } from "./pages/Upload";
 
 export function App() {
+  // a share link plays without a login: no session, no player, no layout
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/s/")) {
+    return (
+      <Routes>
+        <Route path="/s/:token" element={<SharePage />} />
+      </Routes>
+    );
+  }
+  return <LoggedApp />;
+}
+
+function LoggedApp() {
   const me = useMe();
   if (me.isPending) {
     return (

@@ -1,4 +1,4 @@
-import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, StatsCalendar, StatsDay, ArtistStats, QueueOverview, LogEntry, CastPairing, Device, PlayerPush, PlayerSnapshot, PlayerView, SpeakerVolumes } from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, StatsCalendar, StatsDay, ArtistStats, QueueOverview, LogEntry, CastPairing, Device, PlayerPush, PlayerSnapshot, PlayerView, SpeakerVolumes, Share, ShareLink, SharedSong } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -44,6 +44,9 @@ const enc = encodeURIComponent;
 
 export const streamUrl = (id: string) => `/api/v1/tracks/${id}/stream`;
 export const coverUrl = (id: string) => `/api/v1/tracks/${id}/cover`;
+export const downloadUrl = (id: string) => `/api/v1/tracks/${id}/download`;
+export const sharedAudioUrl = (token: string) => `/api/v1/share/${encodeURIComponent(token)}/audio`;
+export const sharedCoverUrl = (token: string) => `/api/v1/share/${encodeURIComponent(token)}/cover`;
 
 export interface TrackQuery {
   search?: string;
@@ -58,6 +61,10 @@ export const api = {
   login: (username: string, password: string) => post<User>("/auth/login", { username, password }),
   logout: () => post<void>("/auth/logout"),
   me: () => get<Me>("/me"),
+  shareTrack: (id: string) => post<ShareLink>(`/tracks/${enc(id)}/share`),
+  shares: () => get<Share[]>("/me/shares"),
+  unshare: (token: string) => del<void>(`/me/shares/${enc(token)}`),
+  sharedSong: (token: string) => get<SharedSong>(`/share/${enc(token)}`),
     setLocale: (locale: string) => put<void>("/me/locale", { locale }),
     setHideUnavailable: (hide: boolean) => put<void>("/me/hide-unavailable", { hide }),
   changePassword: (current: string, next: string) => put<void>("/me/password", { current, new: next }),

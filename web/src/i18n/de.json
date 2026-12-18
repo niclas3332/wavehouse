@@ -135,7 +135,9 @@
     "bpm": "BPM",
     "bpmHalf": "Halbieren",
     "bpmDouble": "Verdoppeln",
-    "bpmHint": "Aus der Audiodatei ermittelt. Oft ist es die halbe oder doppelte Zahl: Korrigiere sie mit ½ oder ×2. Leer: unbekannt."
+    "bpmHint": "Aus der Audiodatei ermittelt. Oft ist es die halbe oder doppelte Zahl: Korrigiere sie mit ½ oder ×2. Leer: unbekannt.",
+    "download": "Datei herunterladen",
+    "share": "Teilen"
   },
   "queue": {
     "title": "Warteschlange",
@@ -760,5 +762,17 @@
     "title": "Versionshinweise",
     "open": "Versionshinweise anzeigen",
     "installed": "Installiert: {{version}}"
+  },
+  "share": {
+    "copied": "Link kopiert",
+    "title": "Geteilte Songs",
+    "text": "Jeder mit dem Link kann diese Songs ohne Login hören. Ein gelöschter Link geht nicht mehr.",
+    "none": "Du hast noch keinen Song geteilt.",
+    "copy": "Link kopieren",
+    "delete": "Link löschen",
+    "deleted": "Link gelöscht",
+    "via": "Geteilt über wavehouse",
+    "gone": "Dieser Link geht nicht mehr.",
+    "goneText": "Er wurde gelöscht, oder der Song ist nicht mehr da."
   }
 }

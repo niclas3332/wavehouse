@@ -49,6 +49,7 @@ func (a *API) Register() {
 	a.registerCatalog() // catalog_routes.go: search, artist and album pages of the music services, pictures
 	a.registerStats()   // stats_routes.go: plays, listening stats, storage
 	a.registerCast()    // cast_routes.go: stream URLs of Chromecasts, speaker codes, pairings
+	a.registerShares()  // share_routes.go: download of the audio file, share links (public)
 	// player_routes.go: shared player of all devices
 	a.Events.OnDeviceGone = a.deviceGone
 	a.Router.Handle("GET /api/v1/events", Logged, func(w http.ResponseWriter, r *http.Request) error {

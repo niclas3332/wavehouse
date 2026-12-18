@@ -2,12 +2,14 @@ import clsx from "clsx";
 import {
   ChevronDown,
   ChevronUp,
+  Download,
     ListMusic,
     MicVocal,
     Pause,
   Play,
   Repeat,
   Repeat1,
+  Share2,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -26,6 +28,7 @@ import { duration, quality, bpmText } from "../lib/format";
 import { LyricsView } from "./Lyrics";
 import type { Track } from "../api/types";
 import { haptic } from "../lib/haptics";
+import { downloadTrack, shareTrack } from "../lib/share";
 import { AirPlayButton, DeviceMenu, RemoteLine } from "./Devices";
 import { SwipeCover } from "./SwipeCover";
 import { currentTrack, usePlayer } from "./store";
@@ -465,6 +468,12 @@ export function NowPlaying() {
           )}
         </div>
                 <div className="flex gap-1">
+                  <button className="icon-btn" aria-label={t("track.share")} title={t("track.share")} onClick={() => void shareTrack(track, t)}>
+                    <Share2 className="size-5" />
+                  </button>
+                  <button className="icon-btn" aria-label={t("track.download")} title={t("track.download")} onClick={() => downloadTrack(track)}>
+                    <Download className="size-5" />
+                  </button>
                   <button
                     className={clsx("icon-btn", showLyrics && !showQueue && "text-accent")}
                     aria-label={t("lyrics.title")}

@@ -135,7 +135,9 @@
     "bpm": "BPM",
     "bpmHalf": "Halve",
     "bpmDouble": "Double",
-    "bpmHint": "Found in the audio file. Often half or double the real tempo: correct it with ½ or ×2. Empty: unknown."
+    "bpmHint": "Found in the audio file. Often half or double the real tempo: correct it with ½ or ×2. Empty: unknown.",
+    "download": "Download file",
+    "share": "Share"
   },
   "queue": {
     "title": "Queue",
@@ -760,5 +762,17 @@
     "title": "Release notes",
     "open": "Show release notes",
     "installed": "Installed: {{version}}"
+  },
+  "share": {
+    "copied": "Link copied",
+    "title": "Shared songs",
+    "text": "Anyone with the link can play these songs without a login. A deleted link stops working.",
+    "none": "You have not shared a song yet.",
+    "copy": "Copy link",
+    "delete": "Delete link",
+    "deleted": "Link deleted",
+    "via": "Shared via wavehouse",
+    "gone": "This link no longer works.",
+    "goneText": "It was deleted, or the song is gone."
   }
 }
