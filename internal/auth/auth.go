@@ -42,6 +42,9 @@ type User struct {
 	// HideUnavailable hides songs at the services that cannot be downloaded,
 	// and albums without any other song.
 	HideUnavailable bool `json:"hideUnavailable"`
+	// ViaKey: the request came with an API key (never admin, cannot manage
+	// keys or the password)
+	ViaKey bool `json:"-"`
 }
 
 // Service bundles user and session handling.
@@ -275,8 +278,14 @@ func (s *Service) Logout(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
-// Resolve returns the user of the session cookie or nil.
+// Resolve returns the user of the API key ("Authorization: Bearer wh_…") or
+// of the session cookie, or nil.
 func (s *Service) Resolve(r *http.Request) (*User, error) {
+	// only a wavehouse key takes this path: another Authorization header (a
+	// proxy with a password) leaves the cookie login as it is
+	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer "+keyPrefix) {
+		return s.resolveKey(r.Context(), h)
+	}
 	c, err := r.Cookie(SessionCookie)
 	if err != nil || c.Value == "" {
 		return nil, nil
