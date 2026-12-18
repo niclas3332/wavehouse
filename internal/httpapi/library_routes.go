@@ -183,6 +183,9 @@ func (a *API) like(w http.ResponseWriter, r *http.Request, liked bool) error {
 	if err := a.Lib.SetLike(r.Context(), Me(r).ID, r.PathValue("id"), liked); err != nil {
 		return err
 	}
+	// other clients (Home Assistant, other tabs) learn about the change
+	a.Events.Publish(events.Event{Topic: "likes", UserID: Me(r).ID,
+		Data: map[string]any{"trackId": r.PathValue("id"), "liked": liked}})
 	return NoContent(w)
 }
 

@@ -71,7 +71,7 @@ func newKeyRig(t *testing.T) *keyRig {
 	}
 	mux := http.NewServeMux()
 	a := &API{Router: &Router{Mux: mux, Auth: au, Log: log}, Cfg: &config.Config{}, Auth: au,
-		Lib: &library.Service{Pool: pool, DataDir: t.TempDir(), MediaDir: t.TempDir(), Box: box},
+		Lib:    &library.Service{Pool: pool, DataDir: t.TempDir(), MediaDir: t.TempDir(), Box: box},
 		Events: events.New(), Log: log}
 	a.Register()
 	srv := httptest.NewServer(mux)
