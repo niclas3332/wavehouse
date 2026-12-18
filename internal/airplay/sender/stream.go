@@ -295,6 +295,12 @@ func (s *Sender) fillFrames(dst []int16) int {
 	if s.resampler == nil {
 		s.resampler = resample.NewLinear(s.inputRate)
 	}
+	if s.pulled {
+		s.resampler.SetRate(float64(s.inputRate))
+		frames := s.resampler.Resample(dst, s.ring.Pop)
+		applyChannel(dst, frames, s.channel)
+		return frames
+	}
 	s.resampler.SetRate(s.media.contentRate(float64(s.inputRate)))
 	frames := s.resampler.Resample(dst, s.ring.Pop)
 	// The cushion is the real content headroom: what the resampler holds plus

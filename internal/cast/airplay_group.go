@@ -415,6 +415,7 @@ func newAirPlayGroup(sp Speaker, ffmpeg, identity string, log *slog.Logger) (Out
 			s.SetPrefill(2)
 			s.AttachRing(mr)
 			s.SetInputFormat(pcmRate)
+			s.SetPulledSource(true)
 			s.SetFamily(m.Family)
 			if hub != nil {
 				if c := hub.ClockFor(m.Host); c != nil {

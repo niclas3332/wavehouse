@@ -357,6 +357,7 @@ type Sender struct {
 
 	clockStart    time.Time
 	media         mediaClock
+	pulled        bool // SetPulledSource: the content rate stays nominal
 	startTs       uint64
 	framesSent    uint64
 	latency       uint32
@@ -585,6 +586,14 @@ func (s *Sender) SetPrefill(n int) {
 	}
 	s.prefill = n
 }
+
+// SetPulledSource tells the sender that its producer tops the ring up on
+// demand (wavehouse decodes a file faster than realtime) instead of capturing
+// at a clock of its own. The cushion is then set by the producer, not by the
+// rates, so the cushion loop has no authority and would only wind up to its
+// rail and resample the music: the content rate stays nominal and the samples
+// pass through unchanged.
+func (s *Sender) SetPulledSource(pulled bool) { s.pulled = pulled }
 
 // ReceiverLatencyMS returns the receiver's reported arrival-to-render latency
 // in milliseconds. 0 means the receiver did not report one.

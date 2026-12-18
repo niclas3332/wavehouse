@@ -119,6 +119,7 @@ func NewAirPlayOutput(sp Speaker, ffmpeg, identity, creds string, onCreds func(s
 		s.SetLatency(latencyMs)
 		s.AttachRing(r)
 		s.SetInputFormat(pcmRate)
+		s.SetPulledSource(true) // the feeder tops the ring up
 		s.SetAuth(d.Auth, d.AirPlay2, d.ID, creds, "")
 		s.SetFamily(d.Family)
 		if followers != nil {
@@ -207,6 +208,7 @@ func newAirPlayPair(sp Speaker, d device.Device, ffmpeg, identity string, logger
 			s.SetPrefill(2)
 			s.AttachRing(mr)
 			s.SetInputFormat(pcmRate)
+			s.SetPulledSource(true)
 			s.SetStartGate(gate)
 			s.SetGroupUUID(d.StereoID)
 			s.SetTimingPeers(ips)
