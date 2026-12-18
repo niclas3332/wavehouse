@@ -551,11 +551,13 @@ func startFeeder(ffmpeg, file string, fromMs int, fan *ring.Fanout) *feeder {
 		if fromMs > 0 {
 			args = append(args, "-ss", strconv.FormatFloat(float64(fromMs)/1000, 'f', 3, 64))
 		}
-		// A loud master decodes to more than full scale; cut off at 16 bit every
-		// bass hit cracks on the speaker. The limiter turns only those peaks down
-		// (to -0.2 dB, so rounding never hits the rail); level=false keeps it from
-		// raising the rest, latency=true keeps the position exact.
-		args = append(args, "-i", file, "-vn", "-af", "alimiter=limit=0.977:level=false:latency=true",
+		// A HomePod distorts on every bass hit of a loud master sent near full
+		// scale; the browser and macOS send it quieter and play clean. So the
+		// feeder leaves 6 dB of headroom (the speaker volume makes up for it).
+		// Masters still over full scale after that go through the limiter
+		// (to -0.2 dB, so rounding never hits the rail); level=false keeps it
+		// from raising the rest, latency=true keeps the position exact.
+		args = append(args, "-i", file, "-vn", "-af", "volume=-6dB,alimiter=limit=0.977:level=false:latency=true",
 			"-f", "s16le", "-ac", "2", "-ar", strconv.Itoa(pcmRate), "-")
 		cmd := exec.CommandContext(ctx, ffmpeg, args...)
 		var stderr strings.Builder

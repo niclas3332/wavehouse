@@ -457,7 +457,49 @@ func TestFeederLimitsPeaksOverFullScale(t *testing.T) {
 	if clipped > 0 {
 		t.Errorf("%d samples cut off at full scale", clipped)
 	}
-	if loudest < 30000 {
-		t.Errorf("loudest sample %d: the whole song got quieter", loudest)
+	if loudest < 15000 {
+		t.Errorf("loudest sample %d: more than the 6 dB headroom was taken away", loudest)
+	}
+}
+
+// A HomePod distorts on every bass hit of a loud master sent near full scale
+// (the browser and macOS send it quieter and play clean). The feeder leaves
+// 6 dB of headroom: a sine at full scale comes out at half of it.
+func TestFeederLeavesHeadroom(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg missing")
+	}
+	file := filepath.Join(t.TempDir(), "full.wav")
+	// a 60 Hz bass at exactly full scale (lavfi sine is 1/8 of it); pan copies
+	// it to both channels unchanged (-ac 2 would lower it by 3 dB)
+	out, err := exec.Command("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=60:d=2",
+		"-af", "volume=8,pan=stereo|c0=c0|c1=c0", "-c:a", "pcm_f32le", file).CombinedOutput()
+	if err != nil {
+		t.Fatal(err, string(out))
+	}
+	r := ring.New(ringSamples)
+	f := startFeeder("ffmpeg", file, 0, ring.NewFanout(r))
+	defer f.stop()
+	loudest, total := 0, 0
+	buf := make([]int16, 4096)
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		n := r.Pop(buf)
+		total += n
+		for _, s := range buf[:n] {
+			loudest = max(loudest, int(s), -int(s))
+		}
+		if n == 0 && f.eof.Load() && r.Available() == 0 {
+			break
+		}
+		if n == 0 {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if total < 44100*2*2*9/10 {
+		t.Fatalf("only %d samples decoded", total)
+	}
+	if loudest > 16500 || loudest < 16000 {
+		t.Errorf("loudest sample %d, want about 16400 (full scale - 6 dB)", loudest)
 	}
 }
