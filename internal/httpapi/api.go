@@ -50,6 +50,7 @@ func (a *API) Register() {
 	a.registerStats()   // stats_routes.go: plays, listening stats, storage
 	a.registerCast()    // cast_routes.go: stream URLs of Chromecasts, speaker codes, pairings
 	a.registerShares()  // share_routes.go: download of the audio file, share links (public)
+	a.registerKeys()    // key_routes.go: API keys for apps like Home Assistant
 	// player_routes.go: shared player of all devices
 	a.Events.OnDeviceGone = a.deviceGone
 	a.Router.Handle("GET /api/v1/events", Logged, func(w http.ResponseWriter, r *http.Request) error {
@@ -181,6 +182,9 @@ func (a *API) setHideUnavailable(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *API) changePassword(w http.ResponseWriter, r *http.Request) error {
+	if err := sessionOnly(r); err != nil {
+		return err
+	}
 	var body struct {
 		Current string `json:"current"`
 		New     string `json:"new"`
