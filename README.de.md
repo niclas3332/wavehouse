@@ -62,6 +62,10 @@ docker compose up -d
 - [Telemetrie](docs/telemetry.de.md): was der optionale Nutzungs-Ping sendet
 - [Entwickeln](docs/development.de.md): bauen und testen
 
+## Unterstützen
+
+Wenn dir wavehouse gefällt, kannst du das Projekt über [GitHub Sponsors](https://github.com/sponsors/niclas3332) oder per [PayPal](https://www.paypal.com/paypalme/niclas3332) unterstützen.
+
 ## Rechtliches
 
 wavehouse ist ein Werkzeug für deine eigene, private Musiksammlung. Beachte die Nutzungsbedingungen der Dienste und das Urheberrecht an der Musik. Das Projekt steht in keiner Verbindung zu Spotify, YouTube, SoundCloud, Bandcamp oder Google.

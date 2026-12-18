@@ -62,6 +62,10 @@ Open `BASE_URL` and log in with `ADMIN_USERNAME` / `ADMIN_PASSWORD`. On Unraid i
 - [Telemetry](docs/telemetry.md): what the optional usage ping sends
 - [Development](docs/development.md): build and test
 
+## Support
+
+If you like wavehouse, you can support the project on [GitHub Sponsors](https://github.com/sponsors/niclas3332) or via [PayPal](https://www.paypal.com/paypalme/niclas3332).
+
 ## Legal
 
 wavehouse is a tool for your own, private music library. Respect the terms of the services you use and the copyright of the music. The project is not affiliated with Spotify, YouTube, SoundCloud, Bandcamp or Google.
