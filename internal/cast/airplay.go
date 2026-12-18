@@ -81,6 +81,9 @@ type airplayOutput struct {
 	volume   float64
 	hasVol   bool
 	recvLat  int
+	watch    []*watchedReceiver // receivers whose stream is reported (airplay_stats.go)
+	statsAt  time.Time
+	infoAt   time.Time
 	onCreds  func(credsJSON string)
 	onForget func()
 }
@@ -113,6 +116,7 @@ func NewAirPlayOutput(sp Speaker, ffmpeg, identity, creds string, onCreds func(s
 		f.Start()
 		followers = f
 	}
+	var watch []*watchedReceiver
 	o := newAirPlay(sp, ffmpeg, log, func(ev sender.Events, r *ring.Buffer, _ *ring.Fanout) airplaySender {
 		s := sender.New(host, ev, logger)
 		s.SetIdentity(sender.Identity{Name: "wavehouse", DeviceID: identity, Model: "iPhone14,3"})
@@ -122,11 +126,16 @@ func NewAirPlayOutput(sp Speaker, ffmpeg, identity, creds string, onCreds func(s
 		s.SetPulledSource(true) // the feeder tops the ring up
 		s.SetAuth(d.Auth, d.AirPlay2, d.ID, creds, "")
 		s.SetFamily(d.Family)
+		w := &watchedReceiver{name: sp.Name, snd: s}
 		if followers != nil {
-			s.SetPTPClock(followers.ClockFor(d.Host))
+			c := followers.ClockFor(d.Host)
+			s.SetPTPClock(c)
+			w.clock = followerClock(c)
 		}
+		watch = append(watch, w)
 		return s
 	}, host.Events())
+	o.watchReceivers(watch)
 	o.onCreds, o.onForget = onCreds, onForget
 	o.extra = func() {
 		host.Close()
@@ -193,6 +202,7 @@ func newAirPlayPair(sp Speaker, d device.Device, ffmpeg, identity string, logger
 			}
 		}(h, ips[i])
 	}
+	var watch []*watchedReceiver
 	o := newAirPlay(sp, ffmpeg, log, func(ev sender.Events, r *ring.Buffer, fan *ring.Fanout) airplaySender {
 		gate := sender.NewStartGate(sender.StartGateConfig{Members: len(d.Members), Cushion: sender.DefaultStartCushion, Trim: fan})
 		return newPairSender(d.Members, ev, func(i int, mev sender.Events) airplaySender {
@@ -218,9 +228,11 @@ func newAirPlayPair(sp Speaker, d device.Device, ffmpeg, identity string, logger
 			if master != nil {
 				s.SetPTPClock(master.ClockFor(m.Host))
 			}
+			watch = append(watch, &watchedReceiver{name: m.Name, snd: s})
 			return s
 		})
 	}, merged)
+	o.watchReceivers(watch)
 	o.extra = func() {
 		close(stop)
 		closeHosts()
@@ -347,6 +359,11 @@ func (o *airplayOutput) drive() {
 	}
 }
 
+// watchReceivers hands the receivers to report on to the driver goroutine.
+func (o *airplayOutput) watchReceivers(w []*watchedReceiver) {
+	_ = o.do(context.Background(), func() { o.watch = w })
+}
+
 // do runs f on the driver goroutine and waits for it.
 func (o *airplayOutput) do(ctx context.Context, f func()) error {
 	done := make(chan struct{})
@@ -386,6 +403,9 @@ func (o *airplayOutput) checkPlayback() {
 	if now.Sub(o.lastPos) >= time.Second {
 		o.lastPos = now
 		o.emit(OutputEvent{Kind: "position", PositionMs: o.position()})
+	}
+	if now.Sub(o.statsAt) >= statsEvery {
+		o.reportStats(now)
 	}
 	if !o.feed.eof.Load() || o.fan.Available() > 0 {
 		o.drained = time.Time{}
@@ -532,11 +552,11 @@ func startFeeder(ffmpeg, file string, fromMs int, fan *ring.Fanout) *feeder {
 			args = append(args, "-ss", strconv.FormatFloat(float64(fromMs)/1000, 'f', 3, 64))
 		}
 		// A loud master decodes to more than full scale; cut off at 16 bit every
-	// bass hit cracks on the speaker. The limiter turns only those peaks down
-	// (to -0.2 dB, so rounding never hits the rail); level=false keeps it from
-	// raising the rest, latency=true keeps the position exact.
-	args = append(args, "-i", file, "-vn", "-af", "alimiter=limit=0.977:level=false:latency=true",
-		"-f", "s16le", "-ac", "2", "-ar", strconv.Itoa(pcmRate), "-")
+		// bass hit cracks on the speaker. The limiter turns only those peaks down
+		// (to -0.2 dB, so rounding never hits the rail); level=false keeps it from
+		// raising the rest, latency=true keeps the position exact.
+		args = append(args, "-i", file, "-vn", "-af", "alimiter=limit=0.977:level=false:latency=true",
+			"-f", "s16le", "-ac", "2", "-ar", strconv.Itoa(pcmRate), "-")
 		cmd := exec.CommandContext(ctx, ffmpeg, args...)
 		var stderr strings.Builder
 		cmd.Stderr = &stderr

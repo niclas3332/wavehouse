@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,25 @@ func TestYouTubeRegionMustBeACountryCode(t *testing.T) {
 		if err := c.Validate(); err == nil {
 			t.Fatalf("%q accepted", r)
 		}
+	}
+}
+
+func TestLogLevel(t *testing.T) {
+	for in, want := range map[string]slog.Level{"": slog.LevelInfo, "debug": slog.LevelDebug, " WARN ": slog.LevelWarn, "error": slog.LevelError} {
+		t.Setenv("LOG_LEVEL", in)
+		c := Load()
+		if got := c.LogLevel(); got != want {
+			t.Errorf("LOG_LEVEL %q: level %v, want %v", in, got, want)
+		}
+		v := valid()
+		v.LogLevelName = c.LogLevelName
+		if err := v.Validate(); err != nil {
+			t.Errorf("LOG_LEVEL %q rejected: %v", in, err)
+		}
+	}
+	c := valid()
+	c.LogLevelName = "loud"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "LOG_LEVEL") {
+		t.Fatalf("LOG_LEVEL loud: %v", err)
 	}
 }

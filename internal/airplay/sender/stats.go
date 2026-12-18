@@ -10,6 +10,11 @@ import "time"
 type Stats struct {
 	// Retransmits counts backlog packets served in answer to 0x55 requests.
 	Retransmits uint64
+	// LostPackets counts the packets the receiver asked for again: audio lost
+	// on the way. MissedPackets counts those not served (gone from the
+	// backlog, over the burst cap or the budget): a gap in the sound.
+	LostPackets   uint64
+	MissedPackets uint64
 	// LateTicks counts pacer ticks that ended at least one packet behind the
 	// wall-clock target after the capped burst.
 	LateTicks uint64
@@ -55,6 +60,7 @@ type Stats struct {
 
 func (s *Sender) resetSessionCounters() {
 	s.retransmits, s.lateTicks, s.underruns, s.sentBlocks, s.sendErrors = 0, 0, 0, 0, 0
+	s.lostPackets, s.missedPackets = 0, 0
 	s.pendingUnderruns = 0
 	s.ringFed, s.lastFedFrames = false, 0
 	s.encryptErrors = 0
@@ -69,6 +75,8 @@ func (s *Sender) resetSessionCounters() {
 func (s *Sender) Stats() Stats {
 	stats := Stats{
 		Retransmits:   s.retransmits,
+		LostPackets:   s.lostPackets,
+		MissedPackets: s.missedPackets,
 		LateTicks:     s.lateTicks,
 		Underruns:     s.underruns,
 		SentBlocks:    s.sentBlocks,

@@ -14,6 +14,7 @@ All settings are environment variables. Matching, downloads and sync intervals a
 | `MEDIA_DIR` | `/app/media` | Audio files |
 | `DOWNLOAD_WORKERS` | `4` | Most parallel downloads per service the admin page can set |
 | `YOUTUBE_REGION` | – | Country code like `DK`: the search gets the YouTube Music results of this country instead of the country of the server's IP address. Downloads use the country set in the account of the `cookies.txt` |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Every minute each AirPlay speaker logs an info line with packets, packet loss, buffer and Wi-Fi signal; problems (lost packets, gaps, an empty buffer, a clock out of sync) are warnings, also in the admin error log. `debug` adds every session step and a report every 10 s |
 | `MAX_UPLOAD_MB` | `500` | Maximum size per uploaded file |
 | `YTDLP_AUTO_UPDATE` | `true` | Update yt-dlp at every start |
 | `METRICS_TOKEN` | – | Turns on `/metrics` for Prometheus with `Authorization: Bearer <token>` |

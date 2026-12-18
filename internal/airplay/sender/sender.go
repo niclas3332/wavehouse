@@ -254,6 +254,8 @@ type Sender struct {
 	// its stream SETUP response. 0 means it did not report one.
 	receiverLatencyMS int
 	retransmits       uint64
+	lostPackets       uint64 // packets the receiver asked for again
+	missedPackets     uint64 // asked for but not served: a gap in the sound
 	lateTicks         uint64
 	underruns         uint64
 	// pendingUnderruns counts short fills the source has not yet recovered

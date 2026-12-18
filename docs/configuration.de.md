@@ -14,6 +14,7 @@ Alle Einstellungen sind Umgebungsvariablen. Zuordnung, Downloads und Abgleich-In
 | `MEDIA_DIR` | `/app/media` | Audiodateien |
 | `DOWNLOAD_WORKERS` | `4` | Höchstzahl paralleler Downloads pro Dienst, die die Verwaltung einstellen kann |
 | `YOUTUBE_REGION` | – | Ländercode wie `DK`: Die Suche bekommt die Ergebnisse von YouTube Music für dieses Land statt für das Land der IP-Adresse des Servers. Downloads nutzen das Land, das im Konto der `cookies.txt` eingestellt ist |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` oder `error`. Jeder AirPlay-Lautsprecher schreibt jede Minute eine Info-Zeile mit Paketen, Paketverlust, Puffer und WLAN-Signal; Probleme (verlorene Pakete, Lücken, leerer Puffer, Uhr nicht synchron) sind Warnungen, auch im Fehlerprotokoll im Admin-Bereich. `debug` zeigt zusätzlich jeden Schritt der Verbindung und alle 10 s einen Bericht |
 | `MAX_UPLOAD_MB` | `500` | Maximale Größe pro hochgeladener Datei |
 | `YTDLP_AUTO_UPDATE` | `true` | yt-dlp bei jedem Start aktualisieren |
 | `METRICS_TOKEN` | – | Schaltet `/metrics` für Prometheus mit `Authorization: Bearer <token>` an |

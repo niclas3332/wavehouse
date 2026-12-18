@@ -401,6 +401,10 @@ func (s *Sender) onControlDatagram(dg []byte, from raopio.Endpoint) {
 	}
 	lostSeq := binary.BigEndian.Uint16(dg[4:6])
 	lostCount := int(binary.BigEndian.Uint16(dg[6:8]))
+	// every packet asked for was lost on the way; one not served below leaves
+	// a gap in the sound (wavehouse diagnostics)
+	s.lostPackets += uint64(lostCount)
+	s.missedPackets += uint64(lostCount)
 	if lostCount > maxRetransmitBurst {
 		lostCount = maxRetransmitBurst
 	}
@@ -420,6 +424,7 @@ func (s *Sender) onControlDatagram(dg []byte, from raopio.Endpoint) {
 		resp = append(resp, s.backlog[slot]...)
 		if err := s.io.UDPSend(raopio.UDPControl, from, resp); err == nil {
 			s.retransmits++
+			s.missedPackets--
 		}
 	}
 }

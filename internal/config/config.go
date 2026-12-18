@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -42,6 +43,10 @@ type Config struct {
 	// search gets; empty: the country of the server's IP address
 	YouTubeRegion string
 
+	// LOG_LEVEL: debug, info (default), warn or error; debug shows the AirPlay
+	// details (each session step, a stream report every 10 s)
+	LogLevelName string
+
 	MetricsToken string // METRICS_TOKEN: enables /metrics with bearer token
 	MaxUploadMB  int    // MAX_UPLOAD_MB per file (default 500)
 	Telemetry    bool   // TELEMETRY: anonymous usage ping once a day (default off)
@@ -74,6 +79,7 @@ func Load() *Config {
 		YtDlpUpdate:         envBool("YTDLP_AUTO_UPDATE", true),
 		DownloadWorker:      envInt("DOWNLOAD_WORKERS", 4),
 		YouTubeRegion:       strings.ToUpper(strings.TrimSpace(os.Getenv("YOUTUBE_REGION"))),
+		LogLevelName:        strings.TrimSpace(os.Getenv("LOG_LEVEL")),
 		MetricsToken:        os.Getenv("METRICS_TOKEN"),
 		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 500),
 		Telemetry:           envBool("TELEMETRY", false),
@@ -106,7 +112,27 @@ func (c *Config) Validate() error {
 	if c.YouTubeRegion != "" && !regionRe.MatchString(c.YouTubeRegion) {
 		errs = append(errs, fmt.Errorf("YOUTUBE_REGION %q is not a two-letter country code like DK", c.YouTubeRegion))
 	}
+	if _, err := c.parseLogLevel(); err != nil {
+		errs = append(errs, fmt.Errorf("LOG_LEVEL %q is not debug, info, warn or error", c.LogLevelName))
+	}
 	return errors.Join(errs...)
+}
+
+// LogLevel is the level of LOG_LEVEL; empty or invalid gives info.
+func (c *Config) LogLevel() slog.Level {
+	l, _ := c.parseLogLevel()
+	return l
+}
+
+func (c *Config) parseLogLevel() (slog.Level, error) {
+	var l slog.Level
+	if c.LogLevelName == "" {
+		return slog.LevelInfo, nil
+	}
+	if err := l.UnmarshalText([]byte(c.LogLevelName)); err != nil {
+		return slog.LevelInfo, err
+	}
+	return l, nil
 }
 
 var regionRe = regexp.MustCompile(`^[A-Z]{2}$`)

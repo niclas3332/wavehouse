@@ -57,8 +57,8 @@ var logs *logbuf.Buffer
 
 func main() {
 	logs = logbuf.New(500)
-	log := slog.New(logs.Handler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	cfg := config.Load()
+	log := slog.New(logs.Handler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel()})))
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		if err := healthcheck(cfg); err != nil {
 			fmt.Fprintln(os.Stderr, err)

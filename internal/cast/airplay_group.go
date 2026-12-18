@@ -399,10 +399,11 @@ func newAirPlayGroup(sp Speaker, ffmpeg, identity string, log *slog.Logger) (Out
 	}
 	merged, stop := mergeHostEvents(hosts, ips)
 	var g *groupSender
+	var watch []*watchedReceiver
 	o := newAirPlay(sp, ffmpeg, log, func(ev sender.Events, r *ring.Buffer, fan *ring.Fanout) airplaySender {
 		var senders []*sender.Sender
 		firstRing := true
-		newSender := func(h int, m device.Device, mev sender.Events, logger func(sender.Level, string, ...any)) (*sender.Sender, *ring.Buffer) {
+		newSender := func(h int, name string, m device.Device, mev sender.Events, logger func(sender.Level, string, ...any)) (*sender.Sender, *ring.Buffer) {
 			mr := r
 			if !firstRing {
 				mr = ring.New(ringSamples)
@@ -417,11 +418,14 @@ func newAirPlayGroup(sp Speaker, ffmpeg, identity string, log *slog.Logger) (Out
 			s.SetInputFormat(pcmRate)
 			s.SetPulledSource(true)
 			s.SetFamily(m.Family)
+			w := &watchedReceiver{name: name, snd: s}
 			if hub != nil {
 				if c := hub.ClockFor(m.Host); c != nil {
 					s.SetPTPClock(c)
+					w.clock = followerClock(c)
 				}
 			}
+			watch = append(watch, w)
 			senders = append(senders, s)
 			return s, mr
 		}
@@ -433,14 +437,14 @@ func newAirPlayGroup(sp Speaker, ffmpeg, identity string, log *slog.Logger) (Out
 				u.hosts = append(u.hosts, ips[h])
 			}
 			if !d.IsStereoGroup() {
-				snd, mr := newSender(unitHosts[i][0], d, uev, senderLog(s, log))
+				snd, mr := newSender(unitHosts[i][0], s.Name, d, uev, senderLog(s, log))
 				snd.SetAuth(d.Auth, d.AirPlay2, d.ID, "", "")
 				u.snd, u.rings = snd, []*ring.Buffer{mr}
 				return u
 			}
 			u.snd = newPairSender(d.Members, uev, func(j int, mev sender.Events) airplaySender {
 				m := d.Members[j]
-				snd, mr := newSender(unitHosts[i][j], m, mev, senderLog(s, log.With("member", m.Name)))
+				snd, mr := newSender(unitHosts[i][j], s.Name+" / "+m.Name, m, mev, senderLog(s, log.With("member", m.Name)))
 				snd.SetAuth(m.Auth, m.Auth.IsHAP(), m.ID, "", "")
 				snd.SetGroupUUID(d.StereoID)
 				snd.SetTimingPeers(u.hosts)
@@ -462,6 +466,7 @@ func newAirPlayGroup(sp Speaker, ffmpeg, identity string, log *slog.Logger) (Out
 	// set before the first command reaches the driver, which is the first
 	// moment the group reports anything
 	o.attachGroup(g)
+	o.watchReceivers(watch)
 	o.extra = func() {
 		close(stop)
 		closeHosts()
