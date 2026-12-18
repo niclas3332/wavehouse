@@ -40,6 +40,10 @@ type API struct {
 	Version string
 }
 
+// keyStreamCheck is how often an event stream opened with an API key checks
+// that the key still exists (a deleted key ends its stream).
+var keyStreamCheck = 20 * time.Second
+
 // Register adds all routes.
 func (a *API) Register() {
 	a.registerAuth()    // auth_routes.go: login, me, users, settings, cookies
@@ -54,9 +58,34 @@ func (a *API) Register() {
 	// player_routes.go: shared player of all devices
 	a.Events.OnDeviceGone = a.deviceGone
 	a.Router.Handle("GET /api/v1/events", Logged, func(w http.ResponseWriter, r *http.Request) error {
+		if Me(r).ViaKey {
+			// a deleted key ends its open stream
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			go a.watchKey(ctx, cancel, r)
+			r = r.WithContext(ctx)
+		}
 		a.Events.Serve(w, r, Me(r).ID, deviceOf(r))
 		return nil
 	})
+}
+
+// watchKey cancels the stream when the key of the request no longer resolves.
+func (a *API) watchKey(ctx context.Context, cancel context.CancelFunc, r *http.Request) {
+	t := time.NewTicker(keyStreamCheck)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			u, err := a.Auth.Resolve(r.WithContext(ctx))
+			if err == nil && u == nil {
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 // ---------- auth, me, admin ----------

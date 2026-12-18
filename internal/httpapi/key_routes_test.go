@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -196,5 +197,40 @@ func TestKeyIsNeverAdmin(t *testing.T) {
 	// the session is still admin
 	if code, _ := rg.do(t, rg.client, "", "GET", "/api/v1/admin/users", nil, nil); code != 200 {
 		t.Fatalf("admin with session: %d", code)
+	}
+}
+
+func TestDeletedKeyEndsItsEventStream(t *testing.T) {
+	old := keyStreamCheck
+	keyStreamCheck = 50 * time.Millisecond
+	t.Cleanup(func() { keyStreamCheck = old })
+	rg := newKeyRig(t)
+	var k newKey
+	rg.do(t, rg.client, "", "POST", "/api/v1/me/keys", map[string]string{"name": "HA"}, &k)
+	r, _ := http.NewRequest("GET", rg.srv.URL+"/api/v1/events", nil)
+	r.Header.Set("Authorization", "Bearer "+k.Token)
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("events: %d", resp.StatusCode)
+	}
+	ended := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		close(ended)
+	}()
+	select {
+	case <-ended:
+		t.Fatal("stream ended while the key is valid")
+	case <-time.After(300 * time.Millisecond):
+	}
+	rg.do(t, rg.client, "", "DELETE", "/api/v1/me/keys/"+k.ID, nil, nil)
+	select {
+	case <-ended:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the stream of a deleted key stays open")
 	}
 }
