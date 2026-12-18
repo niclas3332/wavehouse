@@ -207,25 +207,11 @@ func (m *Master) peer(host string) *masterPeer {
 func (m *Master) run() {
 	defer close(m.done)
 	seq := uint16(time.Now().UnixNano())
-	buf := make([]byte, maxPacket)
-	next := time.Now()
 	lastAnnounce := time.Now().Add(-masterAnnounceInterval)
-	for {
-		select {
-		case <-m.stop:
-			return
-		default:
-		}
-		now := time.Now()
-		if !now.Before(next) {
-			m.sendRound(now, seq, &lastAnnounce)
-			seq++
-			next = now.Add(syncInterval)
-		}
-		m.readOne(m.event, buf)
-		m.readOne(m.general, buf)
-		time.Sleep(2 * time.Millisecond)
-	}
+	exchange(m.stop, []*net.UDPConn{m.event, m.general}, func(now time.Time) {
+		m.sendRound(now, seq, &lastAnnounce)
+		seq++
+	}, m.received)
 }
 
 func (m *Master) sendRound(now time.Time, seq uint16, lastAnnounce *time.Time) {
@@ -244,19 +230,14 @@ func (m *Master) sendRound(now time.Time, seq uint16, lastAnnounce *time.Time) {
 	*lastAnnounce = now
 }
 
-func (m *Master) readOne(conn *net.UDPConn, buf []byte) {
-	_ = conn.SetReadDeadline(time.Now().Add(time.Millisecond))
-	n, addr, err := conn.ReadFromUDP(buf)
-	if err != nil {
-		return
-	}
-	peer := m.peerFor(addr)
+// received handles one datagram of a configured peer, stamped on arrival.
+func (m *Master) received(from *net.UDPAddr, data []byte, localNs uint64) {
+	peer := m.peerFor(from)
 	if peer == nil {
 		return
 	}
-	received := uint64(time.Now().UnixNano())
 	m.mu.Lock()
-	m.handle(peer, buf[:n], received, time.Now())
+	m.handle(peer, data, localNs, time.Now())
 	m.mu.Unlock()
 }
 

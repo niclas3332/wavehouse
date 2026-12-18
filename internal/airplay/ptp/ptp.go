@@ -273,33 +273,10 @@ func (f *Follower) Stats() Stats {
 func (f *Follower) run() {
 	defer close(f.done)
 	seq := uint16(time.Now().UnixNano())
-	buf := make([]byte, maxPacket)
-	next := time.Now()
-	for {
-		select {
-		case <-f.stop:
-			return
-		default:
-		}
-		now := time.Now()
-		if !now.Before(next) {
-			f.sendRound(now, seq)
-			seq++
-			next = now.Add(syncInterval)
-		}
-		f.readOne(f.event, buf)
-		f.readOne(f.general, buf)
-		time.Sleep(2 * time.Millisecond)
-	}
-}
-
-func (f *Follower) readOne(conn *net.UDPConn, buf []byte) {
-	_ = conn.SetReadDeadline(time.Now().Add(time.Millisecond))
-	n, addr, err := conn.ReadFromUDP(buf)
-	if err != nil {
-		return
-	}
-	f.handlePacket(buf[:n], addr, uint64(time.Now().UnixNano()))
+	exchange(f.stop, []*net.UDPConn{f.event, f.general}, func(now time.Time) {
+		f.sendRound(now, seq)
+		seq++
+	}, func(from *net.UDPAddr, data []byte, localNs uint64) { f.handlePacket(data, from, localNs) })
 }
 
 // handlePacket applies the peer and port filter, then feeds one datagram to the

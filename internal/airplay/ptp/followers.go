@@ -171,24 +171,10 @@ func (g *Followers) Stats() Stats {
 func (g *Followers) run() {
 	defer close(g.done)
 	seq := uint16(time.Now().UnixNano())
-	buf := make([]byte, maxPacket)
-	next := time.Now()
-	for {
-		select {
-		case <-g.stop:
-			return
-		default:
-		}
-		now := time.Now()
-		if !now.Before(next) {
-			g.sendRound(now, seq)
-			seq++
-			next = now.Add(syncInterval)
-		}
-		g.readOne(g.event, buf)
-		g.readOne(g.general, buf)
-		time.Sleep(2 * time.Millisecond)
-	}
+	exchange(g.stop, []*net.UDPConn{g.event, g.general}, func(now time.Time) {
+		g.sendRound(now, seq)
+		seq++
+	}, g.dispatch)
 }
 
 // sendRound gives every live peer one round with the shared sequence. Each
@@ -201,15 +187,6 @@ func (g *Followers) sendRound(now time.Time, seq uint16) {
 		}
 		peer.sendRound(now, seq)
 	}
-}
-
-func (g *Followers) readOne(conn *net.UDPConn, buf []byte) {
-	_ = conn.SetReadDeadline(time.Now().Add(time.Millisecond))
-	n, addr, err := conn.ReadFromUDP(buf)
-	if err != nil {
-		return
-	}
-	g.dispatch(addr, buf[:n], uint64(time.Now().UnixNano()))
 }
 
 // dispatch routes one datagram to the peer whose address it came from. A

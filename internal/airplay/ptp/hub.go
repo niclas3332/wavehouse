@@ -159,39 +159,16 @@ func (h *Hub) Stop() {
 func (h *Hub) run() {
 	defer close(h.done)
 	seq := uint16(time.Now().UnixNano())
-	buf := make([]byte, maxPacket)
-	next := time.Now()
 	lastAnnounce := time.Now().Add(-masterAnnounceInterval)
-	for {
-		select {
-		case <-h.stop:
-			return
-		default:
+	exchange(h.stop, []*net.UDPConn{h.event, h.general}, func(now time.Time) {
+		if h.followers != nil {
+			h.followers.sendRound(now, seq)
 		}
-		now := time.Now()
-		if !now.Before(next) {
-			if h.followers != nil {
-				h.followers.sendRound(now, seq)
-			}
-			if h.master != nil {
-				h.master.sendRound(now, seq, &lastAnnounce)
-			}
-			seq++
-			next = now.Add(syncInterval)
+		if h.master != nil {
+			h.master.sendRound(now, seq, &lastAnnounce)
 		}
-		h.readOne(h.event, buf)
-		h.readOne(h.general, buf)
-		time.Sleep(2 * time.Millisecond)
-	}
-}
-
-func (h *Hub) readOne(conn *net.UDPConn, buf []byte) {
-	_ = conn.SetReadDeadline(time.Now().Add(time.Millisecond))
-	n, addr, err := conn.ReadFromUDP(buf)
-	if err != nil {
-		return
-	}
-	h.dispatch(addr, buf[:n], uint64(time.Now().UnixNano()))
+		seq++
+	}, h.dispatch)
 }
 
 // dispatch hands a packet to the role of the host it came from; packets of
