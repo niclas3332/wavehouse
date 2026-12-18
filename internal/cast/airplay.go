@@ -531,7 +531,12 @@ func startFeeder(ffmpeg, file string, fromMs int, fan *ring.Fanout) *feeder {
 		if fromMs > 0 {
 			args = append(args, "-ss", strconv.FormatFloat(float64(fromMs)/1000, 'f', 3, 64))
 		}
-		args = append(args, "-i", file, "-vn", "-f", "s16le", "-ac", "2", "-ar", strconv.Itoa(pcmRate), "-")
+		// A loud master decodes to more than full scale; cut off at 16 bit every
+	// bass hit cracks on the speaker. The limiter turns only those peaks down
+	// (to -0.2 dB, so rounding never hits the rail); level=false keeps it from
+	// raising the rest, latency=true keeps the position exact.
+	args = append(args, "-i", file, "-vn", "-af", "alimiter=limit=0.977:level=false:latency=true",
+		"-f", "s16le", "-ac", "2", "-ar", strconv.Itoa(pcmRate), "-")
 		cmd := exec.CommandContext(ctx, ffmpeg, args...)
 		var stderr strings.Builder
 		cmd.Stderr = &stderr

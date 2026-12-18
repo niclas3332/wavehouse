@@ -409,3 +409,55 @@ func TestAirPlayPairPlaysToTheEnd(t *testing.T) {
 		}
 	})
 }
+
+// A loud master decodes to more than full scale (AAC: +1.7 dB measured on a
+// bass-heavy song). Cut off at 16 bit, every bass hit cracks on the speaker;
+// the feeder limits those peaks instead and leaves the level alone.
+func TestFeederLimitsPeaksOverFullScale(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg missing")
+	}
+	file := filepath.Join(t.TempDir(), "bass.wav")
+	// a 60 Hz bass at 1.5 × full scale, kept as float
+	out, err := exec.Command("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=60:d=2",
+		"-af", "volume=12", "-c:a", "pcm_f32le", "-ac", "2", file).CombinedOutput()
+	if err != nil {
+		t.Fatal(err, string(out))
+	}
+	r := ring.New(ringSamples)
+	f := startFeeder("ffmpeg", file, 0, ring.NewFanout(r))
+	defer f.stop()
+	var got []int16
+	buf := make([]int16, 4096)
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		n := r.Pop(buf)
+		got = append(got, buf[:n]...)
+		if n == 0 && f.eof.Load() && r.Available() == 0 {
+			break
+		}
+		if n == 0 {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if len(got) < 44100*2*2*9/10 {
+		t.Fatalf("only %d samples decoded", len(got))
+	}
+	clipped, loudest := 0, 0
+	for _, s := range got {
+		a := int(s)
+		if a < 0 {
+			a = -a
+		}
+		loudest = max(loudest, a)
+		if a >= 32767 {
+			clipped++
+		}
+	}
+	if clipped > 0 {
+		t.Errorf("%d samples cut off at full scale", clipped)
+	}
+	if loudest < 30000 {
+		t.Errorf("loudest sample %d: the whole song got quieter", loudest)
+	}
+}
