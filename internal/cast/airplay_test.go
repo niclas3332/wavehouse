@@ -209,6 +209,31 @@ func TestAirPlayOutputPauseKeepsSession(t *testing.T) {
 	}
 }
 
+// A packet plays latencyMs after it was sent, so the position is what the
+// speaker plays now, not what was sent. Otherwise the progress bar and the
+// lyrics run ahead, and a pause (which flushes the speaker) skips the
+// latency.
+func TestAirPlayOutputPositionIsWhatTheSpeakerPlays(t *testing.T) {
+	file := sineFile(t, "10")
+	o, _ := newTestAirPlay(t, "")
+	ctx := context.Background()
+	_ = o.Load(ctx, library.Track{ID: "a"}, file, 3000)
+	_ = o.Resume(ctx)
+	waitFor(t, o, "position", 2*time.Second)
+	time.Sleep(1500 * time.Millisecond)
+	var sent, heard int
+	if err := o.do(ctx, func() {
+		sent = int((o.feed.pushed.Load() - int64(o.fan.Available())) * 1000 / samplesPerS)
+		heard = o.position()
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := 3000 + max(sent-latencyMs, 0)
+	if heard < want-100 || heard > want+100 {
+		t.Fatalf("position %d ms after %d ms sent, want %d (the speaker plays %d ms later)", heard, sent, want, latencyMs)
+	}
+}
+
 func TestAirPlayOutputTakeover(t *testing.T) {
 	file := sineFile(t, "5")
 	o, fs := newTestAirPlay(t, "")

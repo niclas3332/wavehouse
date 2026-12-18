@@ -28,11 +28,14 @@ const (
 	samplesPerS = pcmRate * pcmChannels
 	// the ring holds 4 s; the feeder keeps about 100 ms in it (a resume trims
 	// the ring to saundo's 50 ms start cushion, so more would be lost)
-	ringSamples  = samplesPerS * 4
-	feedTarget   = samplesPerS / 10
-	feedChunk    = samplesPerS / 50 // 20 ms
-	latencyMs    = 200              // presentation latency asked of the receiver
-	ptpFeatureAP = 1 << 41          // the receiver keeps its own PTP clock
+	ringSamples = samplesPerS * 4
+	feedTarget  = samplesPerS / 10
+	feedChunk   = samplesPerS / 50 // 20 ms
+	// presentation latency asked of the receiver: a packet plays this long
+	// after it was sent. Classic AirPlay uses 2 s; with 200 ms HomePods
+	// cracked on loud changes in the music.
+	latencyMs    = 2000
+	ptpFeatureAP = 1 << 41 // the receiver keeps its own PTP clock
 )
 
 // airplaySender is the part of saundo's sender the output uses (a fake in
@@ -384,12 +387,14 @@ func (o *airplayOutput) do(ctx context.Context, f func()) error {
 	}
 }
 
-// position is where the sound on the speaker is now.
+// position is where the sound on the speaker is now: what was sent, less the
+// latency the speaker waits before it plays a packet.
 func (o *airplayOutput) position() int {
 	if o.feed == nil {
 		return o.startMs
 	}
-	played := o.feed.pushed.Load() - int64(o.fan.Available())
+	sent := o.feed.pushed.Load() - int64(o.fan.Available())
+	played := sent - int64(latencyMs)*samplesPerS/1000
 	return o.startMs + int(max(played, 0)*1000/samplesPerS)
 }
 
