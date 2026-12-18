@@ -1,4 +1,4 @@
-import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, StatsCalendar, StatsDay, ArtistStats, QueueOverview, LogEntry, CastPairing, Device, PlayerPush, PlayerSnapshot, PlayerView, SpeakerVolumes, Share, ShareLink, SharedSong } from "./types";
+import type { Candidate, CookieStatus, Downloads, ExternalItem, Group, Me, Pause, Playlist, PlaylistItem, Settings, SourceAccount, SourcePlaylist, Stats, Track, Upload, UploadResult, User, MediaState, CatalogAlbumPage, CatalogArtistPage, CatalogKind, CatalogResults, DirectFailure, Lyrics, Service, ServerStats, StatsRange, UserStats, StatsCalendar, StatsDay, ArtistStats, QueueOverview, LogEntry, CastPairing, Device, PlayerPush, PlayerSnapshot, PlayerView, SpeakerVolumes, Share, ShareLink, SharedSong, ApiKey, NewApiKey } from "./types";
 
 /** Error of the API: code is translated in the UI (errors.<code>). */
 export class ApiError extends Error {
@@ -64,6 +64,9 @@ export const api = {
   shareTrack: (id: string) => post<ShareLink>(`/tracks/${enc(id)}/share`),
   shares: () => get<Share[]>("/me/shares"),
   unshare: (token: string) => del<void>(`/me/shares/${enc(token)}`),
+  keys: () => get<ApiKey[]>("/me/keys"),
+  createKey: (name: string) => post<NewApiKey>("/me/keys", { name }),
+  deleteKey: (id: string) => del<void>(`/me/keys/${enc(id)}`),
   sharedSong: (token: string) => get<SharedSong>(`/share/${enc(token)}`),
     setLocale: (locale: string) => put<void>("/me/locale", { locale }),
     setHideUnavailable: (hide: boolean) => put<void>("/me/hide-unavailable", { hide }),

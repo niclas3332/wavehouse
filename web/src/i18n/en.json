@@ -660,7 +660,9 @@
     "CAST_LOST": "The speaker cannot be reached. wavehouse paused.",
     "CAST_PAIRING": "Pairing with the speaker failed. Pick it again to enter the code.",
     "CAST_PIN_TIMEOUT": "No code entered. Pick the speaker again to pair it.",
-    "CAST_DROPPED": "{{name}} stopped playing. The other speakers play on."
+    "CAST_DROPPED": "{{name}} stopped playing. The other speakers play on.",
+    "TOO_MANY_KEYS": "You have the most keys allowed. Delete one first.",
+    "KEY_NOT_ALLOWED": "An API key cannot do this."
   },
   "devices": {
     "title": "Play on",
@@ -774,5 +776,20 @@
     "via": "Shared via wavehouse",
     "gone": "This link no longer works.",
     "goneText": "It was deleted, or the song is gone."
+  },
+  "keys": {
+    "title": "API keys",
+    "text": "Apps like Home Assistant use a key to control your player. A deleted key stops working.",
+    "name": "Name, e.g. Home Assistant",
+    "create": "Create key",
+    "once": "Copy the key now. It is shown only once.",
+    "copy": "Copy key",
+    "copied": "Key copied",
+    "none": "No keys yet.",
+    "createdAt": "Created {{date}}",
+    "usedAt": "last used {{date}}",
+    "neverUsed": "never used",
+    "delete": "Delete key",
+    "deleted": "Key deleted"
   }
 }

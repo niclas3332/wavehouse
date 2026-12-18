@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { api } from "../api/client";
-import type { Share } from "../api/types";
+import type { NewApiKey, Share } from "../api/types";
 import { CookiesForm } from "../components/CookiesForm";
 import { Cover, PageTitle, Spinner } from "../components/ui";
 import { errorText } from "../i18n";
@@ -93,6 +93,7 @@ export function SettingsPage() {
       </Section>
 
       <SharesSection />
+      <KeysSection />
 
       <PasswordSection onChanged={logout} />
 
@@ -163,6 +164,117 @@ function PasswordSection({ onChanged }: { onChanged: () => void }) {
           </button>
         </div>
       </form>
+    </Section>
+  );
+}
+
+function KeysSection() {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient();
+  const keys = useQuery({ queryKey: ["apiKeys"], queryFn: api.keys });
+  const [name, setName] = useState("");
+  const [created, setCreated] = useState<NewApiKey | null>(null);
+  const create = useMutation({
+    mutationFn: () => api.createKey(name.trim()),
+    onSuccess: (k) => {
+      setCreated(k);
+      setName("");
+      void qc.invalidateQueries({ queryKey: ["apiKeys"] });
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteKey(id),
+    onSuccess: (_, id) => {
+      toast(t("keys.deleted"));
+      if (created?.id === id) setCreated(null);
+      void qc.invalidateQueries({ queryKey: ["apiKeys"] });
+    },
+    onError: (e) => toastError(errorText(e)),
+  });
+  const date = (iso: string) =>
+    new Date(iso).toLocaleDateString(i18n.language, { dateStyle: "medium" });
+  const copyKey = (token: string) =>
+    void copy(token)
+      .then(() => toast(t("keys.copied")))
+      .catch((e) => toastError(errorText(e)));
+  return (
+    <Section title={t("keys.title")} text={t("keys.text")}>
+      <form
+        className="flex max-w-md gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) create.mutate();
+        }}
+      >
+        <input
+          className="field min-w-0 flex-1"
+          maxLength={60}
+          placeholder={t("keys.name")}
+          aria-label={t("keys.name")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          className="btn btn-primary"
+          disabled={!name.trim() || create.isPending}
+        >
+          {create.isPending && <Spinner />}
+          {t("keys.create")}
+        </button>
+      </form>
+      {created && (
+        <div className="mt-3 grid max-w-xl gap-2">
+          <p className="text-sm">{t("keys.once")}</p>
+          <div className="flex items-center gap-2">
+            <input
+              className="field min-w-0 flex-1 font-mono text-xs"
+              readOnly
+              value={created.token}
+              aria-label={created.name}
+              onFocus={(e) => e.target.select()}
+            />
+            <button
+              className="icon-btn"
+              aria-label={t("keys.copy")}
+              title={t("keys.copy")}
+              onClick={() => copyKey(created.token)}
+            >
+              <Copy className="size-4" />
+            </button>
+          </div>
+        </div>
+      )}
+      {keys.isPending ? (
+        <Spinner />
+      ) : !keys.data?.length ? (
+        <p className="mt-3 text-sm text-muted">{t("keys.none")}</p>
+      ) : (
+        <ul className="mt-3 grid gap-2">
+          {keys.data.map((k) => (
+            <li key={k.id} className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{k.name}</div>
+                <div className="truncate text-xs text-muted">
+                  {t("keys.createdAt", { date: date(k.createdAt) })} ·{" "}
+                  {k.lastUsedAt
+                    ? t("keys.usedAt", { date: date(k.lastUsedAt) })
+                    : t("keys.neverUsed")}
+                </div>
+              </div>
+              <button
+                className="icon-btn hover:text-coral"
+                aria-label={t("keys.delete")}
+                title={t("keys.delete")}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(k.id)}
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

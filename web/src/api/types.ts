@@ -526,6 +526,18 @@ export interface CastPairing {
 }
 
 /** A link that plays a song without a login (/s/<token>). */
+/** API key of an app like Home Assistant (the token is shown only once). */
+export interface ApiKey {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface NewApiKey extends ApiKey {
+  token: string;
+}
+
 export interface Share {
   token: string;
   track: Track;

@@ -660,7 +660,9 @@
     "CAST_LOST": "Der Lautsprecher ist nicht erreichbar. wavehouse ist pausiert.",
     "CAST_PAIRING": "Das Koppeln mit dem Lautsprecher ist fehlgeschlagen. Wähle ihn erneut, um den Code einzugeben.",
     "CAST_PIN_TIMEOUT": "Kein Code eingegeben. Wähle den Lautsprecher erneut, um ihn zu koppeln.",
-    "CAST_DROPPED": "{{name}} spielt nicht mehr. Die anderen Lautsprecher spielen weiter."
+    "CAST_DROPPED": "{{name}} spielt nicht mehr. Die anderen Lautsprecher spielen weiter.",
+    "TOO_MANY_KEYS": "Du hast schon die meisten erlaubten Schlüssel. Lösche zuerst einen.",
+    "KEY_NOT_ALLOWED": "Mit einem API-Schlüssel geht das nicht."
   },
   "devices": {
     "title": "Wiedergabe auf",
@@ -774,5 +776,20 @@
     "via": "Geteilt über wavehouse",
     "gone": "Dieser Link geht nicht mehr.",
     "goneText": "Er wurde gelöscht, oder der Song ist nicht mehr da."
+  },
+  "keys": {
+    "title": "API-Schlüssel",
+    "text": "Apps wie Home Assistant steuern mit einem Schlüssel deinen Player. Ein gelöschter Schlüssel geht nicht mehr.",
+    "name": "Name, z. B. Home Assistant",
+    "create": "Schlüssel erstellen",
+    "once": "Kopiere den Schlüssel jetzt. Er wird nur einmal angezeigt.",
+    "copy": "Schlüssel kopieren",
+    "copied": "Schlüssel kopiert",
+    "none": "Noch keine Schlüssel.",
+    "createdAt": "Erstellt am {{date}}",
+    "usedAt": "zuletzt genutzt am {{date}}",
+    "neverUsed": "nie genutzt",
+    "delete": "Schlüssel löschen",
+    "deleted": "Schlüssel gelöscht"
   }
 }
